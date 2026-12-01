@@ -93,7 +93,7 @@ Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-res
 
 ### Messages vocaux
 
-Le senior peut enregistrer un message de 60 secondes maximum. L'API limite les fichiers à 5 Mo et ne les sert qu'après vérification du JWT et du lien famille-senior. Les familles connectées reçoivent l'événement en temps réel ; les notifications push lorsque l'app est fermée ne sont pas incluses.
+Le senior peut enregistrer un message de 60 secondes maximum après avoir accordé l'autorisation du microphone. À l'ouverture de l'enregistreur, l'app vérifie l'autorisation sans la demander immédiatement; un premier refus permet une nouvelle demande depuis l'écran, tandis qu'un blocage permanent propose d'ouvrir directement les réglages du téléphone. L'API limite les fichiers à 5 Mo et ne les sert qu'après vérification du JWT et du lien famille-senior. Les familles connectées reçoivent l'événement en temps réel ; les notifications push lorsque l'app est fermée ne sont pas incluses.
 
 En développement, `VOICE_STORAGE_DRIVER=local` stocke les fichiers dans `backend/uploads/voice-messages/`. Pour plusieurs instances backend, utilisez un stockage objet partagé avec `VOICE_STORAGE_DRIVER=s3` et configurez les variables `VOICE_S3_*` de `backend/.env.example`. Avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-voice-messages.sql` une fois.
 

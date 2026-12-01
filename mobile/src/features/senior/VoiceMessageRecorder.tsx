@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Modal, StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
-  AudioModule,
   RecordingPresets,
   setAudioModeAsync,
   useAudioPlayer,
@@ -16,6 +15,12 @@ import { voiceMessagesApi } from '../../api/endpoints';
 import { useAppearance } from '../../context/AppearanceContext';
 import { spacing } from '../../theme';
 import { getErrorMessage } from '../../utils/errorMessage';
+import {
+  ensureMicrophonePermission,
+  openMicrophoneSettings,
+  refreshMicrophonePermission,
+} from '../../services/microphonePermission';
+import type { MicrophonePermissionState } from '../../services/microphonePermission';
 
 const MAX_RECORDING_SECONDS = 60;
 
@@ -42,6 +47,7 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
   const [durationSeconds, setDurationSeconds] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [microphonePermission, setMicrophonePermission] = useState<MicrophonePermissionState>('unknown');
 
   useEffect(() => {
     if (recorderState.isRecording) {
@@ -71,9 +77,14 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
     setError(null);
     setRecordingUri(null);
     try {
-      const permission = await AudioModule.requestRecordingPermissionsAsync();
-      if (!permission.granted) {
-        setError("L'autorisation du microphone est nécessaire pour enregistrer.");
+      const permission = await ensureMicrophonePermission();
+      setMicrophonePermission(permission);
+      if (permission !== 'granted') {
+        setError(
+          permission === 'blocked'
+            ? 'Le microphone est bloqué. Activez-le dans les réglages de votre téléphone.'
+            : "Autorisez le microphone pour enregistrer votre message vocal.",
+        );
         return;
       }
 
@@ -175,7 +186,31 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
                 <Button label="Envoyer à ma famille" onPress={() => { void sendRecording(); }} loading={saving} />
               </>
             )}
-            {!recorderState.isRecording && !recordingUri && (
+            {!recorderState.isRecording && !recordingUri && microphonePermission === 'blocked' && (
+              <>
+                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <AppText center>Le microphone est bloqué pour SeniorCare.</AppText>
+                <AppText center>Ouvrez les réglages, puis autorisez « Microphone ».</AppText>
+                <Button
+                  label="Ouvrir les réglages"
+                  variant="success"
+                  onPress={() => {
+                    void openMicrophoneSettings()
+                      .then(refreshMicrophonePermission)
+                      .then(setMicrophonePermission)
+                      .catch(() => setMicrophonePermission('blocked'));
+                  }}
+                />
+              </>
+            )}
+            {!recorderState.isRecording && !recordingUri && microphonePermission === 'denied' && (
+              <>
+                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <AppText center>L’autorisation du microphone est nécessaire pour enregistrer un message vocal.</AppText>
+                <Button label="Autoriser le microphone" variant="success" onPress={() => { void startRecording(); }} />
+              </>
+            )}
+            {!recorderState.isRecording && !recordingUri && ['unknown', 'granted'].includes(microphonePermission) && (
               <>
                 <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
                 <AppText center>Appuyez pour enregistrer un message de 60 secondes maximum.</AppText>
