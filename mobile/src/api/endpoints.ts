@@ -26,6 +26,13 @@ export const authApi = {
   }) => request<AuthResponse>("POST", "/auth/register", data),
   login: (data: { email: string; password: string }) =>
     request<AuthResponse>("POST", "/auth/login", data),
+  forgotPassword: (email: string) =>
+    request<{ sent: boolean }>("POST", "/auth/forgot-password", { email }),
+  resetPassword: (token: string, newPassword: string) =>
+    request<{ reset: boolean }>("POST", "/auth/reset-password", {
+      token,
+      newPassword,
+    }),
 };
 
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */

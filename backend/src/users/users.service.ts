@@ -298,4 +298,38 @@ export class UsersService {
       if (!exists) return code;
     }
   }
+
+  async setPasswordResetToken(
+    email: string,
+    tokenHash: string,
+    expiresAt: Date,
+  ) {
+    const user = await this.findByEmail(email);
+    if (!user) return false;
+    user.resetPasswordTokenHash = tokenHash;
+    user.resetPasswordExpiresAt = expiresAt;
+    await this.repo.save(user);
+    return true;
+  }
+
+  async resetPasswordByToken(tokenHash: string, newPassword: string) {
+    const user = await this.repo
+      .createQueryBuilder("u")
+      .addSelect([
+        "u.passwordHash",
+        "u.resetPasswordTokenHash",
+        "u.resetPasswordExpiresAt",
+      ])
+      .where("u.resetPasswordTokenHash = :tokenHash", { tokenHash })
+      .andWhere("u.resetPasswordExpiresAt > NOW()")
+      .getOne();
+
+    if (!user) return false;
+
+    user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.resetPasswordTokenHash = null;
+    user.resetPasswordExpiresAt = null;
+    await this.repo.save(user);
+    return true;
+  }
 }

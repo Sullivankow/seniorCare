@@ -52,6 +52,12 @@ export class User {
   @Column({ type: "varchar", length: 32, nullable: true })
   privacyPolicyVersion: string | null;
 
+  @Column({ type: "varchar", length: 64, nullable: true, select: false })
+  resetPasswordTokenHash: string | null;
+
+  @Column({ type: "timestamptz", nullable: true, select: false })
+  resetPasswordExpiresAt: Date | null;
+
   @CreateDateColumn()
   createdAt: Date;
 }

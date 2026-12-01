@@ -18,7 +18,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Rôle senior** : code d'invitation unique à 6 caractères, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
 - **Navigation et apparence** : barre d'onglets flottante avec fond flouté, accès à l'accueil, aux photos, aux contacts, aux réglages et au profil. Le mode clair/sombre est mémorisé sur l'appareil.
 - **Réglages** : activation du mode sombre et du rappel quotidien de pointage (heure configurable), rubrique confidentialité et mentions légales. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
-- **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. La récupération « mot de passe oublié » reste à implémenter. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
+- **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
 - **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence.
 - **Album photo familial** : envoi de photos et de petits mots par les proches, onglets « Photo du jour », « Toutes » et « Souvenirs », grille responsive virtualisée sur la vue du senior, photo surprise du jour, cœur du senior et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes et clôtures sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
@@ -36,11 +36,8 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - Notifications push lorsque l'app famille est fermée.
 - Rappel push distant à la famille si le senior n'a pas pointé.
-- Collecte et envoi de la position GPS depuis l'app lors d'un SOS (l'API accepte déjà des coordonnées facultatives).
-- Fuseau horaire configurable séparément; le rappel suit actuellement celui du téléphone.
-- Récupération de mot de passe par e-mail (le changement de mot de passe depuis le profil est disponible).
 - Compléter les mentions légales et la politique de confidentialité avec les informations vérifiées de l'éditeur avant toute publication.
-- Migrations de base de données, tests automatisés, intégration continue et déploiement de production.
+- Tests automatisés, intégration continue et déploiement de production.
 
 ---
 
@@ -85,6 +82,14 @@ npx expo start
 Scannez le QR code avec Expo Go. L'app **détecte toute seule l'IP de votre PC** pour joindre l'API (voir `mobile/src/config.ts`).
 
 > Si le téléphone n'arrive pas à joindre l'API : autorisez le port **3000** dans le pare-feu Windows/macOS, ou forcez l'adresse dans `mobile/.env` : `EXPO_PUBLIC_API_URL=http://IP_DE_VOTRE_PC:3000`.
+
+### Mot de passe oublié
+
+La récupération est disponible sur l’écran de connexion pour les comptes senior et famille, sans service tiers payant obligatoire. L’API génère un jeton aléatoire valable 15 minutes, conserve uniquement son empreinte SHA-256 en base et invalide automatiquement le jeton après utilisation ou expiration.
+
+L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM` de `backend/.env`. Le lien cible peut être ajusté avec `PASSWORD_RESET_URL` (`seniorcare://reset-password` par défaut). Vous pouvez utiliser votre propre serveur SMTP ou un fournisseur adapté. Sans configuration SMTP, le lien est écrit uniquement dans les journaux du backend en développement.
+
+Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
 
 ### Messages vocaux
 
@@ -161,6 +166,8 @@ src/
 | Méthode | Route                                                    | Rôle             | Description                              |
 | ------- | -------------------------------------------------------- | ---------------- | ---------------------------------------- |
 | POST    | `/api/auth/register` · `/api/auth/login`                 | public           | Compte / connexion                       |
+| POST    | `/api/auth/forgot-password`                              | public           | Demander un lien de réinitialisation     |
+| POST    | `/api/auth/reset-password`                               | public           | Réinitialiser avec un jeton temporaire   |
 | GET     | `/api/users/me`                                          | connecté         | Profil du compte connecté                |
 | PUT     | `/api/users/me`                                          | senior           | Modifier son nom et son e-mail           |
 | POST    | `/api/users/me/password`                                 | senior           | Changer le mot de passe                  |

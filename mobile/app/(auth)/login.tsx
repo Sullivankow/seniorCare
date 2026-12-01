@@ -26,6 +26,7 @@ export default function LoginScreen() {
       <ErrorText message={login.error} />
 
       <Button label="Se connecter" onPress={() => login.run()} loading={login.loading} />
+      <Button label="Mot de passe oublié ?" variant="ghost" onPress={() => router.push('/forgot-password')} />
       <Button label="Créer un compte" variant="ghost" onPress={() => router.push('/register')} />
     </Screen>
   );

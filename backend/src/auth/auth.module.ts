@@ -6,6 +6,7 @@ import { UsersModule } from "../users/users.module";
 import { AuthService } from "./auth.service";
 import { AuthController } from "./auth.controller";
 import { JwtStrategy } from "./jwt.strategy";
+import { PasswordResetService } from "./password-reset.service";
 
 /** Configure les jetons partagés par les routes HTTP et la passerelle Socket.IO. */
 @Module({
@@ -24,7 +25,7 @@ import { JwtStrategy } from "./jwt.strategy";
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy],
+  providers: [AuthService, JwtStrategy, PasswordResetService],
   controllers: [AuthController],
   exports: [JwtModule], // réutilisé par la passerelle temps réel pour vérifier les tokens
 })
