@@ -117,6 +117,10 @@ La suppression retire dans une transaction le compte senior, ses pointages, aler
 
 Le senior peut activer ou désactiver le rappel et choisir son heure dans **Paramètres → Pointage** (20 h par défaut). Une notification locale est programmée à l'heure choisie les jours où aucun pointage n'est enregistré; un pointage réussi retire celle du jour. Le réglage et les notifications sont propres au compte sur cet appareil. L'app maintient un horizon de 30 jours, renouvelé à son ouverture, sans requête réseau périodique ni tâche serveur. L'autorisation de notifications doit être accordée sur le téléphone. Ce mécanisme ne constitue pas une notification push distante.
 
+### Sécurité
+
+Dans **Paramètres → Sécurité → Appareils connectés**, le senior peut consulter les informations disponibles pour sa session sur l’appareil actuel : système, version de l’application et état de connexion. Cette première version reste locale et ne suggère aucun registre d’appareils distant tant que le backend ne gère pas plusieurs sessions révoquées.
+
 ### Accessibilité
 
 Dans **Paramètres → Accessibilité**, le senior peut choisir une taille de texte standard, grande ou très grande. Le réglage est appliqué globalement aux libellés, commandes et champs de saisie, puis conservé localement sur l’appareil.

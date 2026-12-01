@@ -249,6 +249,27 @@ export default function SettingsScreen() {
             )}
 
             <View style={styles.section}>
+                <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>SÉCURITÉ</AppText>
+                <Card style={styles.card}>
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="Appareils connectés, afficher l'appareil actuel"
+                        onPress={() => router.push('/settings/security')}
+                        style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}
+                    >
+                        <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
+                            <ShieldCheck size={22} color={colors.primary} />
+                        </View>
+                        <View style={styles.linkCopy}>
+                            <AppText style={styles.settingLabel}>Appareils connectés</AppText>
+                            <AppText variant="small" color={colors.inkSoft}>Cet appareil et votre session</AppText>
+                        </View>
+                        <ChevronRight size={20} color={colors.inkSoft} />
+                    </Pressable>
+                </Card>
+            </View>
+
+            <View style={styles.section}>
                 <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>INFORMATIONS</AppText>
                 <Card style={styles.card}>
                     {informationPages.map(({ title, subtitle, href, Icon }, index) => (
