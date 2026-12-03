@@ -14,10 +14,11 @@ interface Props {
     readonly loading?: boolean;
     readonly trailing?: React.ReactNode;
     readonly accessibilityLabel?: string;
+    readonly hasNotification?: boolean;
     readonly style?: StyleProp<ViewStyle>;
 }
 
-export function SeniorActionButton({ title, subtitle, icon, color, onPress, loading, trailing, accessibilityLabel, style }: Props) {
+export function SeniorActionButton({ title, subtitle, icon, color, onPress, loading, trailing, accessibilityLabel, hasNotification, style }: Props) {
     const { colors } = useAppearance();
     const { textScale } = useAccessibility();
     let trailingContent: React.ReactNode = null;
@@ -27,11 +28,12 @@ export function SeniorActionButton({ title, subtitle, icon, color, onPress, load
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={accessibilityLabel ?? `${title}. ${subtitle}`}
+            accessibilityLabel={accessibilityLabel ?? `${title}. ${subtitle}${hasNotification ? '. Nouvelle photo reçue.' : ''}`}
             disabled={loading}
             onPress={onPress}
             style={({ pressed }) => [styles.button, { backgroundColor: color }, style, pressed && styles.pressed]}
         >
+            {hasNotification && <View pointerEvents="none" style={[styles.notificationDot, { borderColor: colors.white }]} />}
             <View style={styles.topRow}>
                 <View style={styles.iconBox}>
                     {icon}
@@ -48,6 +50,7 @@ export function SeniorActionButton({ title, subtitle, icon, color, onPress, load
 
 const styles = StyleSheet.create({
     button: {
+        position: 'relative',
         minHeight: 184,
         borderRadius: radius.lg,
         padding: spacing.md,
@@ -57,12 +60,24 @@ const styles = StyleSheet.create({
     pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
     topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     iconBox: {
+        position: 'relative',
         width: 52,
         height: 52,
         borderRadius: radius.md,
         backgroundColor: 'rgba(0, 0, 0, 0.16)',
         alignItems: 'center',
         justifyContent: 'center',
+    },
+    notificationDot: {
+        position: 'absolute',
+        top: spacing.xs,
+        right: spacing.xs,
+        width: 18,
+        height: 18,
+        borderRadius: 9,
+        borderWidth: 2,
+        backgroundColor: '#D92D3A',
+        zIndex: 2,
     },
     copy: { gap: spacing.xs },
     title: { fontWeight: '700' },

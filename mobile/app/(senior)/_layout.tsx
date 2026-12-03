@@ -1,65 +1,17 @@
-import React, { useEffect, useState } from 'react';
-import { AppState, StyleSheet, View } from 'react-native';
-import { Redirect, router, Tabs } from 'expo-router';
+import React from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Redirect, Tabs } from 'expo-router';
 import { BlurView } from 'expo-blur';
-import * as Notifications from 'expo-notifications';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ContactRound, House, Images, Settings2, UserRound } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
-import { FAMILY_PHOTO_TYPE, markFamilyPhotosUnread, refreshFamilyPhotoUnread } from '../../src/services/notificationBadge';
+import { PhotoNotificationProvider, usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
 
-/** Garde : seuls les comptes SENIOR accèdent à cette interface. */
-export default function SeniorLayout() {
-  const { user, loading } = useAuth();
+function SeniorTabs() {
   const { colors, mode } = useAppearance();
-  const [hasUnreadPhotos, setHasUnreadPhotos] = useState(false);
-
-  useEffect(() => {
-    if (!user?.id) return;
-    let active = true;
-    const refresh = async () => {
-      try {
-        const unread = await refreshFamilyPhotoUnread(user.id);
-        if (active) setHasUnreadPhotos(unread);
-      } catch {
-        // La pastille est secondaire et ne doit pas bloquer la navigation.
-      }
-    };
-    void refresh();
-
-    const received = Notifications.addNotificationReceivedListener((notification) => {
-      const data = notification.request.content.data;
-      if (data?.type !== FAMILY_PHOTO_TYPE || data.userId !== user.id) return;
-      void markFamilyPhotosUnread(user.id).then(() => {
-        if (active) setHasUnreadPhotos(true);
-      }).catch(() => undefined);
-    });
-    const response = Notifications.addNotificationResponseReceivedListener((event) => {
-      const data = event.notification.request.content.data;
-      if (data?.type !== FAMILY_PHOTO_TYPE || data.userId !== user.id) return;
-      void markFamilyPhotosUnread(user.id).then(() => {
-        if (active) {
-          setHasUnreadPhotos(true);
-          router.push('/photos');
-        }
-      }).catch(() => undefined);
-    });
-    const appState = AppState.addEventListener('change', (state) => {
-      if (state === 'active') void refresh();
-    });
-
-    return () => {
-      active = false;
-      received.remove();
-      response.remove();
-      appState.remove();
-    };
-  }, [user?.id]);
+  const { hasUnreadPhotos } = usePhotoNotifications();
   const insets = useSafeAreaInsets();
-  if (loading) return null;
-  if (!user) return <Redirect href="/login" />;
-  if (user.role !== 'SENIOR') return <Redirect href="/" />;
   return (
     <Tabs
       screenOptions={{
@@ -113,6 +65,20 @@ export default function SeniorLayout() {
       <Tabs.Screen name="settings" options={{ title: 'Réglages', tabBarIcon: ({ color, size }) => <Settings2 color={color} size={size} /> }} />
       <Tabs.Screen name="profile" options={{ title: 'Profil', tabBarIcon: ({ color, size }) => <UserRound color={color} size={size} /> }} />
     </Tabs>
+  );
+}
+
+/** Garde : seuls les comptes SENIOR accèdent à cette interface. */
+export default function SeniorLayout() {
+  const { user, loading } = useAuth();
+  if (loading) return null;
+  if (!user) return <Redirect href="/login" />;
+  if (user.role !== 'SENIOR') return <Redirect href="/" />;
+
+  return (
+    <PhotoNotificationProvider userId={user.id}>
+      <SeniorTabs />
+    </PhotoNotificationProvider>
   );
 }
 

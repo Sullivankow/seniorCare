@@ -21,10 +21,12 @@ import { spacing } from '../../src/theme';
 import { getErrorMessage } from '../../src/utils/errorMessage';
 import { syncCheckInReminders } from '../../src/services/checkInReminder';
 import { getSosCoordinates } from '../../src/services/sosLocation';
+import { usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
 
 /** Tableau de bord senior : actions principales et urgence accessibles en un toucher. */
 export default function SeniorHome() {
   const { user } = useAuth();
+  const { hasUnreadPhotos, checkForNewPhotos } = usePhotoNotifications();
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const [last, setLast] = useState<CheckIn | null>(null);
@@ -49,6 +51,9 @@ export default function SeniorHome() {
   }, [user?.id]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
+  useFocusEffect(useCallback(() => {
+    void checkForNewPhotos();
+  }, [checkForNewPhotos]));
 
   // Si un proche clôture l'alerte, l'écran se met à jour tout seul
   useRealtime({ [RealtimeEvents.ALERT_RESOLVED]: () => load() });
@@ -96,6 +101,7 @@ export default function SeniorHome() {
       color: last?.status === 'OK' ? colors.seniorOk : colors.danger,
       onPress: () => sendCheckIn.run(),
       loading: sendCheckIn.loading,
+      hasNotification: false,
     },
     {
       key: 'call',
@@ -105,6 +111,7 @@ export default function SeniorHome() {
       trailing: <ChevronRight size={22} color={colors.white} strokeWidth={2.4} />,
       color: colors.seniorBlue,
       onPress: () => setCallContactPickerVisible(true),
+      hasNotification: false,
     },
     {
       key: 'voice',
@@ -114,6 +121,7 @@ export default function SeniorHome() {
       trailing: <Play size={20} color={colors.white} strokeWidth={2.4} />,
       color: colors.seniorPurple,
       onPress: () => setVoiceRecorderVisible(true),
+      hasNotification: false,
     },
     {
       key: 'photos',
@@ -123,6 +131,7 @@ export default function SeniorHome() {
       trailing: <ChevronRight size={22} color={colors.white} strokeWidth={2.4} />,
       color: colors.seniorOrange,
       onPress: () => router.push('/photos'),
+      hasNotification: hasUnreadPhotos,
     },
   ];
   const actionRows = Array.from({ length: Math.ceil(actions.length / columns) }, (_, index) =>
