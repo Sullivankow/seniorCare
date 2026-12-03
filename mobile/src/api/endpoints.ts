@@ -35,6 +35,13 @@ export const authApi = {
     }),
 };
 
+export const pushNotificationsApi = {
+  registerToken: (token: string) =>
+    request<{ registered: boolean }>("POST", "/push-tokens/me", { token }),
+  unregisterToken: (token: string) =>
+    request<{ unregistered: boolean }>("DELETE", "/push-tokens/me", { token }),
+};
+
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */
 export const userApi = {
   updateProfile: (data: { fullName: string; email: string }) =>

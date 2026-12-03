@@ -10,6 +10,7 @@ import { FamilyModule } from "./family/family.module";
 import { RealtimeModule } from "./realtime/realtime.module";
 import { VoiceMessagesModule } from "./voice-messages/voice-messages.module";
 import { PhotosModule } from "./photos/photos.module";
+import { PushNotificationsModule } from "./push-notifications/push-notifications.module";
 
 /**
  * Module racine : connexion PostgreSQL + assemblage des modules métier.
@@ -40,6 +41,7 @@ import { PhotosModule } from "./photos/photos.module";
     FamilyModule,
     VoiceMessagesModule,
     PhotosModule,
+    PushNotificationsModule,
   ],
 })
 export class AppModule {}

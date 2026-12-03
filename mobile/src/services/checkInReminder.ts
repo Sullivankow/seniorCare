@@ -1,19 +1,14 @@
 import * as Notifications from "expo-notifications";
 import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
+import {
+  CHECKIN_REMINDER_TYPE,
+  clearCheckInReminderBadge,
+} from "./notificationBadge";
 
 const DEFAULT_REMINDER_TIME = "20:00";
 const SCHEDULE_DAYS = 30;
-const REMINDER_TYPE = "checkin-reminder";
-
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: false,
-  }),
-});
+const REMINDER_TYPE = CHECKIN_REMINDER_TYPE;
 
 function preferenceKey(userId: string) {
   return `seniorcare.checkin-reminder.${userId}`;
@@ -123,6 +118,7 @@ export async function syncCheckInReminders(
             title: "Votre pointage du jour",
             body: "Pensez à indiquer à vos proches que vous allez bien.",
             sound: "default",
+            badge: 1,
             data: { type: REMINDER_TYPE, userId, dateKey },
           },
           trigger: {
@@ -132,6 +128,10 @@ export async function syncCheckInReminders(
         }),
       ),
   );
+
+  if (checkedInDateKey === localDateKey(now)) {
+    await clearCheckInReminderBadge(userId);
+  }
 }
 
 export async function isCheckInReminderEnabled(userId: string) {
@@ -178,7 +178,7 @@ export async function configureCheckInReminder(
 
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "Rappels de pointage",
+      name: "SeniorCare",
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }

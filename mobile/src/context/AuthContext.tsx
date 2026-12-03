@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import * as SecureStore from 'expo-secure-store';
 import { AuthResponse, User } from '../types';
 import { setAuthToken } from '../api/client';
+import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
 
 const STORAGE_KEY = 'seniorcare.session';
 
@@ -42,6 +43,12 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     })();
   }, []);
 
+  useEffect(() => {
+    if (loading || user?.role !== 'SENIOR') return;
+    // L'indisponibilité des push ne doit jamais bloquer l'accès à l'application.
+    void registerPushToken(user.id).catch(() => undefined);
+  }, [loading, token, user?.id, user?.role]);
+
   const signIn = useCallback(async (session: AuthResponse) => {
     setAuthToken(session.accessToken);
     setToken(session.accessToken);
@@ -50,11 +57,14 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, []);
 
   const signOut = useCallback(async () => {
+    if (user?.role === 'SENIOR') {
+      await unregisterPushToken(user.id).catch(() => undefined);
+    }
     setAuthToken(null);
     setToken(null);
     setUser(null);
     await SecureStore.deleteItemAsync(STORAGE_KEY);
-  }, []);
+  }, [user]);
 
   const updateUser = useCallback(async (updatedUser: User) => {
     setUser(updatedUser);

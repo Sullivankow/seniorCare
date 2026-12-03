@@ -15,6 +15,7 @@ import { UsersService } from "../users/users.service";
 import { CreatePhotoDto } from "./photo.dto";
 import { FamilyPhoto } from "./photo.entity";
 import { PhotoStorageService } from "./photo-storage.service";
+import { PushNotificationsService } from "../push-notifications/push-notifications.service";
 
 export type PhotoSummary = Pick<
   FamilyPhoto,
@@ -39,6 +40,7 @@ export class PhotosService {
     private readonly links: LinksService,
     private readonly users: UsersService,
     private readonly realtime: RealtimeGateway,
+    private readonly notifications: PushNotificationsService,
   ) {}
 
   async create(
@@ -84,6 +86,7 @@ export class PhotosService {
         RealtimeEvents.PHOTO_CREATED,
         summary,
       );
+      void this.notifications.notifyPhotoReceived(seniorId, sender.fullName);
       return summary;
     } catch (error) {
       // Évite un fichier orphelin si l'enregistrement des métadonnées échoue.

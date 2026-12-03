@@ -115,7 +115,11 @@ La suppression retire dans une transaction le compte senior, ses pointages, aler
 
 ### Rappel quotidien de pointage
 
-Le senior peut activer ou désactiver le rappel et choisir son heure dans **Paramètres → Pointage** (20 h par défaut). Une notification locale est programmée à l'heure choisie les jours où aucun pointage n'est enregistré; un pointage réussi retire celle du jour. Le réglage et les notifications sont propres au compte sur cet appareil. L'app maintient un horizon de 30 jours, renouvelé à son ouverture, sans requête réseau périodique ni tâche serveur. L'autorisation de notifications doit être accordée sur le téléphone. Ce mécanisme ne constitue pas une notification push distante.
+Le senior peut activer ou désactiver le rappel et choisir son heure dans **Paramètres → Pointage** (20 h par défaut). Une notification locale est programmée à l'heure choisie les jours où aucun pointage n'est enregistré; elle affiche le badge système. Un pointage réussi retire le rappel livré et son badge. Le réglage et les notifications sont propres au compte sur cet appareil. L'app maintient un horizon de 30 jours, renouvelé à son ouverture, sans requête réseau périodique ni tâche serveur.
+
+### Push de nouvelles photos
+
+Quand un proche ajoute une photo, le senior reçoit une notification push et une pastille rouge sur l'onglet **Photos**; la pastille reste visible jusqu'à l'ouverture de l'album. Les jetons Expo sont associés au compte connecté et supprimés à la déconnexion. L'envoi distant nécessite une installation native (pas Expo Go sur Android), un projet EAS et les identifiants APNs (iOS) / FCM v1 (Android) configurés dans EAS. Après `eas init`, conserver `extra.eas.projectId` dans la configuration Expo. Si `DB_SYNCHRONIZE=false`, exécuter une fois `psql -U postgres -d seniorcare -f backend/sql/create-push-tokens.sql`.
 
 ### Sécurité
 
@@ -158,6 +162,7 @@ src/
 ├── links/                  Rattachement famille-senior et répertoire de contacts du senior
 ├── voice-messages/         Enregistrement, liste familiale et lecture protégée des messages
 ├── photos/                 Album familial privé, réactions et flux image authentifié
+├── push-notifications/     Enregistrement des appareils et push Expo pour les nouvelles photos
 └── realtime/               Passerelle Socket.IO (rooms par senior)
 ```
 

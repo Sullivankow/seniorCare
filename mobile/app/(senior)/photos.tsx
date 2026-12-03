@@ -14,6 +14,8 @@ import { RealtimeEvents } from '../../src/api/events';
 import { getErrorMessage } from '../../src/utils/errorMessage';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { spacing } from '../../src/theme';
+import { useAuth } from '../../src/context/AuthContext';
+import { clearFamilyPhotoUnread } from '../../src/services/notificationBadge';
 
 type AlbumView = 'today' | 'all' | 'memories';
 
@@ -26,6 +28,7 @@ function getGridColumns(width: number): number {
 }
 
 export default function SeniorPhotosScreen() {
+  const { user } = useAuth();
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -45,7 +48,15 @@ export default function SeniorPhotosScreen() {
   }, []);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
-  useRealtime({ [RealtimeEvents.PHOTO_CREATED]: () => { void load(); } });
+  useFocusEffect(useCallback(() => {
+    if (user?.id) void clearFamilyPhotoUnread(user.id).catch(() => undefined);
+  }, [user?.id]));
+  useRealtime({
+    [RealtimeEvents.PHOTO_CREATED]: () => {
+      void load();
+      if (user?.id) void clearFamilyPhotoUnread(user.id).catch(() => undefined);
+    },
+  });
   useEffect(() => () => { void Speech.stop(); }, []);
 
   const columns = getGridColumns(width);
