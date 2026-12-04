@@ -91,6 +91,10 @@ L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`
 
 Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
 
+### Connexion et mot de passe mémorisé
+
+Sur iOS et Android, l’écran de connexion permet de mémoriser le mot de passe avec la case dédiée. Après une connexion réussie, l’adresse e-mail et le mot de passe sont stockés dans `SecureStore`; décocher la case supprime les identifiants enregistrés. Le mot de passe peut aussi être affiché temporairement avec l’icône œil. La mémorisation n’est pas proposée sur le web; le navigateur peut utiliser son propre gestionnaire de mots de passe.
+
 ### Messages vocaux
 
 Le senior peut enregistrer un message de 60 secondes maximum après avoir accordé l'autorisation du microphone. À l'ouverture de l'enregistreur, l'app vérifie l'autorisation sans la demander immédiatement; un premier refus permet une nouvelle demande depuis l'écran, tandis qu'un blocage permanent propose d'ouvrir directement les réglages du téléphone. L'API limite les fichiers à 5 Mo et ne les sert qu'après vérification du JWT et du lien famille-senior. Les familles connectées reçoivent l'événement en temps réel ; les notifications push lorsque l'app est fermée ne sont pas incluses.
