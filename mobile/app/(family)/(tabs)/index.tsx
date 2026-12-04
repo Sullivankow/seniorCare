@@ -4,7 +4,6 @@ import { router, useFocusEffect } from 'expo-router';
 import { Screen, AppText, Button, Card, ErrorText } from '../../../src/components/ui';
 import { SeniorCard } from '../../../src/features/family/SeniorCard';
 import { familyApi, alertsApi } from '../../../src/api/endpoints';
-import { useAuth } from '../../../src/context/AuthContext';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { SeniorSummary } from '../../../src/types';
@@ -14,7 +13,6 @@ import { getErrorMessage } from '../../../src/utils/errorMessage';
 
 /** Tableau de bord FAMILLE : l'état de chaque proche, mis à jour en temps réel. */
 export default function FamilyHome() {
-    const { signOut } = useAuth();
     const { colors } = useAppearance();
     const { width } = useWindowDimensions();
     const [items, setItems] = useState<SeniorSummary[] | null>(null);
@@ -101,7 +99,6 @@ export default function FamilyHome() {
                 </View>
             ))}
 
-            <Button label="Se déconnecter" variant="ghost" onPress={signOut} />
         </Screen>
     );
 }
