@@ -60,6 +60,6 @@ export default function FamilyPhotosScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
+  content: { padding: spacing.lg, paddingBottom: 112, gap: spacing.md, flexGrow: 1 },
   header: { gap: spacing.md },
 });

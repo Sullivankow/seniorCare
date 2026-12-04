@@ -14,5 +14,5 @@ export default function Index() {
     );
   }
   if (!user) return <Redirect href="/login" />;
-  return <Redirect href={user.role === 'SENIOR' ? '/(senior)' : '/(family)'} />;
+  return <Redirect href={user.role === 'SENIOR' ? '/(senior)' : '/(family)/(tabs)'} />;
 }
