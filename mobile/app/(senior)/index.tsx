@@ -26,7 +26,7 @@ import { usePhotoNotifications } from '../../src/features/photos/PhotoNotificati
 /** Tableau de bord senior : actions principales et urgence accessibles en un toucher. */
 export default function SeniorHome() {
   const { user } = useAuth();
-  const { hasUnreadPhotos, checkForNewPhotos } = usePhotoNotifications();
+  const { hasUnreadPhotos, unreadPhotoCount, checkForNewPhotos } = usePhotoNotifications();
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
   const [last, setLast] = useState<CheckIn | null>(null);
@@ -132,6 +132,7 @@ export default function SeniorHome() {
       color: colors.seniorOrange,
       onPress: () => router.push('/photos'),
       hasNotification: hasUnreadPhotos,
+      notificationCount: unreadPhotoCount,
     },
   ];
   const actionRows = Array.from({ length: Math.ceil(actions.length / columns) }, (_, index) =>

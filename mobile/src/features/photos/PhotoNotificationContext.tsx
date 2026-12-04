@@ -22,6 +22,7 @@ import {
 
 interface PhotoNotificationContextValue {
     hasUnreadPhotos: boolean;
+    unreadPhotoCount: number;
     checkForNewPhotos: () => Promise<void>;
     clearUnreadPhotos: (latestPhotoId?: string | null) => Promise<void>;
 }
@@ -40,19 +41,15 @@ export function PhotoNotificationProvider({
     readonly children: React.ReactNode;
 }) {
     const [hasUnreadPhotos, setHasUnreadPhotos] = useState(false);
+    const [unreadPhotoCount, setUnreadPhotoCount] = useState(0);
     const isAlbumOpen = usePathname().endsWith('/photos');
 
-    const updateUnread = useCallback(async (unread: boolean) => {
-        if (unread) await markFamilyPhotosUnread(userId);
+    const updateUnread = useCallback(async (count: number) => {
+        if (count > 0) await markFamilyPhotosUnread(userId);
         else await clearFamilyPhotoUnread(userId);
-        setHasUnreadPhotos(unread);
+        setHasUnreadPhotos(count > 0);
+        setUnreadPhotoCount(count);
     }, [userId]);
-
-    const handlePhotoCreated = useCallback(() => {
-        void updateUnread(!isAlbumOpen).catch(() => undefined);
-    }, [isAlbumOpen, updateUnread]);
-
-    useRealtime({ [RealtimeEvents.PHOTO_CREATED]: handlePhotoCreated });
 
     const checkForNewPhotos = useCallback(async () => {
         try {
@@ -60,14 +57,25 @@ export function PhotoNotificationProvider({
                 familyPhotosApi.listMine(),
                 SecureStore.getItemAsync(lastSeenPhotoKey(userId)),
             ]);
-            const latestPhotoId = photos[0]?.id;
-            if (latestPhotoId && latestPhotoId !== lastSeenId) {
-                await updateUnread(true);
-            }
+            const lastSeenIndex = lastSeenId
+                ? photos.findIndex((photo) => photo.id === lastSeenId)
+                : -1;
+            const count = lastSeenIndex < 0 ? photos.length : lastSeenIndex;
+            await updateUnread(count);
         } catch {
             // Socket.IO et la push restent disponibles si la vérification API échoue.
         }
     }, [updateUnread, userId]);
+
+    const handlePhotoCreated = useCallback(() => {
+        if (isAlbumOpen) {
+            void updateUnread(0).catch(() => undefined);
+            return;
+        }
+        void checkForNewPhotos();
+    }, [checkForNewPhotos, isAlbumOpen, updateUnread]);
+
+    useRealtime({ [RealtimeEvents.PHOTO_CREATED]: handlePhotoCreated });
 
     const refresh = useCallback(async () => {
         try {
@@ -95,19 +103,17 @@ export function PhotoNotificationProvider({
         const received = Notifications.addNotificationReceivedListener((notification) => {
             const data = notification.request.content.data;
             if (data?.type !== FAMILY_PHOTO_TYPE || data.userId !== userId) return;
-            void updateUnread(!isAlbumOpen).then(() => {
-                if (active) setHasUnreadPhotos(!isAlbumOpen);
-            }).catch(() => undefined);
+            if (isAlbumOpen) void updateUnread(0).catch(() => undefined);
+            else void checkForNewPhotos();
         });
         const response = Notifications.addNotificationResponseReceivedListener((event) => {
             const data = event.notification.request.content.data;
             if (data?.type !== FAMILY_PHOTO_TYPE || data.userId !== userId) return;
-            void updateUnread(!isAlbumOpen).then(() => {
-                if (active) {
-                    setHasUnreadPhotos(!isAlbumOpen);
-                    if (!isAlbumOpen) router.push('/photos');
-                }
-            }).catch(() => undefined);
+            if (isAlbumOpen) void updateUnread(0).catch(() => undefined);
+            else {
+                void checkForNewPhotos();
+                router.push('/photos');
+            }
         });
         const appState = AppState.addEventListener('change', (state) => {
             if (state === 'active') void refresh().then(checkForNewPhotos);
@@ -134,12 +140,12 @@ export function PhotoNotificationProvider({
         if (photoId !== undefined) {
             await SecureStore.setItemAsync(lastSeenPhotoKey(userId), photoId ?? '');
         }
-        await updateUnread(false);
+        await updateUnread(0);
     }, [updateUnread, userId]);
 
     const value = useMemo(
-        () => ({ hasUnreadPhotos, checkForNewPhotos, clearUnreadPhotos }),
-        [hasUnreadPhotos, checkForNewPhotos, clearUnreadPhotos],
+        () => ({ hasUnreadPhotos, unreadPhotoCount, checkForNewPhotos, clearUnreadPhotos }),
+        [hasUnreadPhotos, unreadPhotoCount, checkForNewPhotos, clearUnreadPhotos],
     );
 
     return (
