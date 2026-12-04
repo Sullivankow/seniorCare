@@ -4,18 +4,48 @@ import * as SecureStore from "expo-secure-store";
 import { Platform } from "react-native";
 import { pushNotificationsApi } from "../api/endpoints";
 
+export type PushPermissionState =
+  | "granted"
+  | "denied"
+  | "blocked"
+  | "unsupported";
+
 function tokenKey(userId: string) {
   return `seniorcare.expo-push-token.${userId}`;
 }
 
-export async function registerPushToken(userId: string) {
-  if (Platform.OS === "web") return;
+function preferenceKey(userId: string) {
+  return `seniorcare.push-notifications-enabled.${userId}`;
+}
 
-  // Expo ne peut émettre un jeton distant qu'une fois le projet EAS lié à l'app.
-  const projectId =
-    Constants.easConfig?.projectId ??
-    Constants.expoConfig?.extra?.eas?.projectId;
-  if (!projectId) return;
+export async function arePushNotificationsEnabled(userId: string) {
+  return (await SecureStore.getItemAsync(preferenceKey(userId))) !== "false";
+}
+
+export async function setPushNotificationsEnabled(
+  userId: string,
+  enabled: boolean,
+) {
+  await SecureStore.setItemAsync(preferenceKey(userId), String(enabled));
+  if (enabled) await registerPushToken(userId);
+  else await unregisterPushToken(userId);
+}
+
+function permissionState(
+  permission: Notifications.NotificationPermissionsStatus,
+): PushPermissionState {
+  if (permission.granted) return "granted";
+  return permission.canAskAgain ? "denied" : "blocked";
+}
+
+export async function getPushPermissionState(): Promise<PushPermissionState> {
+  if (Platform.OS === "web") return "unsupported";
+  return permissionState(await Notifications.getPermissionsAsync());
+}
+
+/** Centralise la demande de permission et traduit la réponse système en état UI. */
+export async function ensurePushPermission(): Promise<PushPermissionState> {
+  if (Platform.OS === "web") return "unsupported";
 
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
@@ -25,9 +55,23 @@ export async function registerPushToken(userId: string) {
   }
 
   let permission = await Notifications.getPermissionsAsync();
-  if (!permission.granted)
+  if (!permission.granted && permission.canAskAgain) {
     permission = await Notifications.requestPermissionsAsync();
-  if (!permission.granted) return;
+  }
+  return permissionState(permission);
+}
+
+export async function registerPushToken(userId: string) {
+  if (Platform.OS === "web") return;
+  if (!(await arePushNotificationsEnabled(userId))) return;
+
+  // Expo ne peut émettre un jeton distant qu'une fois le projet EAS lié à l'app.
+  const projectId =
+    Constants.easConfig?.projectId ??
+    Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) return;
+
+  if ((await ensurePushPermission()) !== "granted") return;
 
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   // L'upsert côté API répare aussi une éventuelle perte du registre serveur.
