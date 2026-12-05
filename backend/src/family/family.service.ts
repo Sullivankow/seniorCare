@@ -72,4 +72,33 @@ export class FamilyService {
     await this.links.assertLinked(familyId, seniorId);
     return this.alerts.findHistory(seniorId);
   }
+
+  /** Filtre côté base sur les seuls seniors liés, sans requête par senior. */
+  async getArchivedAlerts(familyId: string) {
+    const seniorIds = await this.links.getSeniorIdsForFamily(familyId);
+    const [alerts, seniors] = await Promise.all([
+      this.alerts.findResolvedForSeniors(seniorIds),
+      this.users.findByIds(seniorIds),
+    ]);
+    const seniorNames = new Map(
+      seniors.map((senior) => [senior.id, senior.fullName]),
+    );
+    return alerts.map((alert) => ({
+      ...alert,
+      senior: {
+        id: alert.seniorId,
+        fullName: seniorNames.get(alert.seniorId) ?? "Inconnu",
+      },
+    }));
+  }
+
+  /** Une urgence ne peut être supprimée que par un proche qui suit le senior concerné. */
+  async deleteArchivedAlert(
+    familyId: string,
+    seniorId: string,
+    alertId: string,
+  ) {
+    await this.links.assertLinked(familyId, seniorId);
+    return this.alerts.deleteResolved(seniorId, alertId);
+  }
 }

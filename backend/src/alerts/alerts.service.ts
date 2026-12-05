@@ -1,14 +1,18 @@
-import { ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
-import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
-import { Alert, AlertStatus } from './alert.entity';
-import { CreateAlertDto } from './dto/create-alert.dto';
-import { RealtimeGateway } from '../realtime/realtime.gateway';
-import { RealtimeEvents } from '../realtime/realtime.events';
-import { UsersService } from '../users/users.service';
-import { LinksService } from '../links/links.service';
-import { AuthUser } from '../common/current-user.decorator';
-import { Role } from '../common/role.enum';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from "@nestjs/common";
+import { InjectRepository } from "@nestjs/typeorm";
+import { In, Repository } from "typeorm";
+import { Alert, AlertStatus } from "./alert.entity";
+import { CreateAlertDto } from "./dto/create-alert.dto";
+import { RealtimeGateway } from "../realtime/realtime.gateway";
+import { RealtimeEvents } from "../realtime/realtime.events";
+import { UsersService } from "../users/users.service";
+import { LinksService } from "../links/links.service";
+import { AuthUser } from "../common/current-user.decorator";
+import { Role } from "../common/role.enum";
 
 @Injectable()
 export class AlertsService {
@@ -44,10 +48,12 @@ export class AlertsService {
   /** Clôture une alerte : autorisé pour le senior concerné ou un proche rattaché. */
   async resolve(alertId: string, user: AuthUser) {
     const alert = await this.repo.findOne({ where: { id: alertId } });
-    if (!alert) throw new NotFoundException('Alerte introuvable.');
+    if (!alert) throw new NotFoundException("Alerte introuvable.");
 
-    if (user.role === Role.SENIOR && alert.seniorId !== user.id) throw new ForbiddenException();
-    if (user.role === Role.FAMILY) await this.links.assertLinked(user.id, alert.seniorId);
+    if (user.role === Role.SENIOR && alert.seniorId !== user.id)
+      throw new ForbiddenException();
+    if (user.role === Role.FAMILY)
+      await this.links.assertLinked(user.id, alert.seniorId);
 
     if (alert.status === AlertStatus.ACTIVE) {
       alert.status = AlertStatus.RESOLVED;
@@ -55,24 +61,61 @@ export class AlertsService {
       alert.resolvedById = user.id;
       await this.repo.save(alert);
       const resolver = await this.users.findById(user.id);
-      this.realtime.emitToSenior(alert.seniorId, RealtimeEvents.ALERT_RESOLVED, {
-        alert,
-        resolvedByName: resolver?.fullName,
-      });
+      this.realtime.emitToSenior(
+        alert.seniorId,
+        RealtimeEvents.ALERT_RESOLVED,
+        {
+          alert,
+          resolvedByName: resolver?.fullName,
+        },
+      );
     }
     return alert;
   }
 
+  /** Les alertes résolues constituent l'archive ; une requête couvre tous les proches liés. */
+  findResolvedForSeniors(seniorIds: string[]) {
+    if (seniorIds.length === 0) return Promise.resolve([] as Alert[]);
+    return this.repo.find({
+      where: { seniorId: In(seniorIds), status: AlertStatus.RESOLVED },
+      order: { resolvedAt: "DESC", createdAt: "DESC" },
+    });
+  }
+
+  /** La condition sur le statut empêche aussi une suppression concurrente d'une urgence active. */
+  async deleteResolved(seniorId: string, alertId: string) {
+    const result = await this.repo.delete({
+      id: alertId,
+      seniorId,
+      status: AlertStatus.RESOLVED,
+    });
+    if (!result.affected)
+      throw new NotFoundException("Urgence traitée introuvable.");
+
+    this.realtime.emitToSenior(seniorId, RealtimeEvents.ALERT_DELETED, {
+      alertId,
+    });
+    return { deleted: true };
+  }
+
   findActiveForSenior(seniorId: string) {
-    return this.repo.findOne({ where: { seniorId, status: AlertStatus.ACTIVE } });
+    return this.repo.findOne({
+      where: { seniorId, status: AlertStatus.ACTIVE },
+    });
   }
 
   findActiveForSeniors(seniorIds: string[]) {
     if (seniorIds.length === 0) return Promise.resolve([] as Alert[]);
-    return this.repo.find({ where: { seniorId: In(seniorIds), status: AlertStatus.ACTIVE } });
+    return this.repo.find({
+      where: { seniorId: In(seniorIds), status: AlertStatus.ACTIVE },
+    });
   }
 
   findHistory(seniorId: string, limit = 50) {
-    return this.repo.find({ where: { seniorId }, order: { createdAt: 'DESC' }, take: limit });
+    return this.repo.find({
+      where: { seniorId },
+      order: { createdAt: "DESC" },
+      take: limit,
+    });
   }
 }

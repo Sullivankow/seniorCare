@@ -2,6 +2,7 @@ import { API_URL } from "../config";
 import { request, uploadFile } from "./client";
 import {
   Alert,
+  ArchivedAlert,
   AuthResponse,
   CheckIn,
   CheckInStatus,
@@ -142,6 +143,13 @@ export const familyPhotosApi = {
 /** Côté FAMILLE */
 export const familyApi = {
   listSeniors: () => request<SeniorSummary[]>("GET", "/family/seniors"),
+  archivedAlerts: () =>
+    request<ArchivedAlert[]>("GET", "/family/alerts/archive"),
+  deleteArchivedAlert: (seniorId: string, alertId: string) =>
+    request<{ deleted: boolean }>(
+      "DELETE",
+      `/family/seniors/${seniorId}/alerts/${alertId}`,
+    ),
   linkSenior: (inviteCode: string) =>
     request<{ id: string; fullName: string }>("POST", "/family/seniors", {
       inviteCode,

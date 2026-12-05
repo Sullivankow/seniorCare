@@ -69,6 +69,11 @@ export interface Alert {
   resolvedAt?: string | null;
 }
 
+/** Alerte résolue de l'archive, enrichie du nom du senior suivi. */
+export interface ArchivedAlert extends Alert {
+  senior: { id: string; fullName: string };
+}
+
 /** Carte du tableau de bord famille. */
 export interface SeniorSummary {
   senior: { id: string; fullName: string };

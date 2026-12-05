@@ -38,6 +38,12 @@ export class FamilyController {
     return this.family.listSummaries(user.id);
   }
 
+  @Get("alerts/archive")
+  @ApiOperation({ summary: "Archive des urgences traitées des proches suivis" })
+  archivedAlerts(@CurrentUser() user: AuthUser) {
+    return this.family.getArchivedAlerts(user.id);
+  }
+
   @Get("seniors/:seniorId/checkins")
   @ApiOperation({ summary: "Historique des pointages d'un proche" })
   checkins(
@@ -64,5 +70,15 @@ export class FamilyController {
     @Param("seniorId", ParseUUIDPipe) seniorId: string,
   ) {
     return this.family.getAlerts(user.id, seniorId);
+  }
+
+  @Delete("seniors/:seniorId/alerts/:alertId")
+  @ApiOperation({ summary: "Supprime une urgence traitée d'un proche suivi" })
+  deleteArchivedAlert(
+    @CurrentUser() user: AuthUser,
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+    @Param("alertId", ParseUUIDPipe) alertId: string,
+  ) {
+    return this.family.deleteArchivedAlert(user.id, seniorId, alertId);
   }
 }

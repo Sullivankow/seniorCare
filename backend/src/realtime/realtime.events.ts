@@ -4,6 +4,7 @@ export const RealtimeEvents = {
   CHECKIN_DELETED: "checkin:deleted",
   ALERT_CREATED: "alert:created",
   ALERT_RESOLVED: "alert:resolved",
+  ALERT_DELETED: "alert:deleted",
   VOICE_MESSAGE_CREATED: "voice-message:created",
   VOICE_MESSAGE_DELETED: "voice-message:deleted",
   PHOTO_CREATED: "photo:created",

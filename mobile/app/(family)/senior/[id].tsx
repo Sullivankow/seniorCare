@@ -130,6 +130,7 @@ export default function SeniorHistoryScreen() {
     [RealtimeEvents.CHECKIN_DELETED]: () => { void load(); },
     [RealtimeEvents.ALERT_CREATED]: () => { void load(); },
     [RealtimeEvents.ALERT_RESOLVED]: () => { void load(); },
+    [RealtimeEvents.ALERT_DELETED]: () => { void load(); },
     [RealtimeEvents.VOICE_MESSAGE_CREATED]: () => { void load(); },
     [RealtimeEvents.VOICE_MESSAGE_DELETED]: () => { void load(); },
   });
@@ -162,7 +163,7 @@ export default function SeniorHistoryScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: name ? `Historique de ${name}` : 'Historique' }} />
+      <Stack.Screen options={{ title: name ? `Historique de ${name}` : 'Historique', headerRight: () => null }} />
       <Button
         label="Voir et ajouter des photos"
         onPress={() => router.push({ pathname: '/senior/[id]/photos', params: { id, name } })}
