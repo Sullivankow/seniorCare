@@ -10,7 +10,6 @@ import { FamilyPhotoComposer } from '../../../../src/features/photos/FamilyPhoto
 import { useRealtime } from '../../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../../src/api/events';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
-import { spacing } from '../../../../src/theme';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
 
 export default function FamilyPhotosScreen() {
@@ -60,6 +59,6 @@ export default function FamilyPhotosScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: spacing.lg, paddingBottom: 112, gap: spacing.md, flexGrow: 1 },
-  header: { gap: spacing.md },
+  content: { padding: 20, paddingBottom: 96, gap: 14, flexGrow: 1 },
+  header: { gap: 14 },
 });

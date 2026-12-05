@@ -4,6 +4,7 @@ import { Tabs } from 'expo-router';
 import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '../../context/AppearanceContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 
 interface Props {
     readonly children: React.ReactNode;
@@ -11,6 +12,7 @@ interface Props {
 
 export function FloatingTabs({ children }: Props) {
     const { colors, mode } = useAppearance();
+    const density = useInterfaceDensity();
     const insets = useSafeAreaInsets();
 
     return (
@@ -19,9 +21,10 @@ export function FloatingTabs({ children }: Props) {
                 headerShown: false,
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.inkSoft,
-                tabBarShowLabel: false,
+                tabBarShowLabel: density === 'family',
+                tabBarLabelStyle: density === 'family' ? styles.familyLabel : undefined,
                 tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
-                tabBarIconStyle: { margin: 0, transform: [{ translateY: 12 }] },
+                tabBarIconStyle: density === 'family' ? styles.familyIcon : { margin: 0, transform: [{ translateY: 12 }] },
                 tabBarBackground: () => (
                     <BlurView
                         tint={mode === 'dark' ? 'dark' : 'light'}
@@ -37,10 +40,10 @@ export function FloatingTabs({ children }: Props) {
                     backgroundColor: 'transparent',
                     borderWidth: StyleSheet.hairlineWidth,
                     borderColor: mode === 'dark' ? 'rgba(255, 255, 255, 0.18)' : 'rgba(21, 37, 45, 0.12)',
-                    borderRadius: 28,
+                    borderRadius: density === 'family' ? 18 : 28,
                     bottom: Math.max(insets.bottom, 8) + 8,
                     elevation: 8,
-                    height: 72,
+                    height: density === 'family' ? 68 : 72,
                     left: 12,
                     overflow: 'hidden',
                     paddingVertical: 0,
@@ -60,4 +63,6 @@ export function FloatingTabs({ children }: Props) {
 
 const styles = StyleSheet.create({
     glassBackground: { borderRadius: 28 },
+    familyIcon: { margin: 0 },
+    familyLabel: { fontSize: 10, fontWeight: '600', marginTop: 1 },
 });

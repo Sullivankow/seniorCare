@@ -2,6 +2,7 @@ import React from 'react';
 import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
+import { InterfaceDensityProvider } from '../../src/context/InterfaceDensityContext';
 
 /** Garde : seuls les comptes FAMILLE accèdent à cette interface. */
 export default function FamilyLayout() {
@@ -11,19 +12,21 @@ export default function FamilyLayout() {
   if (!user) return <Redirect href="/login" />;
   if (user.role !== 'FAMILY') return <Redirect href="/" />;
   return (
-    <Stack
-      screenOptions={{
-        headerStyle: { backgroundColor: colors.bg },
-        headerTintColor: colors.ink,
-        headerTitleStyle: { fontWeight: '700', color: colors.ink },
-        headerShadowVisible: false,
-        headerBackTitle: 'Retour',
-      }}
-    >
-      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-      <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche' }} />
-      <Stack.Screen name="senior/[id]" options={{ title: 'Historique' }} />
-      <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo' }} />
-    </Stack>
+    <InterfaceDensityProvider density="family">
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: colors.bg },
+          headerTintColor: colors.ink,
+          headerTitleStyle: { fontWeight: '700', color: colors.ink },
+          headerShadowVisible: false,
+          headerBackTitle: 'Retour',
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche' }} />
+        <Stack.Screen name="senior/[id]" options={{ title: 'Historique' }} />
+        <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo' }} />
+      </Stack>
+    </InterfaceDensityProvider>
   );
 }

@@ -2,6 +2,7 @@ import React from 'react';
 import { StyleSheet, TextInput, TextInputProps, View } from 'react-native';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 import { font, radius } from '../../theme';
 import { AppText } from './AppText';
 
@@ -9,6 +10,7 @@ import { AppText } from './AppText';
 export function Input({ label, rightAccessory, style, ...props }: TextInputProps & { label: string; rightAccessory?: React.ReactNode }) {
   const { colors } = useAppearance();
   const { textScale } = useAccessibility();
+  const density = useInterfaceDensity();
   return (
     <View style={{ gap: 6 }}>
       <AppText variant="small" style={{ fontWeight: '600' }}>
@@ -18,11 +20,11 @@ export function Input({ label, rightAccessory, style, ...props }: TextInputProps
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={colors.inkSoft}
-          style={[styles.input, rightAccessory ? styles.inputWithAccessory : undefined, { borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: font.body * textScale }, style]}
+          style={[styles.input, density === 'family' && styles.familyInput, rightAccessory ? styles.inputWithAccessory : undefined, density === 'family' && Boolean(rightAccessory) && styles.familyInputWithAccessory, { borderColor: colors.line, backgroundColor: colors.surface, color: colors.ink, fontSize: (density === 'family' ? 16 : font.body) * textScale }, style]}
           autoCapitalize="none"
           {...props}
         />
-        {rightAccessory && <View style={styles.rightAccessory}>{rightAccessory}</View>}
+        {rightAccessory && <View style={[styles.rightAccessory, density === 'family' && styles.familyRightAccessory]}>{rightAccessory}</View>}
       </View>
     </View>
   );
@@ -37,6 +39,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   inputWithAccessory: { paddingRight: 64 },
+  familyInput: { minHeight: 48, borderWidth: 1, paddingHorizontal: 14 },
+  familyInputWithAccessory: { paddingRight: 56 },
   rightAccessory: {
     position: 'absolute',
     right: 0,
@@ -45,4 +49,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  familyRightAccessory: { width: 48, height: 48 },
 });

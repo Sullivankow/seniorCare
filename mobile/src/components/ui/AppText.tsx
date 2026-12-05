@@ -2,6 +2,10 @@ import React from 'react';
 import { StyleProp, Text, TextStyle } from 'react-native';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
+
+const familyTextSizes = { body: 16, small: 13, title: 21, huge: 28 };
+const familyLineHeightRatios = { body: 1.4, small: 1.4, title: 1.22, huge: 1.15 };
 
 interface Props {
   readonly children: React.ReactNode;
@@ -14,11 +18,20 @@ interface Props {
 /** Texte avec tailles harmonisées (jamais de fontSize en dur dans les écrans). */
 export function AppText({ children, variant = 'body', color, style, center }: Props) {
   const { colors } = useAppearance();
-  const { textStyles } = useAccessibility();
+  const { textScale, textStyles } = useAccessibility();
+  const density = useInterfaceDensity();
+  const familyFontSize = familyTextSizes[variant];
+  const textStyle = density === 'family'
+    ? {
+      ...textStyles[variant],
+      fontSize: familyFontSize * textScale,
+      lineHeight: familyFontSize * textScale * familyLineHeightRatios[variant],
+    }
+    : textStyles[variant];
   return (
     <Text
       style={[
-        textStyles[variant],
+        textStyle,
         { color: color ?? (variant === 'small' ? colors.inkSoft : colors.ink) },
         center && { textAlign: 'center' },
         style,

@@ -2,6 +2,7 @@ import React from 'react';
 import { ActivityIndicator, Pressable, StyleSheet } from 'react-native';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 import { font, radius } from '../../theme';
 import { AppText } from './AppText';
 
@@ -19,6 +20,7 @@ interface Props {
 export function Button({ label, onPress, variant = 'primary', loading, disabled }: Props) {
   const { colors } = useAppearance();
   const { textScale } = useAccessibility();
+  const density = useInterfaceDensity();
   const palette: Record<Variant, { bg: string; fg: string; border?: string }> = {
     primary: { bg: colors.primary, fg: colors.white },
     success: { bg: colors.ok, fg: colors.white },
@@ -38,13 +40,13 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled 
         if (disabled) opacity = 0.5;
         else if (pressed) opacity = 0.85;
 
-        return [styles.base, { backgroundColor: p.bg, borderColor: p.border ?? p.bg, opacity }];
+        return [styles.base, density === 'family' && styles.familyBase, { backgroundColor: p.bg, borderColor: p.border ?? p.bg, opacity }];
       }}
     >
       {loading ? (
         <ActivityIndicator color={p.fg} />
       ) : (
-        <AppText color={p.fg} style={{ fontWeight: '700', fontSize: font.body * textScale, textAlign: 'center' }}>
+        <AppText color={p.fg} style={{ fontWeight: '700', fontSize: (density === 'family' ? 16 : font.body) * textScale, textAlign: 'center' }}>
           {label}
         </AppText>
       )}
@@ -61,4 +63,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
+  familyBase: { minHeight: 48, borderWidth: 1, paddingHorizontal: 16 },
 });

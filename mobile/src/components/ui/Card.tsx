@@ -1,6 +1,7 @@
 import React from 'react';
 import { StyleSheet, View, ViewStyle, StyleProp } from 'react-native';
 import { useAppearance } from '../../context/AppearanceContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 import { radius, spacing } from '../../theme';
 
 interface Props {
@@ -12,13 +13,15 @@ interface Props {
 /** Surface blanche arrondie. `tone` colore le fond pour signaler un état (ok / alerte). */
 export function Card({ children, tone, style }: Readonly<Props>) {
   const { colors } = useAppearance();
+  const density = useInterfaceDensity();
   let backgroundColor = colors.surface;
   if (tone === 'ok') backgroundColor = colors.okSoft;
   else if (tone === 'warn') backgroundColor = colors.warnSoft;
   else if (tone === 'danger') backgroundColor = colors.dangerSoft;
-  return <View style={[styles.card, { backgroundColor, borderColor: colors.line }, style]}>{children}</View>;
+  return <View style={[styles.card, density === 'family' && styles.familyCard, { backgroundColor, borderColor: colors.line }, style]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: 1 },
+  familyCard: { padding: 16, gap: 8 },
 });

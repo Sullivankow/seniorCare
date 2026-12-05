@@ -2,6 +2,7 @@ import React from 'react';
 import { RefreshControlProps, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAppearance } from '../../context/AppearanceContext';
+import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 import { spacing } from '../../theme';
 
 interface Props {
@@ -18,7 +19,12 @@ interface Props {
 /** Conteneur d'écran standard : zone sûre, fond, marges, scroll. */
 export function Screen({ children, refreshControl, fixed, backgroundColor, reserveTabBarSpace }: Readonly<Props>) {
   const { colors } = useAppearance();
-  const contentStyle = [styles.content, reserveTabBarSpace && styles.tabBarContent];
+  const density = useInterfaceDensity();
+  const contentStyle = [
+    styles.content,
+    density === 'family' && styles.familyContent,
+    reserveTabBarSpace && (density === 'family' ? styles.familyTabBarContent : styles.tabBarContent),
+  ];
   return (
     <SafeAreaView style={[styles.safe, { backgroundColor: backgroundColor ?? colors.bg }]}>
       {fixed ? (
@@ -35,5 +41,7 @@ export function Screen({ children, refreshControl, fixed, backgroundColor, reser
 const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
+  familyContent: { padding: 20, gap: 14 },
   tabBarContent: { paddingBottom: 104 },
+  familyTabBarContent: { paddingBottom: 96 },
 });
