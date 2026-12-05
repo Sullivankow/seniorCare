@@ -13,7 +13,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SeniorCare accède à vos photos pour les partager avec votre famille."
+          "photosPermission": "SeniorCare accède à vos photos pour les partager avec votre famille.",
+          "cameraPermission": "SeniorCare utilise l’appareil photo pour prendre une photo à partager avec votre famille."
         }
       ],
       [

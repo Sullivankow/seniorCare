@@ -1,11 +1,45 @@
 import React, { useState } from 'react';
-import { Image, StyleSheet, Switch, View } from 'react-native';
+import { Image, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { Camera, Images } from 'lucide-react-native';
 import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { familyPhotosApi } from '../../api/endpoints';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useAppearance } from '../../context/AppearanceContext';
 import { spacing } from '../../theme';
+
+/** Demande l'autorisation caméra uniquement lorsque le proche choisit de prendre une photo. */
+async function openCamera() {
+  if (Platform.OS !== 'web') {
+    const permission = await ImagePicker.requestCameraPermissionsAsync();
+    if (!permission.granted) {
+      throw new Error(permission.canAskAgain
+        ? 'Autorisez l’accès à l’appareil photo pour prendre une photo.'
+        : 'Autorisez l’accès à l’appareil photo dans les réglages du téléphone.');
+    }
+  }
+
+  return ImagePicker.launchCameraAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [4, 3],
+    quality: 0.8,
+  });
+}
+
+async function openPhotoLibrary() {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+  if (!permission.granted) {
+    throw new Error('Autorisez l’accès aux photos pour choisir une image.');
+  }
+
+  return ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    allowsEditing: true,
+    aspect: [4, 3],
+    quality: 0.8,
+  });
+}
 
 interface Props {
   readonly seniorId: string;
@@ -47,33 +81,44 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
     await onUploaded();
   });
 
-  const choosePhoto = async () => {
+  const pickPhoto = async (source: 'camera' | 'library') => {
     setSelectionError(null);
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-    if (!permission.granted) {
-      setSelectionError('Autorisez l’accès aux photos pour choisir une image.');
-      return;
+    try {
+      const result = source === 'camera' ? await openCamera() : await openPhotoLibrary();
+      if (!result.canceled && result.assets[0]) setAsset(result.assets[0]);
+    } catch (pickerError: unknown) {
+      const fallbackMessage = source === 'camera'
+        ? 'Impossible d’ouvrir l’appareil photo. Réessayez.'
+        : 'Impossible d’ouvrir la photothèque. Réessayez.';
+      setSelectionError(pickerError instanceof Error ? pickerError.message : fallbackMessage);
     }
-
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ['images'],
-      allowsEditing: true,
-      aspect: [4, 3],
-      quality: 0.8,
-    });
-    if (!result.canceled) setAsset(result.assets[0]);
   };
 
   return (
     <Card>
       <View style={styles.content}>
         <AppText variant="title">Ajouter une photo</AppText>
-        {asset ? (
-          <Image source={{ uri: asset.uri }} resizeMode="cover" style={[styles.preview, { backgroundColor: colors.line }]} />
-        ) : (
-          <Button label="Choisir une photo" onPress={() => void choosePhoto()} variant="ghost" />
-        )}
-        {asset && <Button label="Changer la photo" onPress={() => void choosePhoto()} variant="ghost" />}
+        {asset && <Image source={{ uri: asset.uri }} resizeMode="cover" style={[styles.preview, { backgroundColor: colors.line }]} />}
+        <View style={styles.photoActions}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Prendre une photo"
+            disabled={upload.loading}
+            onPress={() => void pickPhoto('camera')}
+            style={({ pressed }) => [styles.photoAction, { borderColor: colors.line, backgroundColor: colors.surface }, pressed && styles.pressed, upload.loading && styles.disabled]}
+          >
+            <Camera size={21} color={colors.primary} />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choisir une photo dans la galerie"
+            disabled={upload.loading}
+            onPress={() => void pickPhoto('library')}
+            style={({ pressed }) => [styles.photoAction, { borderColor: colors.line, backgroundColor: colors.surface }, pressed && styles.pressed, upload.loading && styles.disabled]}
+          >
+            <Images size={21} color={colors.primary} />
+          </Pressable>
+        </View>
         <Input
           label="Petit mot pour votre proche"
           value={caption}
@@ -116,6 +161,10 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
   preview: { width: '100%', height: 220, borderRadius: 8 },
+  photoActions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
+  photoAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8 },
+  pressed: { opacity: 0.75 },
+  disabled: { opacity: 0.5 },
   captionInput: { minHeight: 96, paddingTop: 14 },
   switchRow: { minHeight: 56, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.md },
   switchLabel: { flex: 1 },

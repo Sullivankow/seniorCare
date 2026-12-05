@@ -20,7 +20,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Réglages** : activation du mode sombre et du rappel quotidien de pointage (heure configurable), rubrique confidentialité et mentions légales. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
 - **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence.
-- **Album photo familial** : envoi de photos et de petits mots par les proches, onglets « Photo du jour », « Toutes » et « Souvenirs », grille responsive virtualisée sur la vue du senior, photo surprise du jour, cœur du senior et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
+- **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes et clôtures sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
 - **Protection des données** : mots de passe hachés, accès API par jeton JWT, contrôle des rôles et vérification du rattachement famille-senior avant l'accès à ses données.
 
@@ -103,7 +103,9 @@ En développement, `VOICE_STORAGE_DRIVER=local` stocke les fichiers dans `backen
 
 ### Album photo familial
 
-Un proche lié peut ajouter une photo, un petit mot, une date de souvenir et la marquer comme photo surprise du jour. Le senior consulte son album dans une grille responsive virtualisée, avec les onglets « Photo du jour », « Toutes » et « Souvenirs »; il peut ouvrir une photo en grand, aimer ou retirer son cœur et écouter les petits mots. Les photos sont privées et ne sont délivrées qu'après vérification du JWT et du lien famille-senior ; l'évènement temps réel fonctionne lorsque l'application est ouverte. Les notifications push quand elle est fermée ne sont pas incluses.
+Un proche lié peut prendre une photo avec l'appareil photo du téléphone ou en choisir une dans la photothèque, puis ajouter un petit mot, une date de souvenir ou la marquer comme photo surprise du jour. Au premier appui sur « Prendre une photo », l'application demande l'autorisation caméra; un refus laisse le choix de la photothèque disponible. Dans l'album famille, les photos sont présentées en grille; une photo peut être ouverte puis supprimée seule, ou plusieurs photos peuvent être cochées et supprimées en une opération. Seul le compte qui a envoyé les photos peut les supprimer. Côté senior, l'album affiche une grille responsive virtualisée avec les onglets « Photo du jour », « Toutes » et « Souvenirs »; il est possible d'ouvrir une photo en grand, d'aimer ou retirer son cœur et d'écouter les petits mots. Les photos sont privées et ne sont délivrées qu'après vérification du JWT et du lien famille-senior; la suppression se propage en temps réel aux appareils liés lorsque l'application est ouverte. Les notifications push quand elle est fermée ne sont pas incluses.
+
+La configuration `expo-image-picker` dans `mobile/app.json` déclare les textes des demandes d'accès à la caméra et à la photothèque. Après une modification de ces permissions, reconstruisez l'application native de développement ou de production pour appliquer les textes système.
 
 Les fichiers sont stockés localement dans `backend/uploads/family-photos/` par défaut. En production, configurez le stockage S3 partagé avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*` ; les anciennes variables `VOICE_S3_*` restent acceptées pour compatibilité. Si `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-family-photos.sql` une fois.
 
@@ -176,37 +178,38 @@ src/
 
 ### Principales routes (détail et essais dans Swagger)
 
-| Méthode | Route                                                    | Rôle             | Description                              |
-| ------- | -------------------------------------------------------- | ---------------- | ---------------------------------------- |
-| POST    | `/api/auth/register` · `/api/auth/login`                 | public           | Compte / connexion                       |
-| POST    | `/api/auth/forgot-password`                              | public           | Demander un lien de réinitialisation     |
-| POST    | `/api/auth/reset-password`                               | public           | Réinitialiser avec un jeton temporaire   |
-| GET     | `/api/users/me`                                          | connecté         | Profil du compte connecté                |
-| PUT     | `/api/users/me`                                          | senior           | Modifier son nom et son e-mail           |
-| POST    | `/api/users/me/password`                                 | senior           | Changer le mot de passe                  |
-| POST    | `/api/users/me/photo` · `GET/DELETE /api/users/me/photo` | senior           | Gérer et lire sa photo privée            |
-| DELETE  | `/api/users/me`                                          | senior           | Supprimer son compte et ses données      |
-| POST    | `/api/checkins`                                          | senior           | « Je vais bien » / « Pas très en forme » |
-| GET     | `/api/checkins/me/last`                                  | senior           | Dernier pointage                         |
-| POST    | `/api/alerts`                                            | senior           | Déclencher une urgence                   |
-| GET     | `/api/alerts/me/active`                                  | senior           | Alerte active                            |
-| POST    | `/api/alerts/:id/resolve`                                | senior / famille | Clôturer une alerte                      |
-| POST    | `/api/family/seniors`                                    | famille          | Suivre un senior (code)                  |
-| GET     | `/api/family/seniors`                                    | famille          | Tableau de bord                          |
-| GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                              |
-| GET     | `/api/links/me/contacts`                                 | senior           | Lister les contacts                      |
-| POST    | `/api/links/me/contacts`                                 | senior           | Ajouter un contact                       |
-| PATCH   | `/api/links/me/contacts/:id`                             | senior           | Modifier un contact personnel            |
-| DELETE  | `/api/links/me/contacts/:id`                             | senior           | Supprimer un contact personnel           |
-| GET     | `/api/family/seniors/:id/photos`                         | famille          | Lister les photos                        |
-| POST    | `/api/family/seniors/:id/photos`                         | famille          | Ajouter une photo                        |
-| GET     | `/api/photos/me`                                         | senior           | Consulter son album                      |
-| GET     | `/api/photos/:id/image`                                  | senior / famille | Lire une photo autorisée                 |
-| PUT     | `/api/photos/:id/like`                                   | senior           | Aimer une photo                          |
-| DELETE  | `/api/photos/:id/like`                                   | senior           | Retirer sa réaction                      |
-| POST    | `/api/voice-messages`                                    | senior           | Envoyer un message vocal                 |
-| GET     | `/api/family/seniors/:id/voice-messages`                 | famille          | Lister les 50 derniers messages vocaux   |
-| GET     | `/api/voice-messages/:id/audio`                          | senior / famille | Lire un message vocal autorisé           |
+| Méthode | Route                                                    | Rôle             | Description                                                 |
+| ------- | -------------------------------------------------------- | ---------------- | ----------------------------------------------------------- |
+| POST    | `/api/auth/register` · `/api/auth/login`                 | public           | Compte / connexion                                          |
+| POST    | `/api/auth/forgot-password`                              | public           | Demander un lien de réinitialisation                        |
+| POST    | `/api/auth/reset-password`                               | public           | Réinitialiser avec un jeton temporaire                      |
+| GET     | `/api/users/me`                                          | connecté         | Profil du compte connecté                                   |
+| PUT     | `/api/users/me`                                          | senior           | Modifier son nom et son e-mail                              |
+| POST    | `/api/users/me/password`                                 | senior           | Changer le mot de passe                                     |
+| POST    | `/api/users/me/photo` · `GET/DELETE /api/users/me/photo` | senior           | Gérer et lire sa photo privée                               |
+| DELETE  | `/api/users/me`                                          | senior           | Supprimer son compte et ses données                         |
+| POST    | `/api/checkins`                                          | senior           | « Je vais bien » / « Pas très en forme »                    |
+| GET     | `/api/checkins/me/last`                                  | senior           | Dernier pointage                                            |
+| POST    | `/api/alerts`                                            | senior           | Déclencher une urgence                                      |
+| GET     | `/api/alerts/me/active`                                  | senior           | Alerte active                                               |
+| POST    | `/api/alerts/:id/resolve`                                | senior / famille | Clôturer une alerte                                         |
+| POST    | `/api/family/seniors`                                    | famille          | Suivre un senior (code)                                     |
+| GET     | `/api/family/seniors`                                    | famille          | Tableau de bord                                             |
+| GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                                                 |
+| GET     | `/api/links/me/contacts`                                 | senior           | Lister les contacts                                         |
+| POST    | `/api/links/me/contacts`                                 | senior           | Ajouter un contact                                          |
+| PATCH   | `/api/links/me/contacts/:id`                             | senior           | Modifier un contact personnel                               |
+| DELETE  | `/api/links/me/contacts/:id`                             | senior           | Supprimer un contact personnel                              |
+| GET     | `/api/family/seniors/:id/photos`                         | famille          | Lister les photos                                           |
+| POST    | `/api/family/seniors/:id/photos`                         | famille          | Ajouter une photo                                           |
+| DELETE  | `/api/family/seniors/:id/photos`                         | famille          | Supprimer ses photos (1 à 100 identifiants dans `photoIds`) |
+| GET     | `/api/photos/me`                                         | senior           | Consulter son album                                         |
+| GET     | `/api/photos/:id/image`                                  | senior / famille | Lire une photo autorisée                                    |
+| PUT     | `/api/photos/:id/like`                                   | senior           | Aimer une photo                                             |
+| DELETE  | `/api/photos/:id/like`                                   | senior           | Retirer sa réaction                                         |
+| POST    | `/api/voice-messages`                                    | senior           | Envoyer un message vocal                                    |
+| GET     | `/api/family/seniors/:id/voice-messages`                 | famille          | Lister les 50 derniers messages vocaux                      |
+| GET     | `/api/voice-messages/:id/audio`                          | senior / famille | Lire un message vocal autorisé                              |
 
 ### Mobile (`mobile/`)
 
