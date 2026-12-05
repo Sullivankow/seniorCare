@@ -37,6 +37,7 @@ import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
 import { CreatePhotoDto } from "./photo.dto";
+import { DeletePhotosDto } from "./delete-photos.dto";
 import { PhotosService } from "./photos.service";
 
 const MAX_PHOTO_BYTES = 12 * 1024 * 1024;
@@ -131,6 +132,19 @@ export class FamilyPhotosController {
     @CurrentUser() user: AuthUser,
   ) {
     return this.photos.listForFamily(seniorId, user.id);
+  }
+
+  @Delete(":seniorId/photos")
+  @Roles(Role.FAMILY)
+  @ApiOperation({
+    summary: "Supprime une ou plusieurs photos envoyées par le compte familial",
+  })
+  delete(
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+    @CurrentUser() user: AuthUser,
+    @Body() dto: DeletePhotosDto,
+  ) {
+    return this.photos.deleteForFamily(seniorId, user.id, dto.photoIds);
   }
 }
 

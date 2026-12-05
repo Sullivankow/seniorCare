@@ -75,7 +75,16 @@ export function PhotoNotificationProvider({
         void checkForNewPhotos();
     }, [checkForNewPhotos, isAlbumOpen, updateUnread]);
 
-    useRealtime({ [RealtimeEvents.PHOTO_CREATED]: handlePhotoCreated });
+    useRealtime({
+        [RealtimeEvents.PHOTO_CREATED]: handlePhotoCreated,
+        [RealtimeEvents.PHOTO_DELETED]: () => {
+            if (isAlbumOpen) {
+                void updateUnread(0).catch(() => undefined);
+                return;
+            }
+            void checkForNewPhotos();
+        },
+    });
 
     const refresh = useCallback(async () => {
         try {

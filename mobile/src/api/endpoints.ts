@@ -125,6 +125,12 @@ export const familyPhotosApi = {
     ),
   listForFamily: (seniorId: string) =>
     request<FamilyPhoto[]>("GET", `/family/seniors/${seniorId}/photos`),
+  deleteForFamily: (seniorId: string, photoIds: string[]) =>
+    request<{ deletedPhotoIds: string[] }>(
+      "DELETE",
+      `/family/seniors/${seniorId}/photos`,
+      { photoIds },
+    ),
   listMine: () => request<FamilyPhoto[]>("GET", "/photos/me"),
   imageUrl: (photoId: string) => `${API_URL}/photos/${photoId}/image`,
   like: (photoId: string) =>

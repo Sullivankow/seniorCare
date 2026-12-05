@@ -8,6 +8,7 @@ export const RealtimeEvents = {
   VOICE_MESSAGE_DELETED: "voice-message:deleted",
   PHOTO_CREATED: "photo:created",
   PHOTO_REACTION_UPDATED: "photo:reaction-updated",
+  PHOTO_DELETED: "photo:deleted",
 } as const;
 
 /** Nom de la « room » Socket.IO d'un senior : la famille et le senior y sont abonnés. */

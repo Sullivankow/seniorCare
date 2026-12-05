@@ -54,6 +54,7 @@ export default function SeniorPhotosScreen() {
       void load();
       void clearUnreadPhotos().catch(() => undefined);
     },
+    [RealtimeEvents.PHOTO_DELETED]: () => { void load(); },
   });
   useEffect(() => () => { void Speech.stop(); }, []);
 

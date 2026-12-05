@@ -29,7 +29,7 @@ export default function FamilyLayout() {
         <Stack.Screen name="settings" options={{ title: 'Réglages', headerRight: () => null }} />
         <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche' }} />
         <Stack.Screen name="senior/[id]" options={{ title: 'Historique' }} />
-        <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo' }} />
+        <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo', headerRight: () => null }} />
       </Stack>
     </InterfaceDensityProvider>
   );

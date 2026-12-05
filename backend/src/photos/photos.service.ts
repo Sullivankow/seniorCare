@@ -5,7 +5,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
-import { Repository } from "typeorm";
+import { In, Repository } from "typeorm";
 import { AuthUser } from "../common/current-user.decorator";
 import { Role } from "../common/role.enum";
 import { LinksService } from "../links/links.service";
@@ -98,6 +98,49 @@ export class PhotosService {
   async listForFamily(seniorId: string, familyId: string) {
     await this.links.assertLinked(familyId, seniorId);
     return this.listForSenior(seniorId);
+  }
+
+  async deleteForFamily(
+    seniorId: string,
+    familyId: string,
+    photoIds: string[],
+  ) {
+    await this.links.assertLinked(familyId, seniorId);
+    const uniqueIds = [...new Set(photoIds)];
+    const photos = await this.repo.find({
+      where: {
+        id: In(uniqueIds),
+        seniorId,
+        uploadedByFamilyId: familyId,
+      },
+    });
+
+    // Refuse the whole operation if even one photo belongs to another sender.
+    if (photos.length !== uniqueIds.length) {
+      throw new ForbiddenException(
+        "Vous ne pouvez supprimer que vos propres photos.",
+      );
+    }
+
+    // Supprime les fichiers avant les métadonnées; une répétition est sûre si le stockage échoue.
+    return Promise.all(
+      photos.map((photo) => this.storage.remove(photo.storageKey)),
+    )
+      .then(() =>
+        this.repo.delete({
+          id: In(uniqueIds),
+          seniorId,
+          uploadedByFamilyId: familyId,
+        }),
+      )
+      .then(() => {
+        // Un seul évènement évite de relancer le chargement de l'album pour chaque vignette supprimée.
+        this.realtime.emitToSenior(seniorId, RealtimeEvents.PHOTO_DELETED, {
+          photoIds: uniqueIds,
+          seniorId,
+        });
+        return { deletedPhotoIds: uniqueIds };
+      });
   }
 
   listForSenior(seniorId: string) {
