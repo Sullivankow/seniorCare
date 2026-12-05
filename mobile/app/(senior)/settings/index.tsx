@@ -24,6 +24,7 @@ import {
 } from '../../../src/services/pushRegistration';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 import { spacing } from '../../../src/theme';
+import { SettingsNavigationSection } from '../../../src/features/settings/SettingsNavigationSection';
 
 const informationPages = [
     { title: 'À propos', subtitle: 'Version et application', href: '/settings/about', Icon: Info },
@@ -352,54 +353,24 @@ export default function SettingsScreen() {
                 </View>
             )}
 
-            <View style={styles.section}>
-                <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>SÉCURITÉ</AppText>
-                <Card style={styles.card}>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Appareils connectés, afficher l'appareil actuel"
-                        onPress={() => router.push('/settings/security')}
-                        style={({ pressed }) => [styles.settingRow, pressed && styles.pressed]}
-                    >
-                        <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
-                            <ShieldCheck size={22} color={colors.primary} />
-                        </View>
-                        <View style={styles.linkCopy}>
-                            <AppText style={styles.settingLabel}>Appareils connectés</AppText>
-                            <AppText variant="small" color={colors.inkSoft}>Cet appareil et votre session</AppText>
-                        </View>
-                        <ChevronRight size={20} color={colors.inkSoft} />
-                    </Pressable>
-                </Card>
-            </View>
-
-            <View style={styles.section}>
-                <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>INFORMATIONS</AppText>
-                <Card style={styles.card}>
-                    {informationPages.map(({ title, subtitle, href, Icon }, index) => (
-                        <Pressable
-                            key={href}
-                            accessibilityRole="button"
-                            accessibilityLabel={`${title}, ${subtitle}`}
-                            onPress={() => router.push(href)}
-                            style={({ pressed }) => [
-                                styles.settingRow,
-                                index > 0 && [styles.dividedRow, { borderTopColor: colors.line }],
-                                pressed && styles.pressed,
-                            ]}
-                        >
-                            <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
-                                <Icon size={22} color={colors.primary} />
-                            </View>
-                            <View style={styles.linkCopy}>
-                                <AppText style={styles.settingLabel}>{title}</AppText>
-                                <AppText variant="small" color={colors.inkSoft}>{subtitle}</AppText>
-                            </View>
-                            <ChevronRight size={20} color={colors.inkSoft} />
-                        </Pressable>
-                    ))}
-                </Card>
-            </View>
+            <SettingsNavigationSection
+                title="SÉCURITÉ"
+                items={[{
+                    title: 'Appareils connectés',
+                    subtitle: 'Cet appareil et votre session',
+                    Icon: ShieldCheck,
+                    onPress: () => router.push('/settings/security'),
+                }]}
+            />
+            <SettingsNavigationSection
+                title="INFORMATIONS"
+                items={informationPages.map(({ title, subtitle, href, Icon }) => ({
+                    title,
+                    subtitle,
+                    Icon,
+                    onPress: () => router.push(href),
+                }))}
+            />
         </Screen>
     );
 }

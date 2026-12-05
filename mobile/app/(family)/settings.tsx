@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import { router } from 'expo-router';
+import { FileText, Info, Scale, ShieldCheck } from 'lucide-react-native';
 import { AppText, Card, ErrorText, Screen } from '../../src/components/ui';
 import { useAccessibility, TextSize } from '../../src/context/AccessibilityContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
@@ -13,6 +15,24 @@ import {
     setPushNotificationsEnabled,
 } from '../../src/services/pushRegistration';
 import { getErrorMessage } from '../../src/utils/errorMessage';
+import { SettingsNavigationSection } from '../../src/features/settings/SettingsNavigationSection';
+
+const securityPages = [
+    {
+        title: 'Appareils connectés',
+        subtitle: 'Cet appareil et votre session',
+        Icon: ShieldCheck,
+        href: '/settings-pages/security',
+    },
+] as const;
+
+const informationPages = [
+    { title: 'À propos', subtitle: 'Version et application', Icon: Info, href: '/settings-pages/about' },
+    { title: 'Confidentialité', subtitle: 'Données et vie privée', Icon: ShieldCheck, href: '/settings-pages/privacy' },
+    { title: 'Mentions légales', subtitle: 'Éditeur et hébergement', Icon: Scale, href: '/settings-pages/legal' },
+    { title: "Conditions d'utilisation", subtitle: 'Règles du service', Icon: FileText, href: '/settings-pages/terms' },
+    { title: 'Conditions de vente', subtitle: 'Offres et modalités de vente', Icon: FileText, href: '/settings-pages/sales' },
+] as const;
 
 const textSizeOptions: { value: TextSize; label: string }[] = [
     { value: 'standard', label: 'Standard' },
@@ -154,6 +174,25 @@ export default function FamilySettingsScreen() {
                     <ErrorText message={pushError} />
                 </Card>
             )}
+
+            <SettingsNavigationSection
+                title="SÉCURITÉ"
+                items={securityPages.map(({ title, subtitle, Icon, href }) => ({
+                    title,
+                    subtitle,
+                    Icon,
+                    onPress: () => router.push(href),
+                }))}
+            />
+            <SettingsNavigationSection
+                title="INFORMATIONS"
+                items={informationPages.map(({ title, subtitle, Icon, href }) => ({
+                    title,
+                    subtitle,
+                    Icon,
+                    onPress: () => router.push(href),
+                }))}
+            />
         </Screen>
     );
 }

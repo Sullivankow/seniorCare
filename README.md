@@ -16,12 +16,12 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Comptes et accès** : inscription en tant que senior ou membre de la famille, connexion par e-mail et mot de passe, déconnexion et restauration de la session au redémarrage de l'app.
 - **Rôle senior** : code d'invitation unique à 6 caractères, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
-- **Navigation et apparence** : barre d'onglets flottante avec fond flouté, accès à l'accueil, aux photos, aux contacts, aux réglages et au profil. Le mode clair/sombre est mémorisé sur l'appareil.
-- **Réglages** : activation du mode sombre et du rappel quotidien de pointage (heure configurable), rubrique confidentialité et mentions légales. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
+- **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives. Le mode clair/sombre est mémorisé sur l'appareil.
+- **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
-- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence.
+- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Les cartes des seniors proposent aussi les accès Ordonnances et Soins, actuellement indisponibles en attendant le développement de ces fonctions.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
-- **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes et clôtures sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
+- **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures et suppressions d'alertes traitées sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
 - **Protection des données** : mots de passe hachés, accès API par jeton JWT, contrôle des rôles et vérification du rattachement famille-senior avant l'accès à ses données.
 
 ### Systèmes et outils en place
@@ -36,7 +36,8 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - Notifications push lorsque l'app famille est fermée.
 - Rappel push distant à la famille si le senior n'a pas pointé.
-- Compléter les mentions légales et la politique de confidentialité avec les informations vérifiées de l'éditeur avant toute publication.
+- Numérisation et consultation des ordonnances, liste des médicaments et traitements, et rappels ponctuels envoyés par la famille au senior (les raccourcis sont présents mais désactivés).
+- Finaliser et faire vérifier les mentions légales, la politique de confidentialité et les conditions d'utilisation; rédiger les conditions de vente avant toute offre payante.
 - Tests automatisés, intégration continue et déploiement de production.
 
 ---
@@ -129,7 +130,7 @@ Quand un proche ajoute une photo, le senior reçoit une notification push et une
 
 ### Sécurité
 
-Dans **Paramètres → Sécurité → Appareils connectés**, le senior peut consulter les informations disponibles pour sa session sur l’appareil actuel : système, version de l’application et état de connexion. Cette première version reste locale et ne suggère aucun registre d’appareils distant tant que le backend ne gère pas plusieurs sessions révoquées.
+Dans **Paramètres → Sécurité → Appareils connectés**, le senior et la famille peuvent consulter les informations disponibles pour leur session sur l’appareil actuel : système, version de l’application et état de connexion. Cette première version reste locale et ne suggère aucun registre d’appareils distant tant que le backend ne gère pas plusieurs sessions révoquées.
 
 ### Accessibilité
 
@@ -141,6 +142,7 @@ Dans **Paramètres → Accessibilité**, le senior peut choisir une taille de te
 2. Sur un second appareil : **créer un compte « proche »** → « Ajouter un proche » → saisir le code.
 3. Le senior appuie sur **Je vais bien** : la carte du proche passe au vert **instantanément**.
 4. Le senior **maintient URGENCE** 1,5 s : le proche reçoit une pop-up et la carte passe au rouge. Le proche peut « Marquer comme traitée ».
+5. L'urgence traitée apparaît dans l'onglet **Archives**; le proche peut la supprimer en faisant glisser sa carte puis en confirmant.
 
 Au déclenchement du SOS, l’application demande l’autorisation de localisation au premier plan. Si elle est accordée et qu’une position est disponible sous 8 secondes, ses coordonnées sont jointes à l’alerte et les proches peuvent ouvrir la carte depuis le tableau de bord ou l’historique. En cas de refus, d’indisponibilité du GPS ou de délai dépassé, l’alerte est tout de même envoyée sans position. Aucune localisation n’est demandée au lancement ni suivie en arrière-plan. Après modification de la configuration du plugin, reconstruisez les applications natives de production ou de développement.
 
@@ -195,7 +197,9 @@ src/
 | POST    | `/api/alerts/:id/resolve`                                | senior / famille | Clôturer une alerte                                         |
 | POST    | `/api/family/seniors`                                    | famille          | Suivre un senior (code)                                     |
 | GET     | `/api/family/seniors`                                    | famille          | Tableau de bord                                             |
+| GET     | `/api/family/alerts/archive`                             | famille          | Urgences traitées des seniors suivis                        |
 | GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                                                 |
+| DELETE  | `/api/family/seniors/:seniorId/alerts/:alertId`          | famille          | Supprimer une urgence traitée d'un senior suivi             |
 | GET     | `/api/links/me/contacts`                                 | senior           | Lister les contacts                                         |
 | POST    | `/api/links/me/contacts`                                 | senior           | Ajouter un contact                                          |
 | PATCH   | `/api/links/me/contacts/:id`                             | senior           | Modifier un contact personnel                               |
@@ -219,14 +223,14 @@ app/                        Routes (expo-router) : fichiers = écrans, volontair
 ├── index.tsx               Aiguillage : login / interface senior / interface famille
 ├── (auth)/                 login, register
 ├── (senior)/               Accueil, album photo, répertoire, profil et réglages
-└── (family)/               Tableau de bord, ajout, historique et album par senior
+└── (family)/               Tableau de bord, alertes, archives, réglages et écrans par senior
 src/
 ├── api/                    client.ts (fetch + token + erreurs), endpoints.ts (1 objet par domaine)
 ├── context/                AuthContext (session) et AppearanceContext (thème)
 ├── hooks/                  useRealtime (Socket.IO), useAsyncAction (loading/erreur)
 ├── components/ui/          Design system : Screen, AppText, Button, Card, Input, ErrorText
 ├── features/senior|family|profile/ Composants métier du suivi, de la famille et de la gestion du profil
-├── features/settings/      Gabarit partagé des pages d'information des réglages
+├── features/settings/      Pages d'information et sections de navigation partagées des réglages
 ├── theme.ts                Couleurs, tailles, espacements (seule source de style)
 └── config.ts · types.ts · utils/
 ```
