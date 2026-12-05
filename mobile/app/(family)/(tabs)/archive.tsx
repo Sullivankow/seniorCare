@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { Alert as NativeAlert, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Alert as NativeAlert, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { Archive, Trash2 } from 'lucide-react-native';
+import { Archive } from 'lucide-react-native';
 import { AppText, Card, ErrorText, Screen } from '../../../src/components/ui';
 import { familyApi } from '../../../src/api/endpoints';
 import { RealtimeEvents } from '../../../src/api/events';
@@ -9,6 +9,7 @@ import { ArchivedAlert } from '../../../src/types';
 import { useAppearance } from '../../../src/context/AppearanceContext';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { AlertLocationButton } from '../../../src/features/family/AlertLocationButton';
+import { SwipeToDelete } from '../../../src/features/family/SwipeToDelete';
 import { formatDateTime } from '../../../src/utils/time';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 
@@ -66,27 +67,25 @@ export default function FamilyArchiveTab() {
             <ErrorText message={error} />
 
             {alerts?.map((alert) => (
-                <Card key={alert.id} style={styles.card}>
-                    <View style={styles.cardHeader}>
-                        <View style={styles.alertDetails}>
-                            <AppText variant="title">{alert.senior.fullName}</AppText>
-                            <AppText variant="small" color={colors.inkSoft}>
-                                Urgence traitée · {formatDateTime(alert.resolvedAt ?? alert.createdAt)}
-                            </AppText>
+                <SwipeToDelete
+                    key={alert.id}
+                    disabled={deletingAlertId !== null}
+                    accessibilityLabel="Supprimer cette urgence traitée"
+                    onDelete={() => confirmDelete(alert)}
+                >
+                    <Card style={styles.card}>
+                        <View style={styles.cardHeader}>
+                            <View style={styles.alertDetails}>
+                                <AppText variant="title">{alert.senior.fullName}</AppText>
+                                <AppText variant="small" color={colors.inkSoft}>
+                                    Urgence traitée · {formatDateTime(alert.resolvedAt ?? alert.createdAt)}
+                                </AppText>
+                            </View>
                         </View>
-                        <Pressable
-                            accessibilityRole="button"
-                            accessibilityLabel="Supprimer cette urgence de l’archive"
-                            disabled={deletingAlertId !== null}
-                            onPress={() => confirmDelete(alert)}
-                            style={({ pressed }) => [styles.deleteButton, pressed && styles.pressed]}
-                        >
-                            <Trash2 size={20} color={colors.danger} />
-                        </Pressable>
-                    </View>
-                    {alert.message ? <AppText>{alert.message}</AppText> : null}
-                    <AlertLocationButton alert={alert} />
-                </Card>
+                        {alert.message ? <AppText>{alert.message}</AppText> : null}
+                        <AlertLocationButton alert={alert} />
+                    </Card>
+                </SwipeToDelete>
             ))}
 
             {alerts?.length === 0 && (
@@ -103,7 +102,5 @@ const styles = StyleSheet.create({
     card: { gap: 12 },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     alertDetails: { flex: 1, gap: 4 },
-    deleteButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
     emptyState: { alignItems: 'center', gap: 8, paddingVertical: 24 },
-    pressed: { opacity: 0.65 },
 });

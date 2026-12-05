@@ -1,5 +1,6 @@
 import React from 'react';
-import { StyleProp, ViewStyle } from 'react-native';
+import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { ClipboardList, FileText, History } from 'lucide-react-native';
 import { SeniorSummary } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
 import { timeAgo } from '../../utils/time';
@@ -57,7 +58,58 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, style }: Props) {
       <AppText variant="small">{detail}</AppText>
       {activeAlert && <AlertLocationButton alert={activeAlert} />}
       {activeAlert && <Button variant="danger" label="Marquer comme traitée" onPress={() => onResolveAlert(activeAlert.id)} />}
-      <Button variant="ghost" label="Voir l'historique" onPress={onOpen} />
+      <View style={styles.actions}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Voir l'historique"
+          onPress={onOpen}
+          style={({ pressed }) => [
+            styles.action,
+            { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.75 : 1 },
+          ]}
+        >
+          <History size={20} color={colors.primary} />
+          <AppText variant="small" center>Historique</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Ordonnances, bientôt disponible"
+          accessibilityState={{ disabled: true }}
+          disabled
+          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
+          <FileText size={20} color={colors.inkSoft} />
+          <AppText variant="small" color={colors.inkSoft} center>Ordonnances</AppText>
+          <AppText variant="small" color={colors.inkSoft} center>Bientôt</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Soins, bientôt disponible"
+          accessibilityState={{ disabled: true }}
+          disabled
+          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
+          <ClipboardList size={20} color={colors.inkSoft} />
+          <AppText variant="small" color={colors.inkSoft} center>Soins</AppText>
+          <AppText variant="small" color={colors.inkSoft} center>Bientôt</AppText>
+        </Pressable>
+      </View>
     </Card>
   );
 }
+
+const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', gap: 8 },
+  action: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 76,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 4,
+    borderWidth: 1,
+    borderRadius: 8,
+    paddingHorizontal: 4,
+  },
+  comingSoon: { opacity: 0.65 },
+});
