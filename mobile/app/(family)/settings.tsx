@@ -1,9 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
-import { AppText, Card, ErrorText, Screen } from '../../../src/components/ui';
-import { useAccessibility, TextSize } from '../../../src/context/AccessibilityContext';
-import { useAppearance } from '../../../src/context/AppearanceContext';
-import { useAuth } from '../../../src/context/AuthContext';
+import { AppText, Card, ErrorText, Screen } from '../../src/components/ui';
+import { useAccessibility, TextSize } from '../../src/context/AccessibilityContext';
+import { useAppearance } from '../../src/context/AppearanceContext';
+import { useAuth } from '../../src/context/AuthContext';
 import {
     arePushNotificationsEnabled,
     ensurePushPermission,
@@ -11,8 +11,8 @@ import {
     PushPermissionState,
     registerPushToken,
     setPushNotificationsEnabled,
-} from '../../../src/services/pushRegistration';
-import { getErrorMessage } from '../../../src/utils/errorMessage';
+} from '../../src/services/pushRegistration';
+import { getErrorMessage } from '../../src/utils/errorMessage';
 
 const textSizeOptions: { value: TextSize; label: string }[] = [
     { value: 'standard', label: 'Standard' },
@@ -93,9 +93,7 @@ export default function FamilySettingsScreen() {
     }[pushPermission];
 
     return (
-        <Screen reserveTabBarSpace>
-            <AppText variant="title">Réglages</AppText>
-
+        <Screen>
             <Card style={styles.card}>
                 <AppText variant="title">Apparence</AppText>
                 <View style={styles.settingRow}>

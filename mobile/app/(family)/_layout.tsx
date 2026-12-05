@@ -3,6 +3,7 @@ import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { InterfaceDensityProvider } from '../../src/context/InterfaceDensityContext';
+import { FamilyMenu } from '../../src/components/navigation/FamilyMenu';
 
 /** Garde : seuls les comptes FAMILLE accèdent à cette interface. */
 export default function FamilyLayout() {
@@ -20,9 +21,12 @@ export default function FamilyLayout() {
           headerTitleStyle: { fontWeight: '700', color: colors.ink },
           headerShadowVisible: false,
           headerBackTitle: 'Retour',
+          headerRight: () => <FamilyMenu alignment="end" />,
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="profile" options={{ title: 'Mon profil', headerRight: () => null }} />
+        <Stack.Screen name="settings" options={{ title: 'Réglages', headerRight: () => null }} />
         <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche' }} />
         <Stack.Screen name="senior/[id]" options={{ title: 'Historique' }} />
         <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo' }} />

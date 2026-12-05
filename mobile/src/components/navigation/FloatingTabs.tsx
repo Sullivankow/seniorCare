@@ -5,6 +5,7 @@ import { BlurView } from 'expo-blur';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
+import { FamilyMenu } from './FamilyMenu';
 
 interface Props {
     readonly children: React.ReactNode;
@@ -18,7 +19,11 @@ export function FloatingTabs({ children }: Props) {
     return (
         <Tabs
             screenOptions={{
-                headerShown: false,
+                headerShown: density === 'family',
+                headerLeft: density === 'family' ? () => <FamilyMenu alignment="start" /> : undefined,
+                headerStyle: { backgroundColor: colors.bg },
+                headerShadowVisible: false,
+                headerTitleStyle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.inkSoft,
                 tabBarShowLabel: density === 'family',
@@ -43,7 +48,7 @@ export function FloatingTabs({ children }: Props) {
                     borderRadius: density === 'family' ? 18 : 28,
                     bottom: Math.max(insets.bottom, 8) + 8,
                     elevation: 8,
-                    height: density === 'family' ? 68 : 72,
+                    height: density === 'family' ? 64 : 72,
                     left: 12,
                     overflow: 'hidden',
                     paddingVertical: 0,
