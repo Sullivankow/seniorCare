@@ -1,8 +1,8 @@
 import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert as NativeAlert, Animated, PanResponder, Platform, Pressable, StyleSheet, View } from 'react-native';
-import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Trash2 } from 'lucide-react-native';
-import { Screen, AppText, Button, Card, ErrorText } from '../../../src/components/ui';
+import { Screen, AppText, Card, ErrorText } from '../../../src/components/ui';
 import { familyApi, voiceMessagesApi } from '../../../src/api/endpoints';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
@@ -164,10 +164,6 @@ export default function SeniorHistoryScreen() {
   return (
     <Screen>
       <Stack.Screen options={{ title: name ? `Historique de ${name}` : 'Historique', headerRight: () => null }} />
-      <Button
-        label="Voir et ajouter des photos"
-        onPress={() => router.push({ pathname: '/senior/[id]/photos', params: { id, name } })}
-      />
       <ErrorText message={error} />
       {entries.length === 0 && voiceMessages.length === 0 && <AppText>Aucun évènement pour l'instant.</AppText>}
 
