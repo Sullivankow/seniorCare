@@ -6,11 +6,13 @@ import { useAppearance } from '../../context/AppearanceContext';
 import { timeAgo } from '../../utils/time';
 import { AppText, Button, Card } from '../../components/ui';
 import { AlertLocationButton } from './AlertLocationButton';
+import { TodaySummary } from './TodaySummary';
 
 interface Props {
   readonly summary: SeniorSummary;
   readonly onOpen: () => void;
   readonly onResolveAlert: (alertId: string) => void;
+  readonly onManageDay: () => void;
   readonly style?: StyleProp<ViewStyle>;
 }
 
@@ -18,7 +20,7 @@ interface Props {
  * Carte d'un proche sur le tableau de bord.
  * Priorité d'affichage : urgence > pas bien > rien reçu aujourd'hui > tout va bien.
  */
-export function SeniorCard({ summary, onOpen, onResolveAlert, style }: Props) {
+export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style }: Props) {
   const { colors } = useAppearance();
   const { senior, lastCheckIn, activeAlert, checkedInToday } = summary;
 
@@ -56,6 +58,13 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, style }: Props) {
         {title}
       </AppText>
       <AppText variant="small">{detail}</AppText>
+      <TodaySummary
+        lastCheckIn={lastCheckIn}
+        activeAlert={activeAlert}
+        tasks={summary.tasksToday}
+        appointments={summary.upcomingAppointments}
+        onManage={onManageDay}
+      />
       {activeAlert && <AlertLocationButton alert={activeAlert} />}
       {activeAlert && <Button variant="danger" label="Marquer comme traitée" onPress={() => onResolveAlert(activeAlert.id)} />}
       <View style={styles.actions}>

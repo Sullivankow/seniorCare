@@ -1,0 +1,15 @@
+import { Module } from "@nestjs/common";
+import { TypeOrmModule } from "@nestjs/typeorm";
+import { LinksModule } from "../links/links.module";
+import { RealtimeModule } from "../realtime/realtime.module";
+import { DailyItem } from "./daily-item.entity";
+import { DailyPlannerController } from "./daily-planner.controller";
+import { DailyPlannerService } from "./daily-planner.service";
+
+@Module({
+  imports: [TypeOrmModule.forFeature([DailyItem]), LinksModule, RealtimeModule],
+  controllers: [DailyPlannerController],
+  providers: [DailyPlannerService],
+  exports: [DailyPlannerService],
+})
+export class DailyPlannerModule {}

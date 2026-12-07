@@ -4,6 +4,8 @@ import { UsersService } from "../users/users.service";
 import { CheckinsService } from "../checkins/checkins.service";
 import { AlertsService } from "../alerts/alerts.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
+import { DailyPlannerService } from "../daily-planner/daily-planner.service";
+import { DailyItemType } from "../daily-planner/daily-item.entity";
 
 /** Logique « tableau de bord » de l'app FAMILLE : agrège utilisateurs, pointages et alertes. */
 @Injectable()
@@ -14,6 +16,7 @@ export class FamilyService {
     private readonly checkins: CheckinsService,
     private readonly alerts: AlertsService,
     private readonly realtime: RealtimeGateway,
+    private readonly dailyPlanner: DailyPlannerService,
   ) {}
 
   /** Rattache le proche à un senior et l'abonne au flux temps réel de ce senior. */
@@ -26,11 +29,28 @@ export class FamilyService {
   /** Une carte par senior suivi : dernier pointage, alerte active, a-t-il pointé aujourd'hui ? */
   async listSummaries(familyId: string) {
     const seniorIds = await this.links.getSeniorIdsForFamily(familyId);
-    const [activeAlerts, seniors, lastCheckIns] = await Promise.all([
-      this.alerts.findActiveForSeniors(seniorIds),
-      this.users.findByIds(seniorIds),
-      this.checkins.findLastForSeniors(seniorIds),
-    ]);
+    const now = new Date();
+    const startOfDay = new Date(now);
+    startOfDay.setHours(0, 0, 0, 0);
+    const endOfDay = new Date(startOfDay);
+    endOfDay.setDate(endOfDay.getDate() + 1);
+    const appointmentLimit = new Date(startOfDay);
+    appointmentLimit.setDate(appointmentLimit.getDate() + 30);
+
+    const [activeAlerts, seniors, lastCheckIns, dailyItems] = await Promise.all(
+      [
+        this.alerts.findActiveForSeniors(seniorIds),
+        this.users.findByIds(seniorIds),
+        this.checkins.findLastForSeniors(seniorIds),
+        this.dailyPlanner.getSummaries(
+          seniorIds,
+          startOfDay,
+          endOfDay,
+          now,
+          appointmentLimit,
+        ),
+      ],
+    );
     const activeAlertsBySeniorId = new Map(
       activeAlerts.map((alert) => [alert.seniorId, alert]),
     );
@@ -39,9 +59,12 @@ export class FamilyService {
       lastCheckIns.map((checkIn) => [checkIn.seniorId, checkIn]),
     );
 
-    // Début de journée (heure du serveur). Évolution prévue : fuseau horaire par utilisateur.
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
+    const dailyItemsBySeniorId = new Map<string, typeof dailyItems>();
+    dailyItems.forEach((item) => {
+      const current = dailyItemsBySeniorId.get(item.seniorId) ?? [];
+      current.push(item);
+      dailyItemsBySeniorId.set(item.seniorId, current);
+    });
 
     return seniorIds.map((seniorId) => {
       const senior = seniorsById.get(seniorId);
@@ -52,6 +75,12 @@ export class FamilyService {
         activeAlert: activeAlertsBySeniorId.get(seniorId) ?? null,
         checkedInToday: Boolean(
           lastCheckIn && lastCheckIn.createdAt >= startOfDay,
+        ),
+        tasksToday: (dailyItemsBySeniorId.get(seniorId) ?? []).filter(
+          (item) => item.type === DailyItemType.TASK,
+        ),
+        upcomingAppointments: (dailyItemsBySeniorId.get(seniorId) ?? []).filter(
+          (item) => item.type === DailyItemType.APPOINTMENT,
         ),
       };
     });

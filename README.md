@@ -114,6 +114,10 @@ Les fichiers sont stockés localement dans `backend/uploads/family-photos/` par 
 
 Les proches liés apparaissent automatiquement dans le répertoire du senior; celui-ci peut aussi rechercher ses contacts par nom, téléphone ou e-mail, ajouter des contacts personnels, modifier leurs coordonnées ou les supprimer après confirmation. Il peut lancer un appel ou un e-mail depuis son téléphone. Si `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-senior-contacts.sql` une fois.
 
+### Tableau de bord quotidien famille
+
+Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Les membres de la famille liés peuvent ajouter des tâches ou rendez-vous, marquer une tâche comme terminée et supprimer un élément; les changements sont diffusés en temps réel. Les tâches et rendez-vous sont conservés pendant 30 jours dans l'écran de planning. Si `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-daily-items.sql`.
+
 ### Profil du senior
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.

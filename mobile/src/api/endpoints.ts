@@ -7,6 +7,8 @@ import {
   CheckIn,
   CheckInStatus,
   DirectoryContact,
+  DailyItem,
+  DailyItemType,
   FamilyPhoto,
   Role,
   SeniorSummary,
@@ -163,4 +165,27 @@ export const familyApi = {
     ),
   alerts: (seniorId: string) =>
     request<Alert[]>("GET", `/family/seniors/${seniorId}/alerts`),
+  dailyItems: (seniorId: string) =>
+    request<DailyItem[]>("GET", `/family/seniors/${seniorId}/daily-items`),
+  createDailyItem: (
+    seniorId: string,
+    data: {
+      type: DailyItemType;
+      title: string;
+      description?: string;
+      scheduledAt: string;
+    },
+  ) =>
+    request<DailyItem>("POST", `/family/seniors/${seniorId}/daily-items`, data),
+  updateDailyItem: (seniorId: string, itemId: string, completed: boolean) =>
+    request<DailyItem>(
+      "PATCH",
+      `/family/seniors/${seniorId}/daily-items/${itemId}`,
+      { completed },
+    ),
+  deleteDailyItem: (seniorId: string, itemId: string) =>
+    request<{ deleted: boolean }>(
+      "DELETE",
+      `/family/seniors/${seniorId}/daily-items/${itemId}`,
+    ),
 };

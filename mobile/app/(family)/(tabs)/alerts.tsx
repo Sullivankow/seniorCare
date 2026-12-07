@@ -50,6 +50,7 @@ export default function FamilyAlertsTab() {
                     summary={summary}
                     onOpen={() => router.push({ pathname: '/senior/[id]', params: { id: summary.senior.id, name: summary.senior.fullName } })}
                     onResolveAlert={(alertId) => { void resolve(alertId); }}
+                    onManageDay={() => router.push({ pathname: '/senior/[id]/day-plan', params: { id: summary.senior.id, name: summary.senior.fullName } })}
                 />
             ))}
 

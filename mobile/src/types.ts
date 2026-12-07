@@ -2,6 +2,19 @@
 export type Role = "SENIOR" | "FAMILY";
 export type CheckInStatus = "OK" | "NOT_GREAT";
 export type AlertStatus = "ACTIVE" | "RESOLVED";
+export type DailyItemType = "TASK" | "APPOINTMENT";
+
+export interface DailyItem {
+  id: string;
+  seniorId: string;
+  createdBy: string;
+  type: DailyItemType;
+  title: string;
+  description: string | null;
+  scheduledAt: string;
+  completed: boolean;
+  createdAt: string;
+}
 
 export interface User {
   id: string;
@@ -80,4 +93,6 @@ export interface SeniorSummary {
   lastCheckIn: CheckIn | null;
   activeAlert: Alert | null;
   checkedInToday: boolean;
+  tasksToday: DailyItem[];
+  upcomingAppointments: DailyItem[];
 }
