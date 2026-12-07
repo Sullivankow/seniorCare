@@ -23,6 +23,7 @@ export default function FamilyAlertsTab() {
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     useRealtime({
+        [RealtimeEvents.DAILY_ITEM_UPDATED]: () => { void load(); },
         [RealtimeEvents.ALERT_CREATED]: () => { void load(); },
         [RealtimeEvents.ALERT_RESOLVED]: () => { void load(); },
     });

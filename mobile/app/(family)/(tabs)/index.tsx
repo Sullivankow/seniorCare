@@ -34,6 +34,7 @@ export default function FamilyHome() {
     useRealtime({
         [RealtimeEvents.CHECKIN_CREATED]: () => { void load(); },
         [RealtimeEvents.CHECKIN_DELETED]: () => { void load(); },
+        [RealtimeEvents.DAILY_ITEM_UPDATED]: () => { void load(); },
         [RealtimeEvents.ALERT_RESOLVED]: () => { void load(); },
         [RealtimeEvents.ALERT_CREATED]: (p) => {
             void load();
