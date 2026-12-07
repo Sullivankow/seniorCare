@@ -26,6 +26,15 @@ function isSameDay(left: Date, right: Date) {
         && left.getDate() === right.getDate();
 }
 
+/** Affiche le même retour de succès sur le web et les applications natives. */
+function showSuccess(title: string, message: string) {
+    if (Platform.OS === 'web') {
+        if (typeof window !== 'undefined') window.alert(`${title}\n\n${message}`);
+        return;
+    }
+    NativeAlert.alert(title, message);
+}
+
 export default function SeniorDayPlanScreen() {
     const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
     const { colors } = useAppearance();
@@ -82,7 +91,7 @@ export default function SeniorDayPlanScreen() {
         setSaving(true);
         setError(null);
         try {
-            await familyApi.createDailyItem(id, {
+            const createdItem = await familyApi.createDailyItem(id, {
                 type,
                 title: title.trim(),
                 description: description.trim() || undefined,
@@ -91,6 +100,10 @@ export default function SeniorDayPlanScreen() {
             setTitle('');
             setDescription('');
             await load();
+            showSuccess(
+                type === 'TASK' ? 'Tâche ajoutée' : 'Rendez-vous ajouté',
+                `« ${createdItem.title} » a bien été ajouté au planning.`,
+            );
         } catch (saveError: unknown) {
             setError(getErrorMessage(saveError));
         } finally {
@@ -111,6 +124,10 @@ export default function SeniorDayPlanScreen() {
         try {
             await familyApi.deleteDailyItem(id, item.id);
             setItems((current) => current.filter(({ id: itemId }) => itemId !== item.id));
+            showSuccess(
+                item.type === 'TASK' ? 'Tâche supprimée' : 'Rendez-vous supprimé',
+                `« ${item.title} » a bien été supprimé du planning.`,
+            );
         } catch (deleteError: unknown) {
             setError(getErrorMessage(deleteError));
         }
