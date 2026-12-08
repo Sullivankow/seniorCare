@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { ClipboardList, FileText, History } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, FileText, History, Stethoscope, UserRound } from 'lucide-react-native';
 import { SeniorSummary } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
 import { timeAgo } from '../../utils/time';
@@ -89,7 +89,6 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style
         >
           <FileText size={20} color={colors.inkSoft} />
           <AppText variant="small" color={colors.inkSoft} center>Ordonnances</AppText>
-          <AppText variant="small" color={colors.inkSoft} center>Bientôt</AppText>
         </Pressable>
         <Pressable
           accessibilityRole="button"
@@ -100,7 +99,36 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style
         >
           <ClipboardList size={20} color={colors.inkSoft} />
           <AppText variant="small" color={colors.inkSoft} center>Soins</AppText>
-          <AppText variant="small" color={colors.inkSoft} center>Bientôt</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Médecins spécialistes, bientôt disponible"
+          accessibilityState={{ disabled: true }}
+          disabled
+          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
+          <Stethoscope size={20} color={colors.inkSoft} />
+          <AppText variant="small" color={colors.inkSoft} center>Médecins spécialistes</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Informations du proche, bientôt disponible"
+          accessibilityState={{ disabled: true }}
+          disabled
+          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
+          <UserRound size={20} color={colors.inkSoft} />
+          <AppText variant="small" color={colors.inkSoft} center>Informations</AppText>
+        </Pressable>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Calendrier partagé, bientôt disponible"
+          accessibilityState={{ disabled: true }}
+          disabled
+          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
+        >
+          <CalendarDays size={20} color={colors.inkSoft} />
+          <AppText variant="small" color={colors.inkSoft} center>Calendrier partagé</AppText>
         </Pressable>
       </View>
     </Card>
@@ -108,9 +136,9 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', gap: 8 },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
   action: {
-    flex: 1,
+    width: '31%',
     minWidth: 0,
     minHeight: 76,
     alignItems: 'center',
