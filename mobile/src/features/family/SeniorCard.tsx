@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { ArrowRight, History, UserRound } from 'lucide-react-native';
+import { ArrowRight, History, LayoutGrid, UserRound } from 'lucide-react-native';
 import { SeniorSummary } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
 import { timeAgo } from '../../utils/time';
@@ -11,6 +11,7 @@ import { TodaySummary } from './TodaySummary';
 interface Props {
   readonly summary: SeniorSummary;
   readonly onOpen: () => void;
+  readonly onServices: () => void;
   readonly onResolveAlert: (alertId: string) => void;
   readonly onManageDay: () => void;
   readonly style?: StyleProp<ViewStyle>;
@@ -20,7 +21,7 @@ interface Props {
  * Carte d'un proche sur le tableau de bord.
  * Priorité d'affichage : urgence > pas bien > rien reçu aujourd'hui > tout va bien.
  */
-export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style }: Props) {
+export function SeniorCard({ summary, onOpen, onServices, onResolveAlert, onManageDay, style }: Props) {
   const { colors } = useAppearance();
   const { senior, lastCheckIn, activeAlert, checkedInToday } = summary;
 
@@ -85,16 +86,10 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style
       />
       {activeAlert && <AlertLocationButton alert={activeAlert} />}
       {activeAlert && <Button variant="danger" label="Marquer comme traitée" onPress={() => onResolveAlert(activeAlert.id)} />}
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Voir l'historique de ${senior.fullName}`}
-        onPress={onOpen}
-        style={({ pressed }) => [styles.historyAction, { borderColor: colors.line, opacity: pressed ? 0.72 : 1 }]}
-      >
-        <History size={18} color={colors.primary} />
-        <AppText variant="small" color={colors.primary} style={styles.historyLabel}>Voir l’historique</AppText>
-        <ArrowRight size={17} color={colors.primary} />
-      </Pressable>
+      <View style={styles.linkActions}>
+        <CardLink icon={<History size={17} color={colors.primary} />} label="Historique" onPress={onOpen} />
+        <CardLink icon={<LayoutGrid size={17} color={colors.primary} />} label="Services" onPress={onServices} />
+      </View>
     </Card>
   );
 }
@@ -109,6 +104,23 @@ const styles = StyleSheet.create({
   statusPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999 },
   statusDot: { width: 7, height: 7, borderRadius: 4 },
   statusText: { fontWeight: '700' },
-  historyAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
-  historyLabel: { flex: 1, fontWeight: '700' },
+  linkActions: { flexDirection: 'row', gap: 8 },
+  cardLink: { flex: 1, minWidth: 0, minHeight: 46, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingHorizontal: 8, borderWidth: 1, borderRadius: 10 },
+  cardLinkLabel: { flexShrink: 1, fontWeight: '700' },
 });
+
+function CardLink({ icon, label, onPress }: { readonly icon: React.ReactNode; readonly label: string; readonly onPress: () => void }) {
+  const { colors } = useAppearance();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={onPress}
+      style={({ pressed }) => [styles.cardLink, { borderColor: colors.line, backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 }]}
+    >
+      {icon}
+      <AppText variant="small" color={colors.primary} style={styles.cardLinkLabel}>{label}</AppText>
+      <ArrowRight size={15} color={colors.primary} />
+    </Pressable>
+  );
+}

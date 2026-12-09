@@ -109,6 +109,7 @@ export default function FamilyHome() {
                             key={s.senior.id}
                             summary={s}
                             onOpen={() => router.push({ pathname: '/senior/[id]', params: { id: s.senior.id, name: s.senior.fullName } })}
+                            onServices={() => router.push({ pathname: '/senior/[id]/services', params: { id: s.senior.id, name: s.senior.fullName } })}
                             onResolveAlert={resolve}
                             onManageDay={() => router.push({ pathname: '/senior/[id]/day-plan', params: { id: s.senior.id, name: s.senior.fullName } })}
                             style={columns === 2 ? styles.gridCard : undefined}
