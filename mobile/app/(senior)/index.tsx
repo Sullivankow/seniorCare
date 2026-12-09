@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Check, ChevronRight, CircleCheck, Images, Mic, Phone, Play } from 'lucide-react-native';
 import { Screen, AppText, Button, ErrorText } from '../../src/components/ui';
@@ -17,7 +17,7 @@ import { RealtimeEvents } from '../../src/api/events';
 import { timeAgo } from '../../src/utils/time';
 import { Alert, CheckIn } from '../../src/types';
 import { useAppearance } from '../../src/context/AppearanceContext';
-import { spacing } from '../../src/theme';
+import { radius, spacing } from '../../src/theme';
 import { getErrorMessage } from '../../src/utils/errorMessage';
 import { syncCheckInReminders } from '../../src/services/checkInReminder';
 import { getSosCoordinates } from '../../src/services/sosLocation';
@@ -135,9 +135,8 @@ export default function SeniorHome() {
       notificationCount: unreadPhotoCount,
     },
   ];
-  const actionRows = Array.from({ length: Math.ceil(actions.length / columns) }, (_, index) =>
-    actions.slice(index * columns, (index + 1) * columns),
-  );
+  const checkInAction = actions[0];
+  const secondaryActions = actions.slice(1);
 
   return (
     <>
@@ -148,7 +147,11 @@ export default function SeniorHome() {
         }
       >
         <SeniorStatusPanel />
-        <AppText variant="title">Bonjour {firstName}</AppText>
+        <View style={styles.welcome}>
+          <AppText variant="small" color={colors.primary} style={styles.eyebrow}>VOTRE ESPACE</AppText>
+          <AppText variant="huge">Bonjour{firstName ? `, ${firstName}` : ''}</AppText>
+          <AppText color={colors.inkSoft}>Que souhaitez-vous faire aujourd’hui ?</AppText>
+        </View>
 
         {activeAlert ? (
           <SeniorActionConfirmation
@@ -164,22 +167,24 @@ export default function SeniorHome() {
                 onDismiss={() => setConfirmation(null)}
               />
             )}
-            {actionRows.map((row, rowIndex) => (
-              <View key={`actions-${rowIndex}`} style={columns > 1 ? styles.actionRow : undefined}>
-                {row.map(({ key, ...action }) => (
-                  <SeniorActionButton
-                    key={key}
-                    {...action}
-                    style={columns > 1 ? styles.actionTile : undefined}
-                  />
-                ))}
-              </View>
-            ))}
-            <AppText center>
-              {last ? `Dernier message envoyé ${timeAgo(last.createdAt)}` : "Appuyez pour dire à votre famille que tout va bien."}
-            </AppText>
-            <Button variant="warning" label="Je ne suis pas très en forme" onPress={() => sendNotGreat.run()} loading={sendNotGreat.loading} />
-            <SosButton onTrigger={() => triggerSos.run()} disabled={triggerSos.loading} />
+            {/* La confirmation quotidienne est l'action principale ; les autres raccourcis restent visibles sans rivaliser avec elle. */}
+            <SeniorActionButton {...checkInAction} />
+            <AppText variant="title" style={styles.sectionTitle}>Rester en contact</AppText>
+            <View style={[styles.quickLinks, columns > 1 && styles.quickLinksWide]}>
+              {secondaryActions.map(({ key, ...action }) => (
+                <QuickAction key={key} {...action} />
+              ))}
+            </View>
+            <View style={styles.lastMessage}>
+              <AppText center color={colors.inkSoft}>
+                {last ? `Dernier message envoyé ${timeAgo(last.createdAt)}` : "Votre famille sera prévenue quand vous donnerez de vos nouvelles."}
+              </AppText>
+            </View>
+            <View style={styles.helpSection}>
+              <AppText variant="title">Besoin d’aide ?</AppText>
+              <Button variant="warning" label="Je ne suis pas très en forme" onPress={() => sendNotGreat.run()} loading={sendNotGreat.loading} />
+              <SosButton onTrigger={() => triggerSos.run()} disabled={triggerSos.loading} />
+            </View>
           </>
         )}
 
@@ -199,6 +204,44 @@ export default function SeniorHome() {
 }
 
 const styles = StyleSheet.create({
-  actionRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
-  actionTile: { flex: 1 },
+  welcome: { gap: spacing.xs, paddingVertical: spacing.xs },
+  eyebrow: { fontWeight: '700', letterSpacing: 1 },
+  sectionTitle: { marginTop: spacing.xs },
+  quickLinks: { gap: spacing.sm },
+  quickLinksWide: { flexDirection: 'row', flexWrap: 'wrap' },
+  quickLink: { minHeight: 76, flexGrow: 1, flexBasis: 240, flexDirection: 'row', alignItems: 'center', gap: spacing.md, borderWidth: 1, borderRadius: radius.md, paddingHorizontal: spacing.md, paddingVertical: spacing.sm },
+  quickIcon: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  quickCopy: { flex: 1, gap: 2 },
+  unreadDot: { width: 12, height: 12, borderRadius: 6 },
+  lastMessage: { borderRadius: radius.md, padding: spacing.md, backgroundColor: 'rgba(0,0,0,0.035)' },
+  helpSection: { gap: spacing.sm, paddingTop: spacing.sm },
 });
+
+/** Lignes de raccourcis secondaires, moins visuellement fortes que le bilan quotidien. */
+function QuickAction({ title, subtitle, icon, color, onPress, hasNotification, notificationCount }: {
+  readonly title: string;
+  readonly subtitle: string;
+  readonly icon: React.ReactNode;
+  readonly color: string;
+  readonly onPress: () => void;
+  readonly hasNotification?: boolean;
+  readonly notificationCount?: number;
+}) {
+  const { colors } = useAppearance();
+  const badgeLabel = notificationCount ? `, ${notificationCount} nouvelles photos` : hasNotification ? ', nouvelle photo' : '';
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${title}. ${subtitle}${badgeLabel}`}
+      onPress={onPress}
+      style={({ pressed }) => [styles.quickLink, { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.78 : 1 }]}
+    >
+      <View style={[styles.quickIcon, { backgroundColor: colors.primarySoft }]}>{React.cloneElement(icon as React.ReactElement<{ color?: string }>, { color })}</View>
+      <View style={styles.quickCopy}>
+        <AppText style={{ fontWeight: '700' }}>{title}</AppText>
+        <AppText variant="small" color={colors.inkSoft}>{subtitle}</AppText>
+      </View>
+      {(hasNotification ?? false) && <View style={[styles.unreadDot, { backgroundColor: colors.danger }]} />}
+    </Pressable>
+  );
+}

@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } 
 import { AppText } from '../../components/ui';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { font, radius, spacing } from '../../theme';
+import { font, spacing } from '../../theme';
 
 interface Props {
     readonly title: string;
@@ -70,8 +70,8 @@ export function SeniorActionButton({ title, subtitle, icon, color, onPress, load
 const styles = StyleSheet.create({
     button: {
         position: 'relative',
-        minHeight: 184,
-        borderRadius: radius.lg,
+        minHeight: 160,
+        borderRadius: 20,
         padding: spacing.md,
         justifyContent: 'space-between',
         gap: spacing.sm,
@@ -80,9 +80,9 @@ const styles = StyleSheet.create({
     topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
     iconBox: {
         position: 'relative',
-        width: 52,
-        height: 52,
-        borderRadius: radius.md,
+        width: 54,
+        height: 54,
+        borderRadius: 18,
         backgroundColor: 'rgba(0, 0, 0, 0.16)',
         alignItems: 'center',
         justifyContent: 'center',
