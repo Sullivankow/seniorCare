@@ -50,9 +50,10 @@ export default function SeniorServicesScreen() {
                 <AppText variant="small" color={colors.inkSoft}>Ces espaces sont prévus dans la feuille de route.</AppText>
             </View>
             <ServiceCard
-                icon={<FileText size={21} color={colors.inkSoft} />}
+                icon={<FileText size={21} color={colors.primary} />}
                 title="Ordonnances"
-                description="Classer et consulter les prescriptions."
+                description="Scanner ou importer et conserver les ordonnances."
+                onPress={() => router.push({ pathname: '/senior/[id]/prescriptions', params: { id, name } })}
             />
             <ServiceCard
                 icon={<ClipboardList size={21} color={colors.inkSoft} />}

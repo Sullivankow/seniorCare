@@ -8,6 +8,20 @@ export const setAuthToken = (token: string | null) => {
   authToken = token;
 };
 
+/** Télécharge un média privé en conservant le même contrôle JWT que les appels JSON. */
+export async function downloadPrivateFile(path: string): Promise<ArrayBuffer> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
+    });
+  } catch (error: unknown) {
+    throw connectionError(error);
+  }
+  if (!response.ok) await parseResponse<never>(response);
+  return response.arrayBuffer();
+}
+
 /** Erreur API avec le message renvoyé par le serveur (déjà lisible en français). */
 export class ApiError extends Error {
   constructor(

@@ -1,5 +1,5 @@
 import { API_URL } from "../config";
-import { request, uploadFile } from "./client";
+import { downloadPrivateFile, request, uploadFile } from "./client";
 import {
   Alert,
   ArchivedAlert,
@@ -10,6 +10,7 @@ import {
   DailyItem,
   DailyItemType,
   FamilyPhoto,
+  Prescription,
   Role,
   SeniorSummary,
   User,
@@ -140,6 +141,15 @@ export const familyPhotosApi = {
     request<FamilyPhoto>("PUT", `/photos/${photoId}/like`),
   unlike: (photoId: string) =>
     request<FamilyPhoto>("DELETE", `/photos/${photoId}/like`),
+};
+
+/** Ordonnances privées accessibles uniquement aux proches liés et au senior concerné. */
+export const prescriptionsApi = {
+  upload: (seniorId: string, file: { uri: string; name: string; type: string; blob?: Blob }, title: string) =>
+    uploadFile<Prescription>(`/family/seniors/${seniorId}/prescriptions`, file, { title }, "document"),
+  list: (seniorId: string) => request<Prescription[]>("GET", `/family/seniors/${seniorId}/prescriptions`),
+  delete: (seniorId: string, id: string) => request<{ deletedIds: string[] }>("DELETE", `/family/seniors/${seniorId}/prescriptions/${id}`),
+  download: (seniorId: string, id: string) => downloadPrivateFile(`/family/seniors/${seniorId}/prescriptions/${id}/file`),
 };
 
 /** Côté FAMILLE */

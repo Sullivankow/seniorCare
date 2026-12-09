@@ -12,6 +12,7 @@ import { VoiceMessagesModule } from "./voice-messages/voice-messages.module";
 import { PhotosModule } from "./photos/photos.module";
 import { PushNotificationsModule } from "./push-notifications/push-notifications.module";
 import { DailyPlannerModule } from "./daily-planner/daily-planner.module";
+import { PrescriptionsModule } from "./prescriptions/prescriptions.module";
 
 /**
  * Module racine : connexion PostgreSQL + assemblage des modules métier.
@@ -44,6 +45,7 @@ import { DailyPlannerModule } from "./daily-planner/daily-planner.module";
     PhotosModule,
     PushNotificationsModule,
     DailyPlannerModule,
+    PrescriptionsModule,
   ],
 })
 export class AppModule {}

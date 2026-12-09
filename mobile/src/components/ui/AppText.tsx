@@ -13,10 +13,11 @@ interface Props {
   readonly color?: string;
   readonly style?: StyleProp<TextStyle>;
   readonly center?: boolean;
+  readonly numberOfLines?: number;
 }
 
 /** Texte avec tailles harmonisées (jamais de fontSize en dur dans les écrans). */
-export function AppText({ children, variant = 'body', color, style, center }: Props) {
+export function AppText({ children, variant = 'body', color, style, center, numberOfLines }: Props) {
   const { colors } = useAppearance();
   const { textScale, textStyles } = useAccessibility();
   const density = useInterfaceDensity();
@@ -36,6 +37,7 @@ export function AppText({ children, variant = 'body', color, style, center }: Pr
         center && { textAlign: 'center' },
         style,
       ]}
+      numberOfLines={numberOfLines}
     >
       {children}
     </Text>

@@ -57,6 +57,16 @@ export interface FamilyPhoto {
   createdAt: string;
 }
 
+export interface Prescription {
+  id: string;
+  seniorId: string;
+  uploadedByFamilyId: string;
+  title: string;
+  mimeType: string;
+  fileSizeBytes: number;
+  createdAt: string;
+}
+
 export interface AuthResponse {
   accessToken: string;
   user: User;

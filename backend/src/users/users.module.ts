@@ -6,6 +6,7 @@ import { UsersController } from "./users.controller";
 import { ProfileStorageService } from "./profile-storage.service";
 import { PhotoStorageService } from "../photos/photo-storage.service";
 import { VoiceStorageService } from "../voice-messages/voice-storage.service";
+import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
 
 @Module({
   imports: [TypeOrmModule.forFeature([User])],
@@ -14,6 +15,7 @@ import { VoiceStorageService } from "../voice-messages/voice-storage.service";
     ProfileStorageService,
     PhotoStorageService,
     VoiceStorageService,
+    PrescriptionStorageService,
   ],
   controllers: [UsersController],
   exports: [UsersService],

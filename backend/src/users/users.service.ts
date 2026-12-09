@@ -21,6 +21,8 @@ import { SeniorContact } from "../links/senior-contact.entity";
 import { SeniorLink } from "../links/senior-link.entity";
 import { VoiceMessage } from "../voice-messages/voice-message.entity";
 import { FamilyPhoto } from "../photos/photo.entity";
+import { Prescription } from "../prescriptions/prescription.entity";
+import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
 
 @Injectable()
 export class UsersService {
@@ -32,6 +34,7 @@ export class UsersService {
     private readonly profileStorage: ProfileStorageService,
     private readonly photoStorage: PhotoStorageService,
     private readonly voiceStorage: VoiceStorageService,
+    private readonly prescriptionStorage: PrescriptionStorageService,
   ) {}
 
   findById(id: string) {
@@ -140,6 +143,7 @@ export class UsersService {
     const files = await this.dataSource.transaction(async (manager) => {
       const photoRepo = manager.getRepository(FamilyPhoto);
       const voiceRepo = manager.getRepository(VoiceMessage);
+      const prescriptionRepo = manager.getRepository(Prescription);
       const photos = await photoRepo.find({
         where: { seniorId: id },
         select: { storageKey: true },
@@ -148,10 +152,15 @@ export class UsersService {
         where: { seniorId: id },
         select: { storageKey: true },
       });
+      const prescriptions = await prescriptionRepo.find({
+        where: { seniorId: id },
+        select: { storageKey: true },
+      });
       const profile = await this.findByIdWithPhoto(id);
 
       await photoRepo.delete({ seniorId: id });
       await voiceRepo.delete({ seniorId: id });
+      await prescriptionRepo.delete({ seniorId: id });
       await manager.getRepository(CheckIn).delete({ seniorId: id });
       await manager.getRepository(Alert).delete({ seniorId: id });
       await manager.getRepository(SeniorContact).delete({ seniorId: id });
@@ -162,6 +171,7 @@ export class UsersService {
         profilePhotoKey: profile.profilePhotoKey,
         photoKeys: photos.map(({ storageKey }) => storageKey),
         voiceKeys: messages.map(({ storageKey }) => storageKey),
+        prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey),
       };
     });
 
@@ -175,6 +185,9 @@ export class UsersService {
       ),
       ...files.voiceKeys.map((key) =>
         this.removeStoredFile(this.voiceStorage, key),
+      ),
+      ...files.prescriptionKeys.map((key) =>
+        this.removeStoredFile(this.prescriptionStorage, key),
       ),
     ]);
     return { deleted: true };

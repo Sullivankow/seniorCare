@@ -33,6 +33,7 @@ export default function FamilyLayout() {
         <Stack.Screen name="senior/[id]/services" options={{ title: 'Services', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]/day-plan" options={{ title: 'Planning du proche', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo', headerRight: () => null }} />
+        <Stack.Screen name="senior/[id]/prescriptions" options={{ title: 'Ordonnances', headerRight: () => null }} />
       </Stack>
     </InterfaceDensityProvider>
   );

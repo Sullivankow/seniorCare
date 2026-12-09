@@ -122,7 +122,7 @@ Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâch
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.
 
-La suppression retire dans une transaction le compte senior, ses pointages, alertes, liens, contacts, photos familiales et messages vocaux. Le retrait des fichiers du stockage est ensuite tenté; tout échec est inscrit dans les journaux du backend. Avec `DB_SYNCHRONIZE=false`, exécutez une fois la migration depuis la racine du dépôt : `psql -U postgres -d seniorcare -f backend/sql/create-user-profile-fields.sql`.
+La suppression retire dans une transaction le compte senior, ses pointages, alertes, liens, contacts, photos familiales, ordonnances et messages vocaux. Le retrait des fichiers du stockage est ensuite tenté; tout échec est inscrit dans les journaux du backend. Avec `DB_SYNCHRONIZE=false`, exécutez une fois la migration depuis la racine du dépôt : `psql -U postgres -d seniorcare -f backend/sql/create-user-profile-fields.sql`. Pour activer le dossier des ordonnances sur une base existante, exécutez également `psql -U postgres -d seniorcare -f backend/sql/create-prescriptions.sql`.
 
 ### Rappel quotidien de pointage
 
