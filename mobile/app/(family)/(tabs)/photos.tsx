@@ -1,11 +1,14 @@
 import React, { useCallback, useState } from 'react';
+import { ActivityIndicator, StyleSheet } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { AppText, Button, Card, ErrorText, Screen } from '../../../src/components/ui';
 import { familyApi } from '../../../src/api/endpoints';
 import { SeniorSummary } from '../../../src/types';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { useAppearance } from '../../../src/context/AppearanceContext';
 
 export default function FamilyPhotosTab() {
+    const { colors } = useAppearance();
     const [seniors, setSeniors] = useState<SeniorSummary[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -22,15 +25,17 @@ export default function FamilyPhotosTab() {
 
     return (
         <Screen reserveTabBarSpace>
-            <AppText variant="small">ESPACE FAMILLE</AppText>
-            <AppText variant="huge">Envoyer une photo</AppText>
+            <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
+            <AppText variant="huge">Partager un souvenir</AppText>
+            <AppText color={colors.inkSoft}>Choisissez un proche pour lui envoyer une photo ou un petit mot.</AppText>
             <ErrorText message={error} />
 
+            {seniors === null && !error && <ActivityIndicator color={colors.primary} />}
             {seniors?.map(({ senior }) => (
                 <Card key={senior.id}>
                     <AppText variant="title">{senior.fullName}</AppText>
                     <Button
-                        label="Choisir ce proche"
+                        label="Ouvrir son album photo"
                         onPress={() => router.push({ pathname: '/senior/[id]/photos', params: { id: senior.id, name: senior.fullName } })}
                     />
                 </Card>
@@ -45,3 +50,7 @@ export default function FamilyPhotosTab() {
         </Screen>
     );
 }
+
+const styles = StyleSheet.create({
+    eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
+});

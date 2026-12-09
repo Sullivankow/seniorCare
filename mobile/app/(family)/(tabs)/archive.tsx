@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert as NativeAlert, Platform, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert as NativeAlert, Platform, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { Archive } from 'lucide-react-native';
 import { AppText, Card, ErrorText, Screen } from '../../../src/components/ui';
@@ -62,10 +62,12 @@ export default function FamilyArchiveTab() {
 
     return (
         <Screen reserveTabBarSpace>
-            <AppText variant="small">ESPACE FAMILLE</AppText>
+            <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
             <AppText variant="huge">Archives</AppText>
+            <AppText color={colors.inkSoft}>Retrouvez les urgences déjà traitées.</AppText>
             <ErrorText message={error} />
 
+            {alerts === null && !error && <ActivityIndicator color={colors.primary} />}
             {alerts?.map((alert) => (
                 <SwipeToDelete
                     key={alert.id}
@@ -91,7 +93,8 @@ export default function FamilyArchiveTab() {
             {alerts?.length === 0 && (
                 <Card style={styles.emptyState}>
                     <Archive size={24} color={colors.inkSoft} />
-                    <AppText variant="title">Aucune urgence traitée</AppText>
+                    <AppText variant="title">Aucune archive pour le moment</AppText>
+                    <AppText variant="small" color={colors.inkSoft} center>Les urgences clôturées par vos proches seront conservées ici.</AppText>
                 </Card>
             )}
         </Screen>
@@ -99,6 +102,7 @@ export default function FamilyArchiveTab() {
 }
 
 const styles = StyleSheet.create({
+    eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
     card: { gap: 12 },
     cardHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
     alertDetails: { flex: 1, gap: 4 },

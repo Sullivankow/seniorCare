@@ -1,7 +1,7 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CalendarDays, CheckCircle2, Circle, Clock3, ListTodo, TriangleAlert } from 'lucide-react-native';
-import { Alert, CheckIn, DailyItem } from '../../types';
+import { CalendarDays, CheckCircle2, Circle, Clock3, ListTodo } from 'lucide-react-native';
+import { CheckIn, DailyItem } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
 import { formatDateTime } from '../../utils/time';
 import { AppText } from '../../components/ui';
@@ -9,14 +9,13 @@ import { spacing } from '../../theme';
 
 interface Props {
     readonly lastCheckIn: CheckIn | null;
-    readonly activeAlert: Alert | null;
     readonly tasks: DailyItem[];
     readonly appointments: DailyItem[];
     readonly onManage: () => void;
 }
 
 /** Résumé synthétique, réutilisé sur chaque carte du tableau de bord famille. */
-export function TodaySummary({ lastCheckIn, activeAlert, tasks, appointments, onManage }: Props) {
+export function TodaySummary({ lastCheckIn, tasks, appointments, onManage }: Props) {
     const { colors } = useAppearance();
     let checkInLabel = 'Aucun pointage reçu';
     if (lastCheckIn) {
@@ -45,21 +44,6 @@ export function TodaySummary({ lastCheckIn, activeAlert, tasks, appointments, on
                         <AppText variant="small" color={colors.inkSoft}>
                             {formatDateTime(lastCheckIn.createdAt)}
                             {lastCheckIn.note ? ` · ${lastCheckIn.note}` : ''}
-                        </AppText>
-                    )}
-                </View>
-            </View>
-
-            <View style={styles.row}>
-                <TriangleAlert size={20} color={activeAlert ? colors.danger : colors.ok} />
-                <View style={styles.rowText}>
-                    <AppText variant="small" color={activeAlert ? colors.danger : colors.ink}>
-                        {activeAlert ? 'Alerte en cours' : 'Aucune alerte en cours'}
-                    </AppText>
-                    {activeAlert && (
-                        <AppText variant="small" color={colors.inkSoft}>
-                            {formatDateTime(activeAlert.createdAt)}
-                            {activeAlert.message ? ` · ${activeAlert.message}` : ''}
                         </AppText>
                     )}
                 </View>

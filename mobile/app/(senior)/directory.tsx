@@ -37,6 +37,15 @@ export default function SeniorDirectory(): React.JSX.Element {
         }
     }, []);
 
+    const refresh = async () => {
+        setRefreshing(true);
+        try {
+            await load();
+        } finally {
+            setRefreshing(false);
+        }
+    };
+
     useFocusEffect(useCallback(() => { void load(); }, [load]));
 
     const openContact = async (url: string) => {
@@ -117,9 +126,7 @@ export default function SeniorDirectory(): React.JSX.Element {
     return (
         <Screen
             reserveTabBarSpace
-            refreshControl={
-                <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
-            }
+            refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />}
         >
             <AppText variant="small" color={colors.seniorOk}>VOS CONTACTS</AppText>
             <AppText variant="title">Répertoire</AppText>
@@ -309,6 +316,7 @@ function DirectoryContactCard({ contact, deleting, onEdit, onDelete, onCall, onE
     const { colors } = useAppearance();
     const phone = contact.phone;
     const email = contact.email;
+    // Les contacts issus d'un lien famille-senior sont affichés, mais seul le senior gère ses contacts personnels.
     const canManage = contact.source === 'personal';
 
     return (

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
-import { CalendarDays, ClipboardList, FileText, History, Stethoscope, UserRound } from 'lucide-react-native';
+import { ArrowRight, History, UserRound } from 'lucide-react-native';
 import { SeniorSummary } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
 import { timeAgo } from '../../utils/time';
@@ -45,108 +45,70 @@ export function SeniorCard({ summary, onOpen, onResolveAlert, onManageDay, style
   }
 
   let accent = colors.ok;
+  let statusBackground = colors.okSoft;
   if (tone === 'danger') {
     accent = colors.danger;
+    statusBackground = colors.dangerSoft;
   } else if (tone === 'warn') {
     accent = colors.warn;
+    statusBackground = colors.warnSoft;
   }
 
+  const initials = senior.fullName
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0] ?? '')
+    .join('')
+    .toLocaleUpperCase('fr-FR');
+
   return (
-    <Card tone={tone} style={style}>
-      <AppText variant="small">{senior.fullName}</AppText>
-      <AppText variant="title" color={accent}>
-        {title}
-      </AppText>
-      <AppText variant="small">{detail}</AppText>
+    <Card style={[styles.card, style]}>
+      <View style={styles.personHeader}>
+        <View style={[styles.avatar, { backgroundColor: colors.primarySoft }]}>
+          {initials ? <AppText color={colors.primary} style={styles.initials}>{initials}</AppText> : <UserRound size={23} color={colors.primary} />}
+        </View>
+        <View style={styles.personDetails}>
+          <AppText variant="title" style={styles.name}>{senior.fullName}</AppText>
+          <View style={[styles.statusPill, { backgroundColor: statusBackground }]}>
+            <View style={[styles.statusDot, { backgroundColor: accent }]} />
+            <AppText variant="small" color={accent} style={styles.statusText}>{title}</AppText>
+          </View>
+        </View>
+      </View>
+      {!!detail && <AppText variant="small" color={tone === 'danger' ? colors.danger : colors.inkSoft}>{detail}</AppText>}
       <TodaySummary
         lastCheckIn={lastCheckIn}
-        activeAlert={activeAlert}
         tasks={summary.tasksToday}
         appointments={summary.upcomingAppointments}
         onManage={onManageDay}
       />
       {activeAlert && <AlertLocationButton alert={activeAlert} />}
       {activeAlert && <Button variant="danger" label="Marquer comme traitée" onPress={() => onResolveAlert(activeAlert.id)} />}
-      <View style={styles.actions}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Voir l'historique"
-          onPress={onOpen}
-          style={({ pressed }) => [
-            styles.action,
-            { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.75 : 1 },
-          ]}
-        >
-          <History size={20} color={colors.primary} />
-          <AppText variant="small" center>Historique</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Ordonnances, bientôt disponible"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
-        >
-          <FileText size={20} color={colors.inkSoft} />
-          <AppText variant="small" color={colors.inkSoft} center>Ordonnances</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Soins, bientôt disponible"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
-        >
-          <ClipboardList size={20} color={colors.inkSoft} />
-          <AppText variant="small" color={colors.inkSoft} center>Soins</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Médecins spécialistes, bientôt disponible"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
-        >
-          <Stethoscope size={20} color={colors.inkSoft} />
-          <AppText variant="small" color={colors.inkSoft} center>Médecins spécialistes</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Informations du proche, bientôt disponible"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
-        >
-          <UserRound size={20} color={colors.inkSoft} />
-          <AppText variant="small" color={colors.inkSoft} center>Informations</AppText>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Calendrier partagé, bientôt disponible"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={[styles.action, styles.comingSoon, { backgroundColor: colors.bg, borderColor: colors.line }]}
-        >
-          <CalendarDays size={20} color={colors.inkSoft} />
-          <AppText variant="small" color={colors.inkSoft} center>Calendrier partagé</AppText>
-        </Pressable>
-      </View>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={`Voir l'historique de ${senior.fullName}`}
+        onPress={onOpen}
+        style={({ pressed }) => [styles.historyAction, { borderColor: colors.line, opacity: pressed ? 0.72 : 1 }]}
+      >
+        <History size={18} color={colors.primary} />
+        <AppText variant="small" color={colors.primary} style={styles.historyLabel}>Voir l’historique</AppText>
+        <ArrowRight size={17} color={colors.primary} />
+      </Pressable>
     </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  actions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', rowGap: 8 },
-  action: {
-    width: '31%',
-    minWidth: 0,
-    minHeight: 76,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    borderWidth: 1,
-    borderRadius: 8,
-    paddingHorizontal: 4,
-  },
-  comingSoon: { opacity: 0.65 },
+  card: { gap: 12, borderRadius: 16 },
+  personHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  avatar: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 24 },
+  initials: { fontSize: 15, fontWeight: '700' },
+  personDetails: { flex: 1, gap: 4 },
+  name: { fontSize: 19, lineHeight: 24 },
+  statusPill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: 6, paddingVertical: 3, paddingHorizontal: 9, borderRadius: 999 },
+  statusDot: { width: 7, height: 7, borderRadius: 4 },
+  statusText: { fontWeight: '700' },
+  historyAction: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 8, paddingTop: 8, borderTopWidth: StyleSheet.hairlineWidth },
+  historyLabel: { flex: 1, fontWeight: '700' },
 });

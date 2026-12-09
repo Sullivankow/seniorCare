@@ -26,9 +26,10 @@ export function FloatingTabs({ children }: Props) {
                 headerTitleStyle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.inkSoft,
-                tabBarShowLabel: false,
+                tabBarShowLabel: density === 'family',
                 tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
-                tabBarIconStyle: styles.icon,
+                tabBarIconStyle: { margin: 0, transform: [{ translateY: density === 'family' ? 0 : 12 }] },
+                tabBarLabelStyle: density === 'family' ? styles.familyLabel : undefined,
                 tabBarBackground: () => (
                     <BlurView
                         tint={mode === 'dark' ? 'dark' : 'light'}
@@ -67,5 +68,5 @@ export function FloatingTabs({ children }: Props) {
 
 const styles = StyleSheet.create({
     glassBackground: { borderRadius: 28 },
-    icon: { margin: 0, transform: [{ translateY: 12 }] },
+    familyLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
 });

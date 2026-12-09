@@ -16,6 +16,7 @@ import { spacing } from '../../../../src/theme';
 type PickerMode = 'date' | 'time';
 
 function localDateTimeValue(date: Date) {
+    // Les champs datetime-local représentent une heure locale sans fuseau ; neutraliser l'offset évite le décalage ISO en UTC.
     const offset = date.getTimezoneOffset() * 60_000;
     return new Date(date.getTime() - offset).toISOString().slice(0, 16);
 }
@@ -144,9 +145,11 @@ export default function SeniorDayPlanScreen() {
         ]);
     };
 
-    const todayTasks = items.filter((item) => item.type === 'TASK' && isSameDay(new Date(item.scheduledAt), new Date()));
+    const today = new Date();
+    const todayTasks = items.filter((item) => item.type === 'TASK' && isSameDay(new Date(item.scheduledAt), today));
+    const todayAppointments = items.filter((item) => item.type === 'APPOINTMENT' && isSameDay(new Date(item.scheduledAt), today));
     const appointments = items.filter((item) => item.type === 'APPOINTMENT');
-    const otherTasks = items.filter((item) => item.type === 'TASK' && !isSameDay(new Date(item.scheduledAt), new Date()));
+    const otherTasks = items.filter((item) => item.type === 'TASK' && !isSameDay(new Date(item.scheduledAt), today));
 
     return (
         <Screen>
@@ -211,15 +214,15 @@ export default function SeniorDayPlanScreen() {
             <Button label="Ajouter au planning" onPress={() => { void createItem(); }} loading={saving} disabled={!title.trim()} />
 
             <AppText variant="title" style={styles.listHeading}>Aujourd’hui</AppText>
-            {todayTasks.length === 0 && appointments.filter((item) => isSameDay(new Date(item.scheduledAt), new Date())).length === 0 && (
+            {todayTasks.length === 0 && todayAppointments.length === 0 && (
                 <AppText variant="small" color={colors.inkSoft}>Aucune tâche ni rendez-vous prévu aujourd’hui.</AppText>
             )}
-            {[...todayTasks, ...appointments.filter((item) => isSameDay(new Date(item.scheduledAt), new Date()))].map((item) => (
+            {[...todayTasks, ...todayAppointments].map((item) => (
                 <DailyItemRow key={item.id} item={item} onToggle={toggleTask} onDelete={confirmDelete} />
             ))}
 
             <AppText variant="title" style={styles.listHeading}>À venir</AppText>
-            {[...otherTasks, ...appointments.filter((item) => !isSameDay(new Date(item.scheduledAt), new Date()))]
+            {[...otherTasks, ...appointments.filter((item) => !isSameDay(new Date(item.scheduledAt), today))]
                 .sort((left, right) => left.scheduledAt.localeCompare(right.scheduledAt))
                 .map((item) => <DailyItemRow key={item.id} item={item} onToggle={toggleTask} onDelete={confirmDelete} />)}
             {items.length === 0 && <AppText variant="small" color={colors.inkSoft}>Votre planning est vide.</AppText>}
