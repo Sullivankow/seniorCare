@@ -136,6 +136,7 @@ export default function SeniorHome() {
     },
   ];
   const checkInAction = actions[0];
+  const { key: checkInKey, ...checkInButton } = checkInAction;
   const secondaryActions = actions.slice(1);
 
   return (
@@ -168,7 +169,7 @@ export default function SeniorHome() {
               />
             )}
             {/* La confirmation quotidienne est l'action principale ; les autres raccourcis restent visibles sans rivaliser avec elle. */}
-            <SeniorActionButton {...checkInAction} />
+            <SeniorActionButton key={checkInKey} {...checkInButton} />
             <AppText variant="title" style={styles.sectionTitle}>Rester en contact</AppText>
             <View style={[styles.quickLinks, columns > 1 && styles.quickLinksWide]}>
               {secondaryActions.map(({ key, ...action }) => (
