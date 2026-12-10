@@ -62,9 +62,10 @@ export default function SeniorServicesScreen() {
                 onPress={() => router.push({ pathname: '/senior/[id]/medications', params: { id, name } })}
             />
             <ServiceCard
-                icon={<Stethoscope size={21} color={colors.inkSoft} />}
+                icon={<Stethoscope size={21} color={colors.primary} />}
                 title="Médecins spécialistes"
-                description="Retrouver les professionnels de santé."
+                description="Coordonnées, lieux de consultation et notes utiles."
+                onPress={() => router.push({ pathname: '/senior/[id]/specialists', params: { id, name } })}
             />
             <ServiceCard
                 icon={<UserRound size={21} color={colors.inkSoft} />}

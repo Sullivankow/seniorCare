@@ -122,6 +122,10 @@ Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâch
 
 Dans **Services → Soins et traitements**, un proche lié peut ajouter un médicament, préciser la dose à chaque prise, sélectionner les heures proposées (matin, midi, soir, coucher) ou saisir une autre heure au format `HH:mm`, puis ajouter une consigne facultative. Un traitement existant peut être modifié depuis son icône crayon; pour le supprimer, faites glisser sa carte vers la gauche puis confirmez. Les horaires sont enregistrés en heure locale et triés; plusieurs proches voient le même dossier. Cette version est un dossier partagé de consignes : elle ne confirme pas la prise, ne remplace pas l'ordonnance et n'envoie pas de rappel. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-medications.sql`.
 
+### Médecins spécialistes
+
+Dans **Services → Médecins spécialistes**, les proches liés peuvent ajouter, modifier ou supprimer les coordonnées d'un professionnel : nom, spécialité, téléphone, e-mail, cabinet, adresse et notes pratiques. Les numéros, adresses et e-mails sont directement actionnables depuis la fiche. Le répertoire est partagé entre les proches autorisés et reste privé au senior concerné. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-specialists.sql`.
+
 ### Profil du senior
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.
@@ -180,7 +184,8 @@ src/
 ├── photos/                 Album familial privé, réactions et flux image authentifié
 ├── push-notifications/     Enregistrement des appareils et push Expo pour les nouvelles photos
 ├── realtime/               Passerelle Socket.IO (rooms par senior)
-└── medications/            Dossier partagé des traitements et horaires de prise
+├── medications/            Dossier partagé des traitements et horaires de prise
+└── specialists/            Répertoire privé des spécialistes par senior
 ```
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
@@ -217,6 +222,8 @@ src/
 | GET/POST | `/api/family/seniors/:id/medications`                  | famille          | Lister ou ajouter les traitements et leurs horaires        |
 | PATCH   | `/api/family/seniors/:id/medications/:medicationId`     | famille          | Modifier un traitement                                     |
 | DELETE  | `/api/family/seniors/:id/medications/:medicationId`     | famille          | Supprimer un traitement                                     |
+| GET/POST | `/api/family/seniors/:id/specialists`                    | famille          | Lister ou ajouter les spécialistes d'un senior             |
+| PATCH/DELETE | `/api/family/seniors/:id/specialists/:specialistId`  | famille          | Modifier ou supprimer une fiche spécialiste                 |
 | POST    | `/api/family/seniors/:id/photos`                         | famille          | Ajouter une photo                                           |
 | DELETE  | `/api/family/seniors/:id/photos`                         | famille          | Supprimer ses photos (1 à 100 identifiants dans `photoIds`) |
 | GET     | `/api/photos/me`                                         | senior           | Consulter son album                                         |

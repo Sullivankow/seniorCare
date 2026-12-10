@@ -28,6 +28,22 @@ export interface Medication {
   createdAt: string;
 }
 
+/** Coordonnées des professionnels de santé partagées avec la famille liée. */
+export interface Specialist {
+  id: string;
+  seniorId: string;
+  createdBy: string;
+  fullName: string;
+  specialty: string;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  clinicName: string | null;
+  notes: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface User {
   id: string;
   fullName: string;

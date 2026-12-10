@@ -10,6 +10,7 @@ import {
   DailyItem,
   DailyItemType,
   Medication,
+  Specialist,
   FamilyPhoto,
   Prescription,
   Role,
@@ -163,6 +164,24 @@ export const medicationsApi = {
   delete: (seniorId: string, id: string) =>
     request<{ deleted: boolean }>("DELETE", `/family/seniors/${seniorId}/medications/${id}`),
 };
+
+/** Répertoire des spécialistes, privé au senior et aux proches qui lui sont liés. */
+export const specialistsApi = {
+  list: (seniorId: string) => request<Specialist[]>("GET", `/family/seniors/${seniorId}/specialists`),
+  create: (seniorId: string, data: SpecialistInput) => request<Specialist>("POST", `/family/seniors/${seniorId}/specialists`, data),
+  update: (seniorId: string, id: string, data: SpecialistInput) => request<Specialist>("PATCH", `/family/seniors/${seniorId}/specialists/${id}`, data),
+  delete: (seniorId: string, id: string) => request<{ deleted: boolean }>("DELETE", `/family/seniors/${seniorId}/specialists/${id}`),
+};
+
+export interface SpecialistInput {
+  fullName: string;
+  specialty: string;
+  phone?: string;
+  email?: string;
+  address?: string;
+  clinicName?: string;
+  notes?: string;
+}
 
 /** Côté FAMILLE */
 export const familyApi = {
