@@ -126,6 +126,10 @@ Dans **Services → Soins et traitements**, un proche lié peut ajouter un médi
 
 Dans **Services → Médecins spécialistes**, les proches liés peuvent ajouter, modifier ou supprimer les coordonnées d'un professionnel : nom, spécialité, téléphone, e-mail, cabinet, adresse et notes pratiques. Les numéros, adresses et e-mails sont directement actionnables depuis la fiche. Le répertoire est partagé entre les proches autorisés et reste privé au senior concerné. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-specialists.sql`.
 
+### Informations du proche
+
+La fiche **Informations du proche**, affichée en premier dans Services, permet aux proches liés de partager la date de naissance (l'âge est calculé), la taille, le poids, le groupe sanguin, les allergies, les pathologies et antécédents, les besoins de mobilité et de communication, les consignes d'urgence, un contact d'urgence et les références d'assurance facultatives. Les champs sont tous facultatifs; traitements et médecins restent dans leurs dossiers dédiés. Avant l'export, une prévisualisation récapitule la fiche; le proche peut ensuite l'ouvrir dans l'aperçu d'impression du téléphone pour l'enregistrer en PDF ou la partager. Sur le web, une fenêtre d'impression dédiée permet d'enregistrer le PDF. Les données sont saisies par la famille, qui doit les tenir à jour. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-health-profiles.sql`.
+
 ### Profil du senior
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.
@@ -185,7 +189,8 @@ src/
 ├── push-notifications/     Enregistrement des appareils et push Expo pour les nouvelles photos
 ├── realtime/               Passerelle Socket.IO (rooms par senior)
 ├── medications/            Dossier partagé des traitements et horaires de prise
-└── specialists/            Répertoire privé des spécialistes par senior
+├── specialists/            Répertoire privé des spécialistes par senior
+└── health-profile/         Fiche santé privée partagée avec les proches liés
 ```
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
@@ -224,6 +229,7 @@ src/
 | DELETE  | `/api/family/seniors/:id/medications/:medicationId`     | famille          | Supprimer un traitement                                     |
 | GET/POST | `/api/family/seniors/:id/specialists`                    | famille          | Lister ou ajouter les spécialistes d'un senior             |
 | PATCH/DELETE | `/api/family/seniors/:id/specialists/:specialistId`  | famille          | Modifier ou supprimer une fiche spécialiste                 |
+| GET/PUT | `/api/family/seniors/:id/health-profile`               | famille          | Consulter ou modifier la fiche santé du senior              |
 | POST    | `/api/family/seniors/:id/photos`                         | famille          | Ajouter une photo                                           |
 | DELETE  | `/api/family/seniors/:id/photos`                         | famille          | Supprimer ses photos (1 à 100 identifiants dans `photoIds`) |
 | GET     | `/api/photos/me`                                         | senior           | Consulter son album                                         |

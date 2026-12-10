@@ -27,6 +27,12 @@ export default function SeniorServicesScreen() {
 
             <AppText variant="title" style={styles.sectionTitle}>Disponibles</AppText>
             <ServiceCard
+                icon={<UserRound size={21} color={colors.primary} />}
+                title="Informations du proche"
+                description="Profil, santé et consignes utiles à la famille."
+                onPress={() => router.push({ pathname: '/senior/[id]/health-profile', params: { id, name } })}
+            />
+            <ServiceCard
                 icon={<Images size={21} color={colors.primary} />}
                 title="Album photo"
                 description="Envoyer une photo ou un petit mot."
@@ -66,11 +72,6 @@ export default function SeniorServicesScreen() {
                 title="Médecins spécialistes"
                 description="Coordonnées, lieux de consultation et notes utiles."
                 onPress={() => router.push({ pathname: '/senior/[id]/specialists', params: { id, name } })}
-            />
-            <ServiceCard
-                icon={<UserRound size={21} color={colors.inkSoft} />}
-                title="Informations du proche"
-                description="Rassembler les informations utiles à la famille."
             />
             <ServiceCard
                 icon={<CalendarDays size={21} color={colors.inkSoft} />}

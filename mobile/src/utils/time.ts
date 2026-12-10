@@ -9,9 +9,10 @@ export function timeAgo(iso: string): string {
   return days === 1 ? 'hier' : `il y a ${days} jours`;
 }
 
-/** « 08/10 à 14:32 » */
+/** Date et heure locales au format français, avec l'année pour lever toute ambiguïté. */
 export function formatDateTime(iso: string): string {
   const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)} à ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const date = d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+  const time = d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+  return `${date} à ${time}`;
 }

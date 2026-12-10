@@ -44,6 +44,28 @@ export interface Specialist {
   updatedAt: string;
 }
 
+/** Profil santé facultatif partagé avec les proches autorisés. */
+export interface HealthProfile {
+  id?: string;
+  seniorId: string;
+  updatedBy?: string;
+  birthDate: string | null;
+  heightCm: number | null;
+  weightKg: number | null;
+  bloodType: string | null;
+  allergies: string | null;
+  conditions: string | null;
+  medicalNotes: string | null;
+  mobilityNeeds: string | null;
+  communicationNeeds: string | null;
+  emergencyInstructions: string | null;
+  emergencyContactName: string | null;
+  emergencyContactPhone: string | null;
+  insuranceProvider: string | null;
+  insuranceNumber: string | null;
+  updatedAt?: string;
+}
+
 export interface User {
   id: string;
   fullName: string;

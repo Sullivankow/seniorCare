@@ -11,6 +11,7 @@ import {
   DailyItemType,
   Medication,
   Specialist,
+  HealthProfile,
   FamilyPhoto,
   Prescription,
   Role,
@@ -182,6 +183,13 @@ export interface SpecialistInput {
   clinicName?: string;
   notes?: string;
 }
+
+/** Fiche santé modifiable par un proche qui suit le senior. */
+export const healthProfileApi = {
+  get: (seniorId: string) => request<HealthProfile>("GET", `/family/seniors/${seniorId}/health-profile`),
+  save: (seniorId: string, data: Omit<HealthProfile, "id" | "seniorId" | "updatedBy" | "updatedAt">) =>
+    request<HealthProfile>("PUT", `/family/seniors/${seniorId}/health-profile`, data),
+};
 
 /** Côté FAMILLE */
 export const familyApi = {

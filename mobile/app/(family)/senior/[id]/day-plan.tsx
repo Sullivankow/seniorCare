@@ -15,10 +15,23 @@ import { spacing } from '../../../../src/theme';
 
 type PickerMode = 'date' | 'time';
 
-function localDateTimeValue(date: Date) {
-    // Les champs datetime-local représentent une heure locale sans fuseau ; neutraliser l'offset évite le décalage ISO en UTC.
-    const offset = date.getTimezoneOffset() * 60_000;
-    return new Date(date.getTime() - offset).toISOString().slice(0, 16);
+function formatFrenchDate(date: Date) {
+    return `${String(date.getDate()).padStart(2, '0')}/${String(date.getMonth() + 1).padStart(2, '0')}/${date.getFullYear()}`;
+}
+
+/** Convertit la saisie française en date locale; l'API reçoit ensuite un ISO avec fuseau. */
+function parseFrenchDateTime(dateText: string, timeText: string) {
+    const dateMatch = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(dateText.trim());
+    const timeMatch = /^(\d{2}):(\d{2})$/.exec(timeText.trim());
+    if (!dateMatch || !timeMatch) return null;
+    const [, dayText, monthText, yearText] = dateMatch;
+    const [, hourText, minuteText] = timeMatch;
+    const day = Number(dayText); const month = Number(monthText); const year = Number(yearText);
+    const hour = Number(hourText); const minute = Number(minuteText);
+    const date = new Date(year, month - 1, day, hour, minute);
+    if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day
+        || date.getHours() !== hour || date.getMinutes() !== minute) return null;
+    return date;
 }
 
 function isSameDay(left: Date, right: Date) {
@@ -44,7 +57,8 @@ export default function SeniorDayPlanScreen() {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
     const [scheduledAt, setScheduledAt] = useState(() => new Date(Date.now() + 60 * 60 * 1000));
-    const [dateTimeText, setDateTimeText] = useState(() => localDateTimeValue(scheduledAt));
+    const [dateText, setDateText] = useState(() => formatFrenchDate(scheduledAt));
+    const [timeText, setTimeText] = useState(() => scheduledAt.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
     const [pickerMode, setPickerMode] = useState<PickerMode | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -78,14 +92,15 @@ export default function SeniorDayPlanScreen() {
                 next.setHours(selectedDate.getHours(), selectedDate.getMinutes(), 0, 0);
             }
             setScheduledAt(next);
-            setDateTimeText(localDateTimeValue(next));
+            setDateText(formatFrenchDate(next));
+            setTimeText(next.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }));
         }
         if (Platform.OS === 'android') setPickerMode(null);
     };
 
     const createItem = async () => {
-        const dateToSave = Platform.OS === 'web' ? new Date(dateTimeText) : scheduledAt;
-        if (!title.trim() || Number.isNaN(dateToSave.getTime())) {
+        const dateToSave = Platform.OS === 'web' ? parseFrenchDateTime(dateText, timeText) : scheduledAt;
+        if (!title.trim() || !dateToSave) {
             setError('Saisissez un titre et une date/heure valides.');
             return;
         }
@@ -179,16 +194,22 @@ export default function SeniorDayPlanScreen() {
             <Input label="Détail (facultatif)" value={description} onChangeText={setDescription} maxLength={500} placeholder="Adresse, consigne ou information utile" />
 
             {Platform.OS === 'web' ? (
-                <Input
-                    label="Date et heure (AAAA-MM-JJTHH:mm)"
-                    value={dateTimeText}
-                    onChangeText={(value) => {
-                        setDateTimeText(value);
-                        const parsed = new Date(value);
-                        if (!Number.isNaN(parsed.getTime())) setScheduledAt(parsed);
-                    }}
-                    placeholder="2026-12-07T14:30"
-                />
+                <View style={styles.dateActions}>
+                    <View style={styles.webDateInput}>
+                        <Input label="Date (JJ/MM/AAAA)" value={dateText} onChangeText={(value) => {
+                            setDateText(value);
+                            const parsed = parseFrenchDateTime(value, timeText);
+                            if (parsed) setScheduledAt(parsed);
+                        }} placeholder="07/12/2026" keyboardType="numbers-and-punctuation" maxLength={10} />
+                    </View>
+                    <View style={styles.webDateInput}>
+                        <Input label="Heure (HH:mm)" value={timeText} onChangeText={(value) => {
+                            setTimeText(value);
+                            const parsed = parseFrenchDateTime(dateText, value);
+                            if (parsed) setScheduledAt(parsed);
+                        }} placeholder="14:30" keyboardType="numbers-and-punctuation" maxLength={5} />
+                    </View>
+                </View>
             ) : (
                 <View style={styles.dateActions}>
                     <Pressable
@@ -228,7 +249,7 @@ export default function SeniorDayPlanScreen() {
             {items.length === 0 && <AppText variant="small" color={colors.inkSoft}>Votre planning est vide.</AppText>}
 
             {Platform.OS === 'android' && pickerMode && (
-                <DateTimePicker value={scheduledAt} mode={pickerMode} display="default" onChange={onDateTimeChange} />
+                <DateTimePicker value={scheduledAt} mode={pickerMode} display="default" locale={Platform.OS === 'ios' ? 'fr-FR' : undefined} onChange={onDateTimeChange} />
             )}
             <Modal
                 visible={Platform.OS === 'ios' && pickerMode !== null}
@@ -239,7 +260,7 @@ export default function SeniorDayPlanScreen() {
                 <View style={styles.modalOverlay}>
                     <View style={[styles.pickerDialog, { backgroundColor: colors.surface }]}>
                         <AppText variant="title">{pickerMode === 'date' ? 'Choisir la date' : 'Choisir l’heure'}</AppText>
-                        {pickerMode && <DateTimePicker value={scheduledAt} mode={pickerMode} display="spinner" onChange={onDateTimeChange} />}
+                        {pickerMode && <DateTimePicker value={scheduledAt} mode={pickerMode} display="spinner" locale="fr-FR" onChange={onDateTimeChange} />}
                         <Button label="Terminé" onPress={() => setPickerMode(null)} />
                     </View>
                 </View>
@@ -293,6 +314,7 @@ const styles = StyleSheet.create({
     segmentOption: { flex: 1, minHeight: 40, justifyContent: 'center', borderRadius: 6 },
     segmentText: { textAlign: 'center', fontWeight: '700' },
     dateActions: { flexDirection: 'row', gap: spacing.sm },
+    webDateInput: { flex: 1 },
     dateButton: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
     listHeading: { marginTop: spacing.md },
     itemRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },

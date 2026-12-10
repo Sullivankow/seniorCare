@@ -46,6 +46,17 @@ interface Props {
   readonly onUploaded: () => Promise<void>;
 }
 
+/** La date est affichée en français et convertie en ISO uniquement à l'envoi. */
+function parseFrenchDate(value: string) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const [, dayText, monthText, yearText] = match;
+  const day = Number(dayText); const month = Number(monthText); const year = Number(yearText);
+  const date = new Date(year, month - 1, day);
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) return null;
+  return `${yearText}-${monthText}-${dayText}`;
+}
+
 export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
   const { colors } = useAppearance();
   const [asset, setAsset] = useState<ImagePicker.ImagePickerAsset | null>(null);
@@ -55,13 +66,12 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
   const [selectionError, setSelectionError] = useState<string | null>(null);
   const upload = useAsyncAction(async () => {
     if (!asset) throw new Error('Choisissez une photo avant de l’envoyer.');
-    if (memoryDate && !/^\d{4}-\d{2}-\d{2}$/.test(memoryDate)) {
-      throw new Error('La date du souvenir doit respecter le format AAAA-MM-JJ.');
-    }
+    const parsedMemoryDate = memoryDate.trim() ? parseFrenchDate(memoryDate) : null;
+    if (memoryDate.trim() && !parsedMemoryDate) throw new Error('Saisissez une date valide au format JJ/MM/AAAA.');
 
     const fields: Record<string, string> = {};
     if (caption.trim()) fields.caption = caption.trim();
-    if (memoryDate) fields.memoryDate = memoryDate;
+    if (parsedMemoryDate) fields.memoryDate = parsedMemoryDate;
     if (isSurprise) fields.surpriseDate = new Date().toISOString().slice(0, 10);
 
     await familyPhotosApi.upload(
@@ -133,7 +143,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
           label="Date du souvenir (facultative)"
           value={memoryDate}
           onChangeText={setMemoryDate}
-          placeholder="AAAA-MM-JJ"
+          placeholder="JJ/MM/AAAA"
           keyboardType="numbers-and-punctuation"
           maxLength={10}
         />
