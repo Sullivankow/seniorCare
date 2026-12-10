@@ -9,6 +9,7 @@ import {
   DirectoryContact,
   DailyItem,
   DailyItemType,
+  Medication,
   FamilyPhoto,
   Prescription,
   Role,
@@ -150,6 +151,17 @@ export const prescriptionsApi = {
   list: (seniorId: string) => request<Prescription[]>("GET", `/family/seniors/${seniorId}/prescriptions`),
   delete: (seniorId: string, id: string) => request<{ deletedIds: string[] }>("DELETE", `/family/seniors/${seniorId}/prescriptions/${id}`),
   download: (seniorId: string, id: string) => downloadPrivateFile(`/family/seniors/${seniorId}/prescriptions/${id}/file`),
+};
+
+/** Traitements saisis par la famille pour un senior lié. */
+export const medicationsApi = {
+  list: (seniorId: string) => request<Medication[]>("GET", `/family/seniors/${seniorId}/medications`),
+  create: (seniorId: string, data: { name: string; dosage: string; times: string[]; instructions?: string }) =>
+    request<Medication>("POST", `/family/seniors/${seniorId}/medications`, data),
+  update: (seniorId: string, id: string, data: { name: string; dosage: string; times: string[]; instructions?: string }) =>
+    request<Medication>("PATCH", `/family/seniors/${seniorId}/medications/${id}`, data),
+  delete: (seniorId: string, id: string) =>
+    request<{ deleted: boolean }>("DELETE", `/family/seniors/${seniorId}/medications/${id}`),
 };
 
 /** Côté FAMILLE */

@@ -13,6 +13,7 @@ import { PhotosModule } from "./photos/photos.module";
 import { PushNotificationsModule } from "./push-notifications/push-notifications.module";
 import { DailyPlannerModule } from "./daily-planner/daily-planner.module";
 import { PrescriptionsModule } from "./prescriptions/prescriptions.module";
+import { MedicationsModule } from "./medications/medications.module";
 
 /**
  * Module racine : connexion PostgreSQL + assemblage des modules métier.
@@ -46,6 +47,7 @@ import { PrescriptionsModule } from "./prescriptions/prescriptions.module";
     PushNotificationsModule,
     DailyPlannerModule,
     PrescriptionsModule,
+    MedicationsModule,
   ],
 })
 export class AppModule {}

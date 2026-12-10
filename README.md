@@ -19,7 +19,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives. Le mode clair/sombre est mémorisé sur l'appareil.
 - **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
-- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Les cartes des seniors proposent aussi les accès Ordonnances et Soins, actuellement indisponibles en attendant le développement de ces fonctions.
+- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Depuis les services d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures et suppressions d'alertes traitées sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
 - **Protection des données** : mots de passe hachés, accès API par jeton JWT, contrôle des rôles et vérification du rattachement famille-senior avant l'accès à ses données.
@@ -36,7 +36,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - Notifications push lorsque l'app famille est fermée.
 - Rappel push distant à la famille si le senior n'a pas pointé.
-- Numérisation et consultation des ordonnances, liste des médicaments et traitements, et rappels ponctuels envoyés par la famille au senior (les raccourcis sont présents mais désactivés).
+- Rappels de prise de médicaments et notifications au senior (le dossier des traitements sert actuellement de planning partagé saisi par la famille).
 - Finaliser et faire vérifier les mentions légales, la politique de confidentialité et les conditions d'utilisation; rédiger les conditions de vente avant toute offre payante.
 - Tests automatisés, intégration continue et déploiement de production.
 
@@ -118,6 +118,10 @@ Les proches liés apparaissent automatiquement dans le répertoire du senior; ce
 
 Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Les membres de la famille liés peuvent ajouter des tâches ou rendez-vous, marquer une tâche comme terminée et supprimer un élément; les changements sont diffusés en temps réel. Les tâches et rendez-vous sont conservés pendant 30 jours dans l'écran de planning. Si `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-daily-items.sql`.
 
+### Soins et traitements
+
+Dans **Services → Soins et traitements**, un proche lié peut ajouter un médicament, préciser la dose à chaque prise, sélectionner les heures proposées (matin, midi, soir, coucher) ou saisir une autre heure au format `HH:mm`, puis ajouter une consigne facultative. Un traitement existant peut être modifié depuis son icône crayon; pour le supprimer, faites glisser sa carte vers la gauche puis confirmez. Les horaires sont enregistrés en heure locale et triés; plusieurs proches voient le même dossier. Cette version est un dossier partagé de consignes : elle ne confirme pas la prise, ne remplace pas l'ordonnance et n'envoie pas de rappel. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-medications.sql`.
+
 ### Profil du senior
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.
@@ -175,7 +179,8 @@ src/
 ├── voice-messages/         Enregistrement, liste familiale et lecture protégée des messages
 ├── photos/                 Album familial privé, réactions et flux image authentifié
 ├── push-notifications/     Enregistrement des appareils et push Expo pour les nouvelles photos
-└── realtime/               Passerelle Socket.IO (rooms par senior)
+├── realtime/               Passerelle Socket.IO (rooms par senior)
+└── medications/            Dossier partagé des traitements et horaires de prise
 ```
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
@@ -209,6 +214,9 @@ src/
 | PATCH   | `/api/links/me/contacts/:id`                             | senior           | Modifier un contact personnel                               |
 | DELETE  | `/api/links/me/contacts/:id`                             | senior           | Supprimer un contact personnel                              |
 | GET     | `/api/family/seniors/:id/photos`                         | famille          | Lister les photos                                           |
+| GET/POST | `/api/family/seniors/:id/medications`                  | famille          | Lister ou ajouter les traitements et leurs horaires        |
+| PATCH   | `/api/family/seniors/:id/medications/:medicationId`     | famille          | Modifier un traitement                                     |
+| DELETE  | `/api/family/seniors/:id/medications/:medicationId`     | famille          | Supprimer un traitement                                     |
 | POST    | `/api/family/seniors/:id/photos`                         | famille          | Ajouter une photo                                           |
 | DELETE  | `/api/family/seniors/:id/photos`                         | famille          | Supprimer ses photos (1 à 100 identifiants dans `photoIds`) |
 | GET     | `/api/photos/me`                                         | senior           | Consulter son album                                         |

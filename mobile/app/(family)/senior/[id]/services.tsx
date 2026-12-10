@@ -58,7 +58,8 @@ export default function SeniorServicesScreen() {
             <ServiceCard
                 icon={<ClipboardList size={21} color={colors.inkSoft} />}
                 title="Soins et traitements"
-                description="Suivre les soins et les traitements au quotidien."
+                description="Gérer les médicaments et leurs horaires de prise."
+                onPress={() => router.push({ pathname: '/senior/[id]/medications', params: { id, name } })}
             />
             <ServiceCard
                 icon={<Stethoscope size={21} color={colors.inkSoft} />}

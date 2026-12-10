@@ -16,6 +16,18 @@ export interface DailyItem {
   createdAt: string;
 }
 
+/** Traitement saisi par un proche ; les horaires sont au format local HH:mm. */
+export interface Medication {
+  id: string;
+  seniorId: string;
+  createdBy: string;
+  name: string;
+  dosage: string;
+  times: string[];
+  instructions: string | null;
+  createdAt: string;
+}
+
 export interface User {
   id: string;
   fullName: string;
