@@ -12,7 +12,11 @@ CREATE TABLE IF NOT EXISTS daily_items (
   type daily_items_type_enum NOT NULL,
   title varchar(120) NOT NULL,
   description varchar(500),
+  location varchar(240),
+  "companionName" varchar(120),
+  "specialistName" varchar(120),
   "scheduledAt" timestamptz NOT NULL,
+  "endsAt" timestamptz,
   completed boolean NOT NULL DEFAULT false,
   "createdAt" timestamptz NOT NULL DEFAULT now()
 );

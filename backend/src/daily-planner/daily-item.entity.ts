@@ -32,8 +32,20 @@ export class DailyItem {
   @Column({ type: "varchar", length: 500, nullable: true })
   description: string | null;
 
+  @Column({ type: "varchar", length: 240, nullable: true })
+  location: string | null;
+
+  @Column({ type: "varchar", length: 120, nullable: true })
+  companionName: string | null;
+
+  @Column({ type: "varchar", length: 120, nullable: true })
+  specialistName: string | null;
+
   @Column({ type: "timestamptz" })
   scheduledAt: Date;
+
+  @Column({ type: "timestamptz", nullable: true })
+  endsAt: Date | null;
 
   @Column({ type: "boolean", default: false })
   completed: boolean;

@@ -11,7 +11,11 @@ export interface DailyItem {
   type: DailyItemType;
   title: string;
   description: string | null;
+  location: string | null;
+  companionName: string | null;
+  specialistName: string | null;
   scheduledAt: string;
+  endsAt: string | null;
   completed: boolean;
   createdAt: string;
 }

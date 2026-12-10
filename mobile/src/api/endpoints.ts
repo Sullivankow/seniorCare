@@ -184,6 +184,25 @@ export interface SpecialistInput {
   notes?: string;
 }
 
+/** Payload partagé par la famille et le senior pour créer ou modifier un événement. */
+export interface DailyItemInput {
+  type: DailyItemType;
+  title: string;
+  description?: string | null;
+  scheduledAt: string;
+  endsAt?: string | null;
+  location?: string | null;
+  companionName?: string | null;
+  specialistName?: string | null;
+}
+
+export const seniorCalendarApi = {
+  list: () => request<DailyItem[]>("GET", "/senior/daily-items"),
+  create: (data: DailyItemInput) => request<DailyItem>("POST", "/senior/daily-items", data),
+  update: (id: string, data: Partial<DailyItemInput> & { completed?: boolean }) => request<DailyItem>("PATCH", `/senior/daily-items/${id}`, data),
+  delete: (id: string) => request<{ deleted: boolean }>("DELETE", `/senior/daily-items/${id}`),
+};
+
 /** Fiche santé modifiable par un proche qui suit le senior. */
 export const healthProfileApi = {
   get: (seniorId: string) => request<HealthProfile>("GET", `/family/seniors/${seniorId}/health-profile`),
@@ -216,25 +235,10 @@ export const familyApi = {
     request<Alert[]>("GET", `/family/seniors/${seniorId}/alerts`),
   dailyItems: (seniorId: string) =>
     request<DailyItem[]>("GET", `/family/seniors/${seniorId}/daily-items`),
-  createDailyItem: (
-    seniorId: string,
-    data: {
-      type: DailyItemType;
-      title: string;
-      description?: string;
-      scheduledAt: string;
-    },
-  ) =>
+  createCalendarItem: (seniorId: string, data: DailyItemInput) =>
     request<DailyItem>("POST", `/family/seniors/${seniorId}/daily-items`, data),
-  updateDailyItem: (seniorId: string, itemId: string, completed: boolean) =>
-    request<DailyItem>(
-      "PATCH",
-      `/family/seniors/${seniorId}/daily-items/${itemId}`,
-      { completed },
-    ),
-  deleteDailyItem: (seniorId: string, itemId: string) =>
-    request<{ deleted: boolean }>(
-      "DELETE",
-      `/family/seniors/${seniorId}/daily-items/${itemId}`,
-    ),
+  updateCalendarItem: (seniorId: string, itemId: string, data: Partial<DailyItemInput> & { completed?: boolean }) =>
+    request<DailyItem>("PATCH", `/family/seniors/${seniorId}/daily-items/${itemId}`, data),
+  deleteCalendarItem: (seniorId: string, itemId: string) =>
+    request<{ deleted: boolean }>("DELETE", `/family/seniors/${seniorId}/daily-items/${itemId}`),
 };

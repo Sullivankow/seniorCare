@@ -1,0 +1,62 @@
+import React from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { CalendarDays, Check, Circle, MapPin, Pencil, UserRound, UsersRound } from 'lucide-react-native';
+import { AppText, Card } from '../../components/ui';
+import { DailyItem } from '../../types';
+import { useAppearance } from '../../context/AppearanceContext';
+import { spacing } from '../../theme';
+import { formatDateTime } from '../../utils/time';
+
+interface Props {
+  readonly item: DailyItem;
+  readonly canManage: boolean;
+  readonly onToggle: (item: DailyItem) => void;
+  readonly onEdit: (item: DailyItem) => void;
+}
+
+export function CalendarEventCard({ item, canManage, onToggle, onEdit }: Props) {
+  const { colors } = useAppearance();
+  const isTask = item.type === 'TASK';
+  const endTime = item.endsAt ? new Date(item.endsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null;
+
+  return (
+    <Card style={styles.card}>
+      <View style={styles.row}>
+        {isTask ? (
+          <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: item.completed }} accessibilityLabel={`${item.completed ? 'Marquer comme à faire' : 'Marquer comme terminée'} : ${item.title}`} onPress={() => onToggle(item)} style={styles.leadingAction}>
+            {item.completed ? <Check size={25} color={colors.ok} /> : <Circle size={25} color={colors.primary} />}
+          </Pressable>
+        ) : <CalendarDays size={24} color={colors.primary} />}
+        <View style={styles.details}>
+          <AppText style={[styles.title, item.completed && styles.completed]}>{item.title}</AppText>
+          <AppText variant="small" color={colors.inkSoft}>{formatDateTime(item.scheduledAt)}{endTime ? ` – ${endTime}` : ''}</AppText>
+          {item.location ? <Metadata icon={<MapPin size={17} color={colors.primary} />} text={item.location} /> : null}
+          {item.specialistName ? <Metadata icon={<UserRound size={17} color={colors.primary} />} text={item.specialistName} /> : null}
+          {item.companionName ? <Metadata icon={<UsersRound size={17} color={colors.primary} />} text={`Accompagné(e) par ${item.companionName}`} /> : null}
+          {item.description ? <AppText variant="small">{item.description}</AppText> : null}
+        </View>
+        {canManage && <View style={styles.actions}>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${item.title}`} onPress={() => onEdit(item)} hitSlop={6} style={styles.actionButton}><Pencil size={19} color={colors.primary} /></Pressable>
+        </View>}
+      </View>
+    </Card>
+  );
+}
+
+function Metadata({ icon, text }: { icon: React.ReactNode; text: string }) {
+  const { colors } = useAppearance();
+  return <View style={styles.metadata}><View>{icon}</View><AppText variant="small" color={colors.inkSoft} style={styles.metadataText}>{text}</AppText></View>;
+}
+
+const styles = StyleSheet.create({
+  card: { gap: spacing.sm },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.sm },
+  leadingAction: { paddingVertical: 2 },
+  details: { flex: 1, gap: spacing.xs },
+  title: { fontWeight: '700' },
+  completed: { textDecorationLine: 'line-through' },
+  metadata: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  metadataText: { flex: 1 },
+  actions: { flexDirection: 'row', gap: 2 },
+  actionButton: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+});

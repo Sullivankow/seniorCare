@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Bell, BellRing, ChevronRight, Clock3, Info, Moon, Scale, ShieldCheck, Type } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, Clock3, Info, Moon, Scale, ShieldCheck, Type, UserRound } from 'lucide-react-native';
 import { AppText, Button, Card, ErrorText, Screen } from '../../../src/components/ui';
 import { checkinsApi } from '../../../src/api/endpoints';
 import { useAuth } from '../../../src/context/AuthContext';
@@ -192,6 +192,16 @@ export default function SettingsScreen() {
     return (
         <Screen reserveTabBarSpace>
             <AppText variant="title">Paramètres</AppText>
+
+            <SettingsNavigationSection
+                title="MON COMPTE"
+                items={[{
+                    title: 'Mon profil',
+                    subtitle: 'Coordonnées, photo et sécurité du compte',
+                    Icon: UserRound,
+                    onPress: () => router.push('/(senior)/settings/profile'),
+                }]}
+            />
 
             <View style={styles.section}>
                 <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>APPARENCE</AppText>

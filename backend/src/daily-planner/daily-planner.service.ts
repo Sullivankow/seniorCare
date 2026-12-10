@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -22,29 +23,38 @@ export class DailyPlannerService {
 
   async listForSenior(familyId: string, seniorId: string) {
     await this.links.assertLinked(familyId, seniorId);
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const limit = new Date(startOfDay);
-    limit.setDate(limit.getDate() + 30);
-    return this.items.find({
-      where: { seniorId, scheduledAt: Between(startOfDay, limit) },
-      order: { scheduledAt: "ASC" },
-    });
+    return this.listForSeniorWindow(seniorId);
   }
 
   async create(familyId: string, seniorId: string, dto: CreateDailyItemDto) {
     await this.links.assertLinked(familyId, seniorId);
-    const item = await this.items.save(
-      this.items.create({
-        seniorId,
-        createdBy: familyId,
-        type: dto.type,
-        title: dto.title,
-        description: dto.description || null,
-        scheduledAt: new Date(dto.scheduledAt),
-        completed: false,
-      }),
-    );
+    return this.createItem(seniorId, familyId, dto);
+  }
+
+  /** Senior events belong to the senior account and enter the same shared feed. */
+  async listForSeniorAccount(seniorId: string) {
+    return this.listForSeniorWindow(seniorId);
+  }
+
+  async createForSenior(seniorId: string, dto: CreateDailyItemDto) {
+    return this.createItem(seniorId, seniorId, dto);
+  }
+
+  private async createItem(seniorId: string, createdBy: string, dto: CreateDailyItemDto) {
+    this.assertValidEndTime(dto.scheduledAt, dto.endsAt);
+    const item = await this.items.save(this.items.create({
+      seniorId,
+      createdBy,
+      type: dto.type,
+      title: dto.title,
+      description: dto.description || null,
+      location: dto.location || null,
+      companionName: dto.companionName || null,
+      specialistName: dto.specialistName || null,
+      scheduledAt: new Date(dto.scheduledAt),
+      endsAt: dto.endsAt ? new Date(dto.endsAt) : null,
+      completed: false,
+    }));
     this.notify(seniorId);
     return item;
   }
@@ -56,17 +66,30 @@ export class DailyPlannerService {
     dto: UpdateDailyItemDto,
   ) {
     await this.links.assertLinked(familyId, seniorId);
+    return this.updateItem(seniorId, itemId, dto);
+  }
+
+  async updateForSenior(seniorId: string, itemId: string, dto: UpdateDailyItemDto) {
     const item = await this.items.findOneBy({ id: itemId, seniorId });
     if (!item) throw new NotFoundException("Élément du planning introuvable.");
-    if (item.type !== DailyItemType.TASK) {
-      throw new BadRequestException(
-        "Seules les tâches peuvent être marquées comme terminées.",
-      );
+    const isOnlyCompletionChange = dto.completed !== undefined
+      && Object.keys(dto).every((key) => key === "completed");
+    if (item.createdBy !== seniorId && !isOnlyCompletionChange) {
+      throw new ForbiddenException("Vous pouvez modifier uniquement les éléments ajoutés depuis votre compte.");
     }
-    item.completed = dto.completed;
-    const updated = await this.items.save(item);
+    return this.updateItem(seniorId, itemId, dto, item);
+  }
+
+  async deleteForSenior(seniorId: string, itemId: string) {
+    const item = await this.items.findOneBy({ id: itemId, seniorId });
+    if (!item) throw new NotFoundException("Élément du planning introuvable.");
+    if (item.createdBy !== seniorId) {
+      throw new ForbiddenException("Vous pouvez supprimer uniquement les éléments ajoutés depuis votre compte.");
+    }
+    const result = await this.items.delete({ id: itemId, seniorId });
+    if (!result.affected) throw new NotFoundException("Élément du planning introuvable.");
     this.notify(seniorId);
-    return updated;
+    return { deleted: true };
   }
 
   async delete(familyId: string, seniorId: string, itemId: string) {
@@ -76,6 +99,54 @@ export class DailyPlannerService {
       throw new NotFoundException("Élément du planning introuvable.");
     this.notify(seniorId);
     return { deleted: true };
+  }
+
+  private async updateItem(
+    seniorId: string,
+    itemId: string,
+    dto: UpdateDailyItemDto,
+    existing?: DailyItem,
+  ) {
+    const item = existing ?? await this.items.findOneBy({ id: itemId, seniorId });
+    if (!item) throw new NotFoundException("Élément du planning introuvable.");
+
+    if (dto.completed !== undefined) {
+      if (item.type !== DailyItemType.TASK) {
+        throw new BadRequestException("Seules les tâches peuvent être marquées comme terminées.");
+      }
+      item.completed = dto.completed;
+    }
+    if (dto.title !== undefined) item.title = dto.title;
+    if (dto.description !== undefined) item.description = dto.description?.trim() || null;
+    if (dto.location !== undefined) item.location = dto.location?.trim() || null;
+    if (dto.companionName !== undefined) item.companionName = dto.companionName?.trim() || null;
+    if (dto.specialistName !== undefined) item.specialistName = dto.specialistName?.trim() || null;
+    const scheduledAt = dto.scheduledAt ?? item.scheduledAt.toISOString();
+    const endsAt = dto.endsAt === undefined ? item.endsAt?.toISOString() : dto.endsAt ?? undefined;
+    this.assertValidEndTime(scheduledAt, endsAt);
+    if (dto.scheduledAt !== undefined) item.scheduledAt = new Date(dto.scheduledAt);
+    if (dto.endsAt !== undefined) item.endsAt = dto.endsAt ? new Date(dto.endsAt) : null;
+
+    const updated = await this.items.save(item);
+    this.notify(seniorId);
+    return updated;
+  }
+
+  private assertValidEndTime(start: string, end?: string) {
+    if (end && new Date(end).getTime() <= new Date(start).getTime()) {
+      throw new BadRequestException("L’heure de fin doit être après l’heure de début.");
+    }
+  }
+
+  private async listForSeniorWindow(seniorId: string) {
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const limit = new Date(startOfDay);
+    limit.setDate(limit.getDate() + 30);
+    return this.items.find({
+      where: { seniorId, scheduledAt: Between(startOfDay, limit) },
+      order: { scheduledAt: "ASC" },
+    });
   }
 
   /** Charge les éléments du jour et les rendez-vous des 30 prochains jours en une requête. */

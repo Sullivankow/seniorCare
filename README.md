@@ -116,7 +116,7 @@ Les proches liés apparaissent automatiquement dans le répertoire du senior; ce
 
 ### Tableau de bord quotidien famille
 
-Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Les membres de la famille liés peuvent ajouter des tâches ou rendez-vous, marquer une tâche comme terminée et supprimer un élément; les changements sont diffusés en temps réel. Les tâches et rendez-vous sont conservés pendant 30 jours dans l'écran de planning. Si `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/create-daily-items.sql`.
+Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Dans **Agenda partagé**, le senior et ses proches liés voient les mêmes tâches et rendez-vous des 30 prochains jours. Chacun peut ajouter un événement; la famille peut modifier tous les événements, tandis que le senior peut modifier ou supprimer les siens et marquer une tâche partagée comme terminée. Un événement peut inclure une durée, un lieu, un spécialiste, un accompagnant et des notes. Les changements sont diffusés en temps réel. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/extend-daily-items-calendar.sql`; pour une nouvelle base, `backend/sql/create-daily-items.sql` crée directement les colonnes du calendrier.
 
 ### Soins et traitements
 
@@ -219,6 +219,10 @@ src/
 | GET     | `/api/family/alerts/archive`                             | famille          | Urgences traitées des seniors suivis                        |
 | GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                                                 |
 | DELETE  | `/api/family/seniors/:seniorId/alerts/:alertId`          | famille          | Supprimer une urgence traitée d'un senior suivi             |
+| GET/POST | `/api/family/seniors/:id/daily-items`                   | famille          | Consulter ou ajouter une tâche ou un rendez-vous partagé   |
+| PATCH/DELETE | `/api/family/seniors/:id/daily-items/:itemId`       | famille          | Modifier ou supprimer un événement partagé                 |
+| GET/POST | `/api/senior/daily-items`                                | senior           | Consulter ou ajouter à son agenda partagé                  |
+| PATCH/DELETE | `/api/senior/daily-items/:itemId`                     | senior           | Modifier ou supprimer ses événements; terminer une tâche  |
 | GET     | `/api/links/me/contacts`                                 | senior           | Lister les contacts                                         |
 | POST    | `/api/links/me/contacts`                                 | senior           | Ajouter un contact                                          |
 | PATCH   | `/api/links/me/contacts/:id`                             | senior           | Modifier un contact personnel                               |

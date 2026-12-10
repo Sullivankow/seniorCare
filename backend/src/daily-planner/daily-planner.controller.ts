@@ -51,7 +51,7 @@ export class DailyPlannerController {
   }
 
   @Patch(":itemId")
-  @ApiOperation({ summary: "Met à jour l'état d'une tâche" })
+  @ApiOperation({ summary: "Modifie un événement partagé ou l'état d'une tâche" })
   update(
     @CurrentUser() user: AuthUser,
     @Param("seniorId", ParseUUIDPipe) seniorId: string,

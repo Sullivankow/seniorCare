@@ -40,8 +40,8 @@ export default function SeniorServicesScreen() {
             />
             <ServiceCard
                 icon={<CalendarDays size={21} color={colors.primary} />}
-                title="Planning du jour"
-                description="Ajouter et suivre les tâches et rendez-vous."
+                title="Agenda partagé"
+                description="Coordonner les rendez-vous et les tâches avec votre proche."
                 onPress={() => router.push({ pathname: '/senior/[id]/day-plan', params: { id, name } })}
             />
             <ServiceCard

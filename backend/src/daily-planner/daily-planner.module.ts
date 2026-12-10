@@ -5,10 +5,11 @@ import { RealtimeModule } from "../realtime/realtime.module";
 import { DailyItem } from "./daily-item.entity";
 import { DailyPlannerController } from "./daily-planner.controller";
 import { DailyPlannerService } from "./daily-planner.service";
+import { SeniorDailyPlannerController } from "./senior-daily-planner.controller";
 
 @Module({
   imports: [TypeOrmModule.forFeature([DailyItem]), LinksModule, RealtimeModule],
-  controllers: [DailyPlannerController],
+  controllers: [DailyPlannerController, SeniorDailyPlannerController],
   providers: [DailyPlannerService],
   exports: [DailyPlannerService],
 })
