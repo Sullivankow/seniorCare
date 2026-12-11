@@ -196,8 +196,13 @@ export interface DailyItemInput {
   specialistName?: string | null;
 }
 
+/** Limite la réponse aux cases du calendrier affichées à l'écran. */
+function calendarRangeQuery(from: Date, to: Date) {
+  return `?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`;
+}
+
 export const seniorCalendarApi = {
-  list: () => request<DailyItem[]>("GET", "/senior/daily-items"),
+  list: (from: Date, to: Date) => request<DailyItem[]>("GET", `/senior/daily-items${calendarRangeQuery(from, to)}`),
   create: (data: DailyItemInput) => request<DailyItem>("POST", "/senior/daily-items", data),
   update: (id: string, data: Partial<DailyItemInput> & { completed?: boolean }) => request<DailyItem>("PATCH", `/senior/daily-items/${id}`, data),
   delete: (id: string) => request<{ deleted: boolean }>("DELETE", `/senior/daily-items/${id}`),
@@ -233,8 +238,8 @@ export const familyApi = {
     ),
   alerts: (seniorId: string) =>
     request<Alert[]>("GET", `/family/seniors/${seniorId}/alerts`),
-  dailyItems: (seniorId: string) =>
-    request<DailyItem[]>("GET", `/family/seniors/${seniorId}/daily-items`),
+  dailyItems: (seniorId: string, from: Date, to: Date) =>
+    request<DailyItem[]>("GET", `/family/seniors/${seniorId}/daily-items${calendarRangeQuery(from, to)}`),
   createCalendarItem: (seniorId: string, data: DailyItemInput) =>
     request<DailyItem>("POST", `/family/seniors/${seniorId}/daily-items`, data),
   updateCalendarItem: (seniorId: string, itemId: string, data: Partial<DailyItemInput> & { completed?: boolean }) =>

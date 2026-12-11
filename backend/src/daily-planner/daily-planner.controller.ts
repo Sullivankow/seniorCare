@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -17,6 +18,7 @@ import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
 import { CreateDailyItemDto } from "./dto/create-daily-item.dto";
 import { UpdateDailyItemDto } from "./dto/update-daily-item.dto";
+import { ListDailyItemsQueryDto } from "./dto/list-daily-items-query.dto";
 import { DailyPlannerService } from "./daily-planner.service";
 
 @ApiTags("Planning famille")
@@ -29,13 +31,14 @@ export class DailyPlannerController {
 
   @Get()
   @ApiOperation({
-    summary: "Liste les tâches et rendez-vous à venir d'un proche",
+    summary: "Liste une période du calendrier ou les 30 prochains jours",
   })
   list(
     @CurrentUser() user: AuthUser,
     @Param("seniorId", ParseUUIDPipe) seniorId: string,
+    @Query() query: ListDailyItemsQueryDto,
   ) {
-    return this.planner.listForSenior(user.id, seniorId);
+    return this.planner.listForSenior(user.id, seniorId, query.from, query.to);
   }
 
   @Post()

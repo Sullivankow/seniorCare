@@ -5,7 +5,7 @@ import { getErrorMessage } from "../utils/errorMessage";
  * Enveloppe une action asynchrone avec état `loading` + `error`.
  * Évite de répéter try/catch/finally dans chaque écran.
  */
-export function useAsyncAction<Args extends any[], R>(
+export function useAsyncAction<Args extends unknown[], R>(
   action: (...args: Args) => Promise<R>,
 ) {
   const [loading, setLoading] = useState(false);

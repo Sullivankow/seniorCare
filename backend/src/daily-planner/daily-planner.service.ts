@@ -21,9 +21,9 @@ export class DailyPlannerService {
     private readonly realtime: RealtimeGateway,
   ) {}
 
-  async listForSenior(familyId: string, seniorId: string) {
+  async listForSenior(familyId: string, seniorId: string, from?: string, to?: string) {
     await this.links.assertLinked(familyId, seniorId);
-    return this.listAllForSenior(seniorId);
+    return this.listForSeniorWindow(seniorId, from, to);
   }
 
   async create(familyId: string, seniorId: string, dto: CreateDailyItemDto) {
@@ -32,8 +32,8 @@ export class DailyPlannerService {
   }
 
   /** Senior events belong to the senior account and enter the same shared feed. */
-  async listForSeniorAccount(seniorId: string) {
-    return this.listAllForSenior(seniorId);
+  async listForSeniorAccount(seniorId: string, from?: string, to?: string) {
+    return this.listForSeniorWindow(seniorId, from, to);
   }
 
   async createForSenior(seniorId: string, dto: CreateDailyItemDto) {
@@ -138,10 +138,30 @@ export class DailyPlannerService {
     }
   }
 
-  private async listAllForSenior(seniorId: string) {
+  private async listForSeniorWindow(seniorId: string, from?: string, to?: string) {
+    if (Boolean(from) !== Boolean(to)) {
+      throw new BadRequestException("Les dates de début et de fin sont toutes deux requises.");
+    }
+
+    if (from && to) {
+      const start = new Date(from);
+      const end = new Date(to);
+      if (end <= start) {
+        throw new BadRequestException("La date de fin doit être après la date de début.");
+      }
+      return this.items.find({
+        where: { seniorId, scheduledAt: Between(start, end) },
+        order: { scheduledAt: "ASC" },
+      });
+    }
+
+    // Sans période, on conserve la fenêtre courte utilisée par les anciens clients de l'API.
+    const startOfDay = new Date();
+    startOfDay.setHours(0, 0, 0, 0);
+    const limit = new Date(startOfDay);
+    limit.setDate(limit.getDate() + 30);
     return this.items.find({
-      // L'agenda mensuel peut naviguer dans les deux sens : ne pas tronquer son flux à 30 jours.
-      where: { seniorId },
+      where: { seniorId, scheduledAt: Between(startOfDay, limit) },
       order: { scheduledAt: "ASC" },
     });
   }

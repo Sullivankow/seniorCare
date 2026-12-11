@@ -16,12 +16,14 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Comptes et accès** : inscription en tant que senior ou membre de la famille, connexion par e-mail et mot de passe, déconnexion et restauration de la session au redémarrage de l'app.
 - **Rôle senior** : code d'invitation unique à 6 caractères, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
-- **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives. Le mode clair/sombre est mémorisé sur l'appareil.
+- **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, à l'agenda partagé, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives, avec les services de chaque senior suivi. Le mode clair/sombre est mémorisé sur l'appareil.
 - **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
 - **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Depuis les services d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
+- **Agenda partagé** : calendrier mensuel commun au senior et à ses proches liés, avec navigation par mois, repères pour les tâches et rendez-vous, création depuis un jour sélectionné, modification selon les droits du compte et mise à jour en temps réel.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
-- **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures et suppressions d'alertes traitées sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
+- **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures, suppressions, changements d'agenda, messages vocaux et mises à jour photo sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
+- **Notifications push** : le senior peut recevoir une notification push lorsqu'un proche ajoute une photo. Les alertes d'urgence et les messages vocaux ne déclenchent pas de push lorsque l'application est fermée.
 - **Protection des données** : mots de passe hachés, accès API par jeton JWT, contrôle des rôles et vérification du rattachement famille-senior avant l'accès à ses données.
 
 ### Systèmes et outils en place
@@ -34,8 +36,8 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 ### Pas encore implémenté ou à terminer
 
-- Notifications push lorsque l'app famille est fermée.
-- Rappel push distant à la famille si le senior n'a pas pointé.
+- Notifications push pour les alertes et les nouveaux messages vocaux lorsque l'application est fermée.
+- Rappel distant à la famille si le senior n'a pas pointé.
 - Rappels de prise de médicaments et notifications au senior (le dossier des traitements sert actuellement de planning partagé saisi par la famille).
 - Finaliser et faire vérifier les mentions légales, la politique de confidentialité et les conditions d'utilisation; rédiger les conditions de vente avant toute offre payante.
 - Tests automatisés, intégration continue et déploiement de production.
@@ -84,6 +86,10 @@ Scannez le QR code avec Expo Go. L'app **détecte toute seule l'IP de votre PC**
 
 > Si le téléphone n'arrive pas à joindre l'API : autorisez le port **3000** dans le pare-feu Windows/macOS, ou forcez l'adresse dans `mobile/.env` : `EXPO_PUBLIC_API_URL=http://IP_DE_VOTRE_PC:3000`.
 
+### Vérifications TypeScript
+
+Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les types sans générer de fichiers. Le backend peut aussi être compilé avec `npm run build`.
+
 ### Mot de passe oublié
 
 La récupération est disponible sur l’écran de connexion pour les comptes senior et famille, sans service tiers payant obligatoire. L’API génère un jeton aléatoire valable 15 minutes, conserve uniquement son empreinte SHA-256 en base et invalide automatiquement le jeton après utilisation ou expiration.
@@ -104,7 +110,7 @@ En développement, `VOICE_STORAGE_DRIVER=local` stocke les fichiers dans `backen
 
 ### Album photo familial
 
-Un proche lié peut prendre une photo avec l'appareil photo du téléphone ou en choisir une dans la photothèque, puis ajouter un petit mot, une date de souvenir ou la marquer comme photo surprise du jour. Au premier appui sur « Prendre une photo », l'application demande l'autorisation caméra; un refus laisse le choix de la photothèque disponible. Dans l'album famille, les photos sont présentées en grille; une photo peut être ouverte puis supprimée seule, ou plusieurs photos peuvent être cochées et supprimées en une opération. Seul le compte qui a envoyé les photos peut les supprimer. Côté senior, l'album affiche une grille responsive virtualisée avec les onglets « Photo du jour », « Toutes » et « Souvenirs »; il est possible d'ouvrir une photo en grand, d'aimer ou retirer son cœur et d'écouter les petits mots. Les photos sont privées et ne sont délivrées qu'après vérification du JWT et du lien famille-senior; la suppression se propage en temps réel aux appareils liés lorsque l'application est ouverte. Les notifications push quand elle est fermée ne sont pas incluses.
+Un proche lié peut prendre une photo avec l'appareil photo du téléphone ou en choisir une dans la photothèque, puis ajouter un petit mot, une date de souvenir ou la marquer comme photo surprise du jour. Au premier appui sur « Prendre une photo », l'application demande l'autorisation caméra; un refus laisse le choix de la photothèque disponible. Dans l'album famille, les photos sont présentées en grille; une photo peut être ouverte puis supprimée seule, ou plusieurs photos peuvent être cochées et supprimées en une opération. Seul le compte qui a envoyé les photos peut les supprimer. Côté senior, l'album affiche une grille responsive virtualisée avec les onglets « Photo du jour », « Toutes » et « Souvenirs »; il est possible d'ouvrir une photo en grand, d'aimer ou retirer son cœur et d'écouter les petits mots. Les photos sont privées et ne sont délivrées qu'après vérification du JWT et du lien famille-senior; la suppression se propage en temps réel aux appareils liés lorsque l'application est ouverte. Le senior reçoit aussi une notification push lorsqu'une photo lui est envoyée.
 
 La configuration `expo-image-picker` dans `mobile/app.json` déclare les textes des demandes d'accès à la caméra et à la photothèque. Après une modification de ces permissions, reconstruisez l'application native de développement ou de production pour appliquer les textes système.
 
@@ -114,9 +120,9 @@ Les fichiers sont stockés localement dans `backend/uploads/family-photos/` par 
 
 Les proches liés apparaissent automatiquement dans le répertoire du senior; celui-ci peut aussi rechercher ses contacts par nom, téléphone ou e-mail, ajouter des contacts personnels, modifier leurs coordonnées ou les supprimer après confirmation. Il peut lancer un appel ou un e-mail depuis son téléphone. Si `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-senior-contacts.sql` une fois.
 
-### Tableau de bord quotidien famille
+### Agenda partagé et tableau de bord famille
 
-Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Dans **Agenda partagé**, le senior et ses proches liés voient les mêmes tâches et rendez-vous des 30 prochains jours. Chacun peut ajouter un événement; la famille peut modifier tous les événements, tandis que le senior peut modifier ou supprimer les siens et marquer une tâche partagée comme terminée. Un événement peut inclure une durée, un lieu, un spécialiste, un accompagnant et des notes. Les changements sont diffusés en temps réel. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/extend-daily-items-calendar.sql`; pour une nouvelle base, `backend/sql/create-daily-items.sql` crée directement les colonnes du calendrier.
+Chaque proche suivi affiche son dernier pointage, les alertes actives, les tâches du jour et ses rendez-vous à venir. Dans **Agenda partagé**, le senior et ses proches liés naviguent dans un calendrier mensuel commun et consultent les tâches et rendez-vous de chaque jour. Le formulaire de création reprend le jour sélectionné. La famille peut modifier tous les événements; le senior peut modifier ou supprimer les siens et marquer une tâche partagée comme terminée. Un événement peut inclure une durée, un lieu, un spécialiste, un accompagnant et des notes. Les changements sont diffusés en temps réel. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/extend-daily-items-calendar.sql`; pour une nouvelle base, `backend/sql/create-daily-items.sql` crée directement les colonnes du calendrier.
 
 ### Soins et traitements
 
@@ -179,16 +185,17 @@ src/
 ├── common/                 Guards JWT/rôles, décorateurs (@CurrentUser, @Roles), enum Role
 ├── auth/                   Inscription, connexion, stratégie JWT
 ├── users/                  Comptes, profils seniors, authentification des modifications et photo privée
-├── links/                  Rattachement famille ↔ senior (via code d'invitation)
+├── links/                  Rattachement famille ↔ senior et répertoire de contacts du senior
 ├── checkins/               Pointages « Je vais bien » (côté senior)
 ├── alerts/                 Alertes d'urgence : création, clôture
 ├── family/                 Tableau de bord famille (agrège users + checkins + alerts)
-├── links/                  Rattachement famille-senior et répertoire de contacts du senior
+├── daily-planner/          Tâches et rendez-vous de l'agenda partagé
 ├── voice-messages/         Enregistrement, liste familiale et lecture protégée des messages
 ├── photos/                 Album familial privé, réactions et flux image authentifié
 ├── push-notifications/     Enregistrement des appareils et push Expo pour les nouvelles photos
 ├── realtime/               Passerelle Socket.IO (rooms par senior)
 ├── medications/            Dossier partagé des traitements et horaires de prise
+├── prescriptions/          Documents d'ordonnance privés
 ├── specialists/            Répertoire privé des spécialistes par senior
 └── health-profile/         Fiche santé privée partagée avec les proches liés
 ```
@@ -219,9 +226,9 @@ src/
 | GET     | `/api/family/alerts/archive`                             | famille          | Urgences traitées des seniors suivis                        |
 | GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                                                 |
 | DELETE  | `/api/family/seniors/:seniorId/alerts/:alertId`          | famille          | Supprimer une urgence traitée d'un senior suivi             |
-| GET/POST | `/api/family/seniors/:id/daily-items`                   | famille          | Consulter ou ajouter une tâche ou un rendez-vous partagé   |
+| GET/POST | `/api/family/seniors/:id/daily-items`                   | famille          | Consulter une période (`from`/`to`) ou ajouter un élément  |
 | PATCH/DELETE | `/api/family/seniors/:id/daily-items/:itemId`       | famille          | Modifier ou supprimer un événement partagé                 |
-| GET/POST | `/api/senior/daily-items`                                | senior           | Consulter ou ajouter à son agenda partagé                  |
+| GET/POST | `/api/senior/daily-items`                                | senior           | Consulter une période (`from`/`to`) ou ajouter un élément  |
 | PATCH/DELETE | `/api/senior/daily-items/:itemId`                     | senior           | Modifier ou supprimer ses événements; terminer une tâche  |
 | GET     | `/api/links/me/contacts`                                 | senior           | Lister les contacts                                         |
 | POST    | `/api/links/me/contacts`                                 | senior           | Ajouter un contact                                          |
@@ -272,12 +279,12 @@ Interface senior pensée pour l'accessibilité : texte 18 pt et plus, fort contr
 
 ## 3. Pistes d'amélioration (ordre suggéré)
 
-1. **Notifications push** quand l'app famille est fermée (`expo-notifications`). Attention : les push distants ne fonctionnent plus dans Expo Go sur Android, il faudra un _development build_ (`eas build`).
-2. **Rappel automatique** : tâche planifiée (`@nestjs/schedule`) qui prévient la famille si le senior n'a pas pointé avant une heure donnée (le champ `checkedInToday` est déjà calculé).
+1. **Notifications complémentaires** pour les urgences et les nouveaux messages vocaux. Les push distants nécessitent un _development build_ ou une version native, pas Expo Go sur Android.
+2. **Rappel distant** : tâche planifiée qui prévient la famille si le senior n'a pas pointé avant l'heure choisie. Le rappel actuel est local à l'appareil du senior.
 3. **Migrations TypeORM** à la place de `DB_SYNCHRONIZE=true` avant la mise en production.
 4. Fuseau horaire par utilisateur, heure de rappel personnalisée.
 5. SMS de secours.
-6. Tests (Jest côté API, jest-expo côté mobile), CI, déploiement (Docker + Postgres managé).
+6. Tests automatisés, CI, déploiement (Docker + Postgres managé).
 
 ## 4. Sécurité : à faire avant la production
 

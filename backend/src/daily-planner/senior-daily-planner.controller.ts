@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -7,6 +7,7 @@ import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
 import { CreateDailyItemDto } from "./dto/create-daily-item.dto";
 import { UpdateDailyItemDto } from "./dto/update-daily-item.dto";
+import { ListDailyItemsQueryDto } from "./dto/list-daily-items-query.dto";
 import { DailyPlannerService } from "./daily-planner.service";
 
 /** Senior routes are separate so each request is automatically scoped to the signed-in senior. */
@@ -20,8 +21,8 @@ export class SeniorDailyPlannerController {
 
   @Get()
   @ApiOperation({ summary: "Consulte l'agenda partagé du senior connecté" })
-  list(@CurrentUser() user: AuthUser) {
-    return this.planner.listForSeniorAccount(user.id);
+  list(@CurrentUser() user: AuthUser, @Query() query: ListDailyItemsQueryDto) {
+    return this.planner.listForSeniorAccount(user.id, query.from, query.to);
   }
 
   @Post()

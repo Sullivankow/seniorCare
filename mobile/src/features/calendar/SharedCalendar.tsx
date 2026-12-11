@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { spacing } from '../../theme';
 import { CalendarEventCard } from './CalendarEventCard';
 import { CalendarEventForm } from './CalendarEventForm';
-import { formatFrenchDate, isSameCalendarDay } from './calendarDate';
+import { formatFrenchDate, getCalendarDayKey, isSameCalendarDay } from './calendarDate';
 import { SwipeToDelete } from '../family/SwipeToDelete';
 
 type CalendarActor = 'family' | 'senior';
@@ -35,19 +35,41 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
   const [editingItem, setEditingItem] = useState<DailyItem | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => new Date());
   const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
+  const loadRequestId = useRef(0);
+
+  const calendarRange = useMemo(() => {
+    const monthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+    // Grille française lundi-dimanche : la requête couvre aussi les jours des mois voisins visibles.
+    const gridStart = new Date(monthStart);
+    gridStart.setDate(monthStart.getDate() - ((monthStart.getDay() + 6) % 7));
+    const gridEnd = new Date(gridStart);
+    gridEnd.setDate(gridStart.getDate() + 41);
+    gridEnd.setHours(23, 59, 59, 999);
+    const days = Array.from({ length: 42 }, (_, index) => {
+      const date = new Date(gridStart);
+      date.setDate(gridStart.getDate() + index);
+      return date;
+    });
+    return { from: gridStart, to: gridEnd, days };
+  }, [visibleMonth]);
 
   const load = useCallback(async () => {
+    const requestId = ++loadRequestId.current;
     setLoading(true);
     try {
-      const nextItems = actor === 'family' ? await familyApi.dailyItems(seniorId) : await seniorCalendarApi.list();
-      setItems(nextItems);
-      setError(null);
+      const nextItems = actor === 'family'
+        ? await familyApi.dailyItems(seniorId, calendarRange.from, calendarRange.to)
+        : await seniorCalendarApi.list(calendarRange.from, calendarRange.to);
+      if (requestId === loadRequestId.current) {
+        setItems(nextItems);
+        setError(null);
+      }
     } catch (loadError: unknown) {
-      setError(getErrorMessage(loadError));
+      if (requestId === loadRequestId.current) setError(getErrorMessage(loadError));
     } finally {
-      setLoading(false);
+      if (requestId === loadRequestId.current) setLoading(false);
     }
-  }, [actor, seniorId]);
+  }, [actor, calendarRange, seniorId]);
 
   useFocusEffect(useCallback(() => { void load(); }, [load]));
   useRealtime({
@@ -56,18 +78,31 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
     },
   });
 
-  // Les marqueurs du mois et la liste du jour reposent sur le même fuseau local que le formulaire.
-  const selectedItems = items.filter((item) => isSameCalendarDay(new Date(item.scheduledAt), selectedDate));
-  const monthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
-  // Grille française lundi-dimanche, complétée en semaines entières pour faciliter le repérage.
-  const gridStart = new Date(monthStart);
-  gridStart.setDate(monthStart.getDate() - ((monthStart.getDay() + 6) % 7));
-  const dayCells = Array.from({ length: 42 }, (_, index) => {
-    const date = new Date(gridStart);
-    date.setDate(gridStart.getDate() + index);
-    return date;
-  });
+  // Un seul parcours des éléments alimente la liste du jour et les marqueurs des 42 cases.
+  const itemsByDay = useMemo(() => {
+    const grouped = new Map<string, DailyItem[]>();
+    items.forEach((item) => {
+      const key = getCalendarDayKey(new Date(item.scheduledAt));
+      const dayItems = grouped.get(key) ?? [];
+      dayItems.push(item);
+      grouped.set(key, dayItems);
+    });
+    return grouped;
+  }, [items]);
+  const selectedItems = itemsByDay.get(getCalendarDayKey(selectedDate)) ?? [];
 
+  const changeMonth = (offset: number) => {
+    const nextMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1);
+    setVisibleMonth(nextMonth);
+    setSelectedDate(nextMonth);
+  };
+
+  const selectDate = (date: Date) => {
+    setSelectedDate(date);
+    if (date.getMonth() !== visibleMonth.getMonth() || date.getFullYear() !== visibleMonth.getFullYear()) {
+      setVisibleMonth(new Date(date.getFullYear(), date.getMonth(), 1));
+    }
+  };
   const closeForm = () => {
     setFormVisible(false);
     setEditingItem(null);
@@ -181,18 +216,18 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
       <ErrorText message={error} />
       <Card style={styles.monthCard}>
         <View style={styles.monthHeader}>
-          <Pressable accessibilityRole="button" accessibilityLabel="Mois précédent" onPress={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1))} style={styles.monthArrow}><ChevronLeft size={23} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mois précédent" onPress={() => changeMonth(-1)} style={styles.monthArrow}><ChevronLeft size={23} color={colors.primary} /></Pressable>
           <AppText variant="title" style={styles.monthTitle}>{visibleMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</AppText>
-          <Pressable accessibilityRole="button" accessibilityLabel="Mois suivant" onPress={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1))} style={styles.monthArrow}><ChevronRight size={23} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mois suivant" onPress={() => changeMonth(1)} style={styles.monthArrow}><ChevronRight size={23} color={colors.primary} /></Pressable>
         </View>
         <View style={styles.weekRow}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, index) => <AppText key={`${day}-${index}`} variant="small" color={colors.inkSoft} style={styles.weekday}>{day}</AppText>)}</View>
         <View style={styles.daysGrid}>
-          {dayCells.map((date) => {
+          {calendarRange.days.map((date) => {
             const inMonth = date.getMonth() === visibleMonth.getMonth();
             const selected = isSameCalendarDay(date, selectedDate);
             const isToday = isSameCalendarDay(date, new Date());
-            const dayItems = items.filter((item) => isSameCalendarDay(new Date(item.scheduledAt), date));
-            return <Pressable key={date.toISOString()} accessibilityRole="button" accessibilityLabel={`${date.toLocaleDateString('fr-FR')}, ${dayItems.length} élément(s)`} accessibilityState={{ selected }} onPress={() => setSelectedDate(date)} style={[styles.dayCell, selected && { backgroundColor: colors.primary }, isToday && !selected && { borderColor: colors.primary, borderWidth: 1 }]}>
+            const dayItems = itemsByDay.get(getCalendarDayKey(date)) ?? [];
+            return <Pressable key={date.toISOString()} accessibilityRole="button" accessibilityLabel={`${date.toLocaleDateString('fr-FR')}, ${dayItems.length} élément(s)`} accessibilityState={{ selected }} onPress={() => selectDate(date)} style={[styles.dayCell, selected && { backgroundColor: colors.primary }, isToday && !selected && { borderColor: colors.primary, borderWidth: 1 }]}>
               <AppText variant="small" color={selected ? colors.white : colors.ink} style={[styles.dayNumber, !inMonth && styles.outsideMonth]}>{date.getDate()}</AppText>
               <View style={styles.dots}>{dayItems.slice(0, 3).map((item) => <View key={item.id} style={[styles.dot, { backgroundColor: selected ? colors.white : item.type === 'TASK' ? colors.ok : colors.primary }]} />)}</View>
             </Pressable>;

@@ -2,8 +2,26 @@ import { useEffect, useRef } from 'react';
 import { io } from 'socket.io-client';
 import { REALTIME_URL } from '../config';
 import { useAuth } from '../context/AuthContext';
+import { RealtimeEvents } from '../api/events';
 
-type Handlers = Record<string, (payload: any) => void>;
+type RealtimePayloadByEvent = {
+  [RealtimeEvents.CHECKIN_CREATED]: unknown;
+  [RealtimeEvents.CHECKIN_DELETED]: unknown;
+  [RealtimeEvents.ALERT_CREATED]: { seniorName?: string };
+  [RealtimeEvents.ALERT_RESOLVED]: unknown;
+  [RealtimeEvents.ALERT_DELETED]: unknown;
+  [RealtimeEvents.VOICE_MESSAGE_CREATED]: unknown;
+  [RealtimeEvents.VOICE_MESSAGE_DELETED]: unknown;
+  [RealtimeEvents.PHOTO_CREATED]: unknown;
+  [RealtimeEvents.PHOTO_REACTION_UPDATED]: unknown;
+  [RealtimeEvents.PHOTO_DELETED]: unknown;
+  [RealtimeEvents.DAILY_ITEM_UPDATED]: { seniorId: string };
+};
+
+type EventName = keyof RealtimePayloadByEvent;
+type Handlers = Partial<{
+  [Event in EventName]: (payload: RealtimePayloadByEvent[Event]) => void;
+}>;
 
 /**
  * Se connecte au flux temps réel tant que l'écran est affiché et appelle les handlers
@@ -29,7 +47,12 @@ export function useRealtime(handlers: Handlers) {
 
     // On écoute chaque évènement déclaré ; l'appel passe toujours par la ref (dernier handler)
     Object.keys(handlersRef.current).forEach((event) => {
-      socket.on(event, (payload) => handlersRef.current[event]?.(payload));
+      const eventName = event as EventName;
+      socket.on(eventName, (payload: unknown) => {
+        // Socket.IO est la frontière non typée : les handlers métier restent typés par nom d'événement.
+        const handler = handlersRef.current[eventName] as ((value: unknown) => void) | undefined;
+        handler?.(payload);
+      });
     });
 
     return () => {
