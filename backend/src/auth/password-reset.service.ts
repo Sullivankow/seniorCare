@@ -17,7 +17,7 @@ export class PasswordResetService {
    * Demande volontairement identique qu'un compte existe ou non.
    * Le jeton aléatoire n'est jamais stocké en clair en base.
    */
-  async requestReset(email: string): Promise<{ sent: boolean }> {
+  async requestReset(email: string): Promise<{ sent: true }> {
     const normalizedEmail = email.trim().toLowerCase();
     const user = await this.users.findByEmail(normalizedEmail);
 
@@ -32,11 +32,10 @@ export class PasswordResetService {
       );
 
       const resetUrl = this.buildResetUrl(token);
-      const delivered = await this.deliverResetEmail(normalizedEmail, resetUrl);
-      return { sent: delivered };
+      await this.deliverResetEmail(normalizedEmail, resetUrl);
     }
 
-    return { sent: false };
+    return { sent: true };
   }
 
   async resetPassword(
@@ -70,11 +69,9 @@ export class PasswordResetService {
   ): Promise<boolean> {
     const host = this.config.get<string>("SMTP_HOST");
 
-    // Hors configuration SMTP : utile en développement, aucune donnée sensible n'est renvoyée à l'API.
+    // Hors configuration SMTP, ne jamais écrire le lien de réinitialisation dans les journaux.
     if (!host) {
-      this.logger.warn(
-        `SMTP non configuré. Lien de réinitialisation pour ${email}: ${resetUrl}`,
-      );
+      this.logger.warn("SMTP non configuré. E-mail de réinitialisation non envoyé.");
       return false;
     }
 

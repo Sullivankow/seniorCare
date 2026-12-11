@@ -23,7 +23,7 @@ export class PrescriptionsService {
     const storageKey = `${seniorId}/${id}.${extension}`;
     await this.storage.store(file.path, storageKey, file.mimetype, file.size);
     try {
-      return this.repo.save(this.repo.create({
+      return await this.repo.save(this.repo.create({
         id, seniorId, uploadedByFamilyId: familyId,
         title: title.trim().slice(0, 180) || "Ordonnance",
         storageKey, mimeType: file.mimetype, fileSizeBytes: file.size,
