@@ -1,7 +1,7 @@
 import React, { useCallback, useState } from 'react';
-import { Alert, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { CalendarDays } from 'lucide-react-native';
+import { CalendarDays, ChevronLeft, ChevronRight, Plus } from 'lucide-react-native';
 import { AppText, Button, Card, ErrorText, Screen } from '../../components/ui';
 import { familyApi, seniorCalendarApi, DailyItemInput } from '../../api/endpoints';
 import { DailyItem } from '../../types';
@@ -12,7 +12,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 import { spacing } from '../../theme';
 import { CalendarEventCard } from './CalendarEventCard';
 import { CalendarEventForm } from './CalendarEventForm';
-import { isSameCalendarDay } from './calendarDate';
+import { formatFrenchDate, isSameCalendarDay } from './calendarDate';
 import { SwipeToDelete } from '../family/SwipeToDelete';
 
 type CalendarActor = 'family' | 'senior';
@@ -23,6 +23,7 @@ interface Props {
   readonly actor: CalendarActor;
 }
 
+/** Vue unique côté senior et famille : seules les routes API diffèrent selon l'acteur. */
 export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
   const { colors } = useAppearance();
   const [items, setItems] = useState<DailyItem[]>([]);
@@ -32,6 +33,8 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
   const [refreshing, setRefreshing] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
   const [editingItem, setEditingItem] = useState<DailyItem | null>(null);
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [visibleMonth, setVisibleMonth] = useState(() => new Date(new Date().getFullYear(), new Date().getMonth(), 1));
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -53,9 +56,17 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
     },
   });
 
-  const today = new Date();
-  const todayItems = items.filter((item) => isSameCalendarDay(new Date(item.scheduledAt), today));
-  const upcomingItems = items.filter((item) => !isSameCalendarDay(new Date(item.scheduledAt), today));
+  // Les marqueurs du mois et la liste du jour reposent sur le même fuseau local que le formulaire.
+  const selectedItems = items.filter((item) => isSameCalendarDay(new Date(item.scheduledAt), selectedDate));
+  const monthStart = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth(), 1);
+  // Grille française lundi-dimanche, complétée en semaines entières pour faciliter le repérage.
+  const gridStart = new Date(monthStart);
+  gridStart.setDate(monthStart.getDate() - ((monthStart.getDay() + 6) % 7));
+  const dayCells = Array.from({ length: 42 }, (_, index) => {
+    const date = new Date(gridStart);
+    date.setDate(gridStart.getDate() + index);
+    return date;
+  });
 
   const closeForm = () => {
     setFormVisible(false);
@@ -162,23 +173,37 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
         : 'Les changements apparaissent aussi dans l’agenda de votre proche.'}</AppText>
 
       {formVisible ? (
-        <CalendarEventForm key={editingItem?.id ?? 'new-calendar-item'} initialItem={editingItem} saving={saving} onSave={saveItem} onCancel={closeForm} />
+        <CalendarEventForm key={editingItem?.id ?? `new-${selectedDate.toDateString()}`} initialItem={editingItem} initialDate={selectedDate} saving={saving} onSave={saveItem} onCancel={closeForm} />
       ) : (
-        <Button label="Ajouter au calendrier" onPress={() => { setEditingItem(null); setFormVisible(true); }} />
+        <Button label={`Ajouter le ${formatFrenchDate(selectedDate)}`} onPress={() => { setEditingItem(null); setFormVisible(true); }} />
       )}
 
       <ErrorText message={error} />
-      <AppText variant="title" style={styles.heading}>Aujourd’hui</AppText>
-      {todayItems.length > 0 ? todayItems.map(renderItem) : (
-        <Card style={styles.emptyCard}>
-          <CalendarDays size={25} color={colors.primary} />
-          <AppText color={colors.inkSoft}>Rien de prévu aujourd’hui.</AppText>
-        </Card>
-      )}
+      <Card style={styles.monthCard}>
+        <View style={styles.monthHeader}>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mois précédent" onPress={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() - 1, 1))} style={styles.monthArrow}><ChevronLeft size={23} color={colors.primary} /></Pressable>
+          <AppText variant="title" style={styles.monthTitle}>{visibleMonth.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</AppText>
+          <Pressable accessibilityRole="button" accessibilityLabel="Mois suivant" onPress={() => setVisibleMonth(new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + 1, 1))} style={styles.monthArrow}><ChevronRight size={23} color={colors.primary} /></Pressable>
+        </View>
+        <View style={styles.weekRow}>{['L', 'M', 'M', 'J', 'V', 'S', 'D'].map((day, index) => <AppText key={`${day}-${index}`} variant="small" color={colors.inkSoft} style={styles.weekday}>{day}</AppText>)}</View>
+        <View style={styles.daysGrid}>
+          {dayCells.map((date) => {
+            const inMonth = date.getMonth() === visibleMonth.getMonth();
+            const selected = isSameCalendarDay(date, selectedDate);
+            const isToday = isSameCalendarDay(date, new Date());
+            const dayItems = items.filter((item) => isSameCalendarDay(new Date(item.scheduledAt), date));
+            return <Pressable key={date.toISOString()} accessibilityRole="button" accessibilityLabel={`${date.toLocaleDateString('fr-FR')}, ${dayItems.length} élément(s)`} accessibilityState={{ selected }} onPress={() => setSelectedDate(date)} style={[styles.dayCell, selected && { backgroundColor: colors.primary }, isToday && !selected && { borderColor: colors.primary, borderWidth: 1 }]}>
+              <AppText variant="small" color={selected ? colors.white : colors.ink} style={[styles.dayNumber, !inMonth && styles.outsideMonth]}>{date.getDate()}</AppText>
+              <View style={styles.dots}>{dayItems.slice(0, 3).map((item) => <View key={item.id} style={[styles.dot, { backgroundColor: selected ? colors.white : item.type === 'TASK' ? colors.ok : colors.primary }]} />)}</View>
+            </Pressable>;
+          })}
+        </View>
+        <View style={styles.calendarLegend}><View style={[styles.dot, { backgroundColor: colors.primary }]} /><AppText variant="small" color={colors.inkSoft}>Rendez-vous</AppText><View style={[styles.dot, { backgroundColor: colors.ok }]} /><AppText variant="small" color={colors.inkSoft}>Tâche</AppText></View>
+      </Card>
 
-      <AppText variant="title" style={styles.heading}>À venir</AppText>
-      {upcomingItems.length > 0 ? upcomingItems.map(renderItem) : (
-        <AppText variant="small" color={colors.inkSoft}>{loading ? 'Chargement de l’agenda…' : 'Aucun autre événement dans les 30 prochains jours.'}</AppText>
+      <View style={styles.selectedDayHeading}><AppText variant="title" style={styles.heading}>{selectedDate.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</AppText><Pressable accessibilityRole="button" accessibilityLabel="Ajouter un élément à cette date" onPress={() => { setEditingItem(null); setFormVisible(true); }} style={[styles.addButton, { backgroundColor: colors.primary }]}><Plus size={21} color={colors.white} /></Pressable></View>
+      {selectedItems.length > 0 ? selectedItems.map(renderItem) : (
+        <Card style={styles.emptyCard}><CalendarDays size={25} color={colors.primary} /><AppText color={colors.inkSoft}>{loading ? 'Chargement de l’agenda…' : 'Rien de prévu ce jour-là. Ajoutez un rendez-vous ou une tâche.'}</AppText></Card>
       )}
       {actor === 'senior' && <AppText variant="small" color={colors.inkSoft} style={styles.footer}>Les rendez-vous et tâches ajoutés ici sont visibles par les proches liés à votre compte.</AppText>}
       {formVisible && <View style={styles.bottomPad} />}
@@ -190,6 +215,21 @@ const styles = StyleSheet.create({
   eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
   heading: { marginTop: spacing.sm },
   emptyCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  monthCard: { gap: spacing.md },
+  monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  monthTitle: { textTransform: 'capitalize' },
+  monthArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  weekRow: { flexDirection: 'row' },
+  weekday: { width: `${100 / 7}%`, textAlign: 'center', fontWeight: '700' },
+  daysGrid: { flexDirection: 'row', flexWrap: 'wrap' },
+  dayCell: { width: `${100 / 7}%`, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8, gap: 3 },
+  dayNumber: { fontWeight: '600' },
+  outsideMonth: { opacity: 0.55 },
+  dots: { flexDirection: 'row', minHeight: 6, gap: 3 },
+  dot: { width: 5, height: 5, borderRadius: 3 },
+  calendarLegend: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
+  selectedDayHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   footer: { marginTop: spacing.sm },
   bottomPad: { height: spacing.lg },
 });

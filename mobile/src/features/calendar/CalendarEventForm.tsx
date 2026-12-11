@@ -13,16 +13,18 @@ type PickerMode = 'date' | 'time';
 
 interface Props {
   readonly initialItem?: DailyItem | null;
+  /** Jour choisi dans le calendrier ; l'heure reste éditable dans le formulaire. */
+  readonly initialDate?: Date;
   readonly saving: boolean;
   readonly onSave: (data: DailyItemInput) => Promise<void>;
   readonly onCancel?: () => void;
 }
 
-export function CalendarEventForm({ initialItem, saving, onSave, onCancel }: Props) {
+export function CalendarEventForm({ initialItem, initialDate, saving, onSave, onCancel }: Props) {
   const { colors } = useAppearance();
-  const initialDate = initialItem ? new Date(initialItem.scheduledAt) : new Date(Date.now() + 60 * 60 * 1000);
+  const eventDate = initialItem ? new Date(initialItem.scheduledAt) : initialDate ? new Date(initialDate) : new Date(Date.now() + 60 * 60 * 1000);
   const initialDuration = initialItem?.endsAt
-    ? Math.max(5, Math.round((new Date(initialItem.endsAt).getTime() - initialDate.getTime()) / 60_000))
+    ? Math.max(5, Math.round((new Date(initialItem.endsAt).getTime() - eventDate.getTime()) / 60_000))
     : 30;
   const [type, setType] = useState<DailyItemType>(initialItem?.type ?? 'APPOINTMENT');
   const [title, setTitle] = useState(initialItem?.title ?? '');
@@ -31,9 +33,9 @@ export function CalendarEventForm({ initialItem, saving, onSave, onCancel }: Pro
   const [companionName, setCompanionName] = useState(initialItem?.companionName ?? '');
   const [specialistName, setSpecialistName] = useState(initialItem?.specialistName ?? '');
   const [durationMinutes, setDurationMinutes] = useState(initialItem?.endsAt ? String(initialDuration) : '');
-  const [scheduledAt, setScheduledAt] = useState(initialDate);
-  const [dateText, setDateText] = useState(formatFrenchDate(initialDate));
-  const [timeText, setTimeText] = useState(formatFrenchTime(initialDate));
+  const [scheduledAt, setScheduledAt] = useState(eventDate);
+  const [dateText, setDateText] = useState(formatFrenchDate(eventDate));
+  const [timeText, setTimeText] = useState(formatFrenchTime(eventDate));
   const [pickerMode, setPickerMode] = useState<PickerMode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const editing = Boolean(initialItem);

@@ -51,10 +51,6 @@ export default function SeniorServicesScreen() {
                 onPress={() => router.push({ pathname: '/senior/[id]', params: { id, name } })}
             />
 
-            <View style={styles.upcomingHeading}>
-                <AppText variant="title">Services à venir</AppText>
-                <AppText variant="small" color={colors.inkSoft}>Ces espaces sont prévus dans la feuille de route.</AppText>
-            </View>
             <ServiceCard
                 icon={<FileText size={21} color={colors.primary} />}
                 title="Ordonnances"
@@ -72,11 +68,6 @@ export default function SeniorServicesScreen() {
                 title="Médecins spécialistes"
                 description="Coordonnées, lieux de consultation et notes utiles."
                 onPress={() => router.push({ pathname: '/senior/[id]/specialists', params: { id, name } })}
-            />
-            <ServiceCard
-                icon={<CalendarDays size={21} color={colors.inkSoft} />}
-                title="Calendrier partagé"
-                description="Coordonner les rendez-vous entre proches."
             />
         </Screen>
     );
@@ -118,7 +109,6 @@ function ServiceCard({ icon, title, description, onPress }: ServiceCardProps) {
 const styles = StyleSheet.create({
     eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
     sectionTitle: { marginTop: spacing.sm },
-    upcomingHeading: { gap: spacing.xs, marginTop: spacing.md },
     serviceCard: { padding: 0, borderRadius: 14, overflow: 'hidden' },
     serviceAction: { minHeight: 76, flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
     serviceIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },

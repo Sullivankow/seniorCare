@@ -23,7 +23,7 @@ export class DailyPlannerService {
 
   async listForSenior(familyId: string, seniorId: string) {
     await this.links.assertLinked(familyId, seniorId);
-    return this.listForSeniorWindow(seniorId);
+    return this.listAllForSenior(seniorId);
   }
 
   async create(familyId: string, seniorId: string, dto: CreateDailyItemDto) {
@@ -33,7 +33,7 @@ export class DailyPlannerService {
 
   /** Senior events belong to the senior account and enter the same shared feed. */
   async listForSeniorAccount(seniorId: string) {
-    return this.listForSeniorWindow(seniorId);
+    return this.listAllForSenior(seniorId);
   }
 
   async createForSenior(seniorId: string, dto: CreateDailyItemDto) {
@@ -138,13 +138,10 @@ export class DailyPlannerService {
     }
   }
 
-  private async listForSeniorWindow(seniorId: string) {
-    const startOfDay = new Date();
-    startOfDay.setHours(0, 0, 0, 0);
-    const limit = new Date(startOfDay);
-    limit.setDate(limit.getDate() + 30);
+  private async listAllForSenior(seniorId: string) {
     return this.items.find({
-      where: { seniorId, scheduledAt: Between(startOfDay, limit) },
+      // L'agenda mensuel peut naviguer dans les deux sens : ne pas tronquer son flux à 30 jours.
+      where: { seniorId },
       order: { scheduledAt: "ASC" },
     });
   }
