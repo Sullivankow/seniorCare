@@ -1,10 +1,21 @@
 import { Module } from '@nestjs/common';
-import { AuthModule } from '../auth/auth.module';
-import { LinksModule } from '../links/links.module';
+import { ConfigService } from '@nestjs/config';
+import { JwtModule } from '@nestjs/jwt';
+import { TypeOrmModule } from '@nestjs/typeorm';
+import { SeniorLink } from '../links/senior-link.entity';
+import { User } from '../users/user.entity';
 import { RealtimeGateway } from './realtime.gateway';
 
 @Module({
-  imports: [AuthModule, LinksModule],
+  imports: [
+    TypeOrmModule.forFeature([SeniorLink, User]),
+    JwtModule.registerAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => ({
+        secret: config.getOrThrow<string>('JWT_SECRET'),
+      }),
+    }),
+  ],
   providers: [RealtimeGateway],
   exports: [RealtimeGateway],
 })

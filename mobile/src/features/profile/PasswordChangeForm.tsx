@@ -2,8 +2,11 @@ import React, { useState } from 'react';
 import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { userApi } from '../../api/endpoints';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { useAuth } from '../../context/AuthContext';
+import { router } from 'expo-router';
 
 export function PasswordChangeForm() {
+  const { signOut } = useAuth();
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
@@ -14,8 +17,8 @@ export function PasswordChangeForm() {
   const changePassword = async () => {
     setError(null);
     setSaved(false);
-    if (newPassword.length < 6) {
-      setError('Le nouveau mot de passe doit contenir au moins 6 caractères.');
+    if (newPassword.length < 12) {
+      setError('Le nouveau mot de passe doit contenir au moins 12 caractères.');
       return;
     }
     if (newPassword !== confirmation) {
@@ -30,6 +33,8 @@ export function PasswordChangeForm() {
       setNewPassword('');
       setConfirmation('');
       setSaved(true);
+      await signOut();
+      router.replace('/login');
     } catch (requestError: unknown) {
       setError(getErrorMessage(requestError));
     } finally {

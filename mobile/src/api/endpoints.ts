@@ -53,6 +53,8 @@ export const pushNotificationsApi = {
 export const userApi = {
   updateProfile: (data: { fullName: string; email: string }) =>
     request<User>("PUT", "/users/me", data),
+  renewInviteCode: () =>
+    request<{ inviteCode: string; inviteCodeExpiresAt: string }>("POST", "/users/me/invite-code/renew"),
   changePassword: (data: { currentPassword: string; newPassword: string }) =>
     request<{ changed: boolean }>("POST", "/users/me/password", data),
   uploadProfilePhoto: (file: {
@@ -229,6 +231,8 @@ export const familyApi = {
     request<{ id: string; fullName: string }>("POST", "/family/seniors", {
       inviteCode,
     }),
+  removeFamilyMember: (familyId: string) =>
+    request<{ unlinked: boolean }>("DELETE", `/family/me/members/${familyId}`),
   checkins: (seniorId: string) =>
     request<CheckIn[]>("GET", `/family/seniors/${seniorId}/checkins`),
   deleteCheckIn: (seniorId: string, checkInId: string) =>

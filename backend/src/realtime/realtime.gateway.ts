@@ -1,7 +1,10 @@
 import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { JwtService } from '@nestjs/jwt';
+import { InjectRepository } from '@nestjs/typeorm';
 import { Server, Socket } from 'socket.io';
-import { LinksService } from '../links/links.service';
+import { Repository } from 'typeorm';
+import { SeniorLink } from '../links/senior-link.entity';
+import { User } from '../users/user.entity';
 import { Role } from '../common/role.enum';
 import { seniorRoom } from './realtime.events';
 
@@ -19,20 +22,23 @@ export class RealtimeGateway implements OnGatewayConnection {
 
   constructor(
     private readonly jwt: JwtService,
-    private readonly links: LinksService,
+    @InjectRepository(SeniorLink) private readonly links: Repository<SeniorLink>,
+    @InjectRepository(User) private readonly users: Repository<User>,
   ) {}
 
   async handleConnection(client: Socket) {
     try {
       const token = client.handshake.auth?.token as string;
-      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role }>(token);
+      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; sessionVersion?: number }>(token);
+      const user = await this.users.findOneBy({ id: payload.sub });
+      if (!user || payload.sessionVersion !== user.sessionVersion) throw new Error('Session invalide');
 
       client.join(`user:${payload.sub}`); // room personnelle (utile pour abonner plus tard)
       if (payload.role === Role.SENIOR) {
         client.join(seniorRoom(payload.sub));
       } else {
-        const seniorIds = await this.links.getSeniorIdsForFamily(payload.sub);
-        seniorIds.forEach((id) => client.join(seniorRoom(id)));
+        const links = await this.links.find({ where: { familyId: payload.sub } });
+        links.forEach(({ seniorId }) => client.join(seniorRoom(seniorId)));
       }
     } catch {
       client.disconnect(true); // token absent ou invalide
@@ -47,5 +53,15 @@ export class RealtimeGateway implements OnGatewayConnection {
   /** Abonne immédiatement les appareils connectés d'un proche à un nouveau senior. */
   subscribeFamilyToSenior(familyId: string, seniorId: string) {
     this.server.in(`user:${familyId}`).socketsJoin(seniorRoom(seniorId));
+  }
+
+  /** Retire immédiatement tous les appareils du proche de la room du senior. */
+  unsubscribeFamilyFromSenior(familyId: string, seniorId: string) {
+    this.server.in(`user:${familyId}`).socketsLeave(seniorRoom(seniorId));
+  }
+
+  /** Coupe immédiatement les sockets de toutes les sessions d'un compte révoqué. */
+  disconnectUser(userId: string) {
+    this.server.in(`user:${userId}`).disconnectSockets(true);
   }
 }

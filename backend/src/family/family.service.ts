@@ -26,6 +26,12 @@ export class FamilyService {
     return { id: senior.id, fullName: senior.fullName };
   }
 
+  async removeFamilyMember(seniorId: string, familyId: string) {
+    const result = await this.links.unlinkFamilyMember(seniorId, familyId);
+    this.realtime.unsubscribeFamilyFromSenior(familyId, seniorId);
+    return result;
+  }
+
   /** Une carte par senior suivi : dernier pointage, alerte active, a-t-il pointé aujourd'hui ? */
   async listSummaries(familyId: string) {
     const seniorIds = await this.links.getSeniorIdsForFamily(familyId);

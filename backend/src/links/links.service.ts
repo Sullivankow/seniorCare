@@ -32,6 +32,12 @@ export class LinksService {
     return senior;
   }
 
+  async unlinkFamilyMember(seniorId: string, familyId: string) {
+    const result = await this.repo.delete({ seniorId, familyId });
+    if (!result.affected) throw new NotFoundException("Ce proche ne suit pas ce senior.");
+    return { unlinked: true };
+  }
+
   async getSeniorIdsForFamily(familyId: string): Promise<string[]> {
     const links = await this.repo.find({ where: { familyId } });
     return links.map((l) => l.seniorId);

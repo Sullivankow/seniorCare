@@ -6,6 +6,7 @@ export interface AuthUser {
   id: string;
   email: string;
   role: Role;
+  sessionVersion: number;
 }
 
 /** Usage : `@CurrentUser() user: AuthUser` dans un contrôleur protégé. */

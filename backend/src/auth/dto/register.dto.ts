@@ -19,9 +19,9 @@ export class RegisterDto {
   @IsEmail()
   email: string;
 
-  @ApiProperty({ example: "motdepasse123", minLength: 6 })
+  @ApiProperty({ example: "motdepasse123", minLength: 12 })
   @IsString()
-  @MinLength(6)
+  @MinLength(12)
   password: string;
 
   @ApiProperty({ enum: Role, example: Role.SENIOR })

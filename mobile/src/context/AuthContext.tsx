@@ -1,7 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { AuthResponse, User } from '../types';
-import { setAuthToken } from '../api/client';
+import { setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
 
 const STORAGE_KEY = 'seniorcare.session';
@@ -24,10 +24,22 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
+  useEffect(() => {
+    setUnauthorizedHandler(() => {
+      setAuthToken(null);
+      setToken(null);
+      setUser(null);
+      void SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
   // Au démarrage : on restaure la session si elle existe (le senior reste connecté)
   useEffect(() => {
     void (async () => {
       try {
+        // Supprime le mot de passe mémorisé par les anciennes versions de l'app.
+        await SecureStore.deleteItemAsync('seniorcare.remembered-login').catch(() => undefined);
         const raw = await SecureStore.getItemAsync(STORAGE_KEY);
         if (raw) {
           const session: AuthResponse = JSON.parse(raw);

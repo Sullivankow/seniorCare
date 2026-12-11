@@ -31,6 +31,13 @@ export class User {
   @Column({ type: "varchar", unique: true, nullable: true })
   inviteCode: string | null;
 
+  @Column({ type: "timestamptz", nullable: true })
+  inviteCodeExpiresAt: Date | null;
+
+  /** Révoque toutes les sessions signées avec une version antérieure. */
+  @Column({ type: "integer", default: 0 })
+  sessionVersion: number;
+
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   profilePhotoKey: string | null;
 

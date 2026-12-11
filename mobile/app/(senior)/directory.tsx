@@ -3,7 +3,7 @@ import { ActivityIndicator, Alert as NativeAlert, Linking, Pressable, RefreshCon
 import { useFocusEffect } from 'expo-router';
 import { ContactRound, Mail, Pencil, Phone, Plus, Search, Trash2, X } from 'lucide-react-native';
 import { AppText, Button, Card, ErrorText, Input, Screen } from '../../src/components/ui';
-import { directoryApi } from '../../src/api/endpoints';
+import { directoryApi, familyApi } from '../../src/api/endpoints';
 import { DirectoryContact } from '../../src/types';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { useAccessibility } from '../../src/context/AccessibilityContext';
@@ -106,7 +106,8 @@ export default function SeniorDirectory(): React.JSX.Element {
     const removeContact = async (contact: DirectoryContact) => {
         setDeletingContactId(contact.id);
         try {
-            await directoryApi.deleteContact(contact.id);
+            if (contact.source === 'family') await familyApi.removeFamilyMember(contact.id);
+            else await directoryApi.deleteContact(contact.id);
             setContacts((current) => current?.filter((item) => item.id !== contact.id) ?? null);
             setError(null);
         } catch (error: unknown) {
@@ -117,7 +118,10 @@ export default function SeniorDirectory(): React.JSX.Element {
     };
 
     const confirmDelete = (contact: DirectoryContact) => {
-        NativeAlert.alert('Supprimer ce contact ?', `${contact.fullName} ne figurera plus dans votre répertoire.`, [
+        const familyMember = contact.source === 'family';
+        NativeAlert.alert(familyMember ? 'Retirer l’accès de ce proche ?' : 'Supprimer ce contact ?', familyMember
+            ? `${contact.fullName} ne pourra plus consulter vos informations ni recevoir vos alertes.`
+            : `${contact.fullName} ne figurera plus dans votre répertoire.`, [
             { text: 'Annuler', style: 'cancel' },
             { text: 'Supprimer', style: 'destructive', onPress: () => { void removeContact(contact); } },
         ]);
@@ -316,23 +320,24 @@ function DirectoryContactCard({ contact, deleting, onEdit, onDelete, onCall, onE
     const { colors } = useAppearance();
     const phone = contact.phone;
     const email = contact.email;
-    // Les contacts issus d'un lien famille-senior sont affichés, mais seul le senior gère ses contacts personnels.
+    // Un lien famille peut être révoqué ici; les contacts personnels restent modifiables.
     const canManage = contact.source === 'personal';
+    const canRemove = contact.source === 'family' || canManage;
 
     return (
         <Card>
             <View style={styles.contactTitleRow}>
                 <AppText variant="title" style={styles.contactName}>{contact.fullName}</AppText>
-                {canManage && (
+                {canRemove && (
                     <View style={styles.manageActions}>
-                        <IconAction
+                        {canManage && <IconAction
                             label={`Modifier ${contact.fullName}`}
                             disabled={deleting}
                             onPress={onEdit}
                             icon={<Pencil size={20} color={colors.primary} />}
-                        />
+                        />}
                         <IconAction
-                            label={`Supprimer ${contact.fullName}`}
+                            label={canManage ? `Supprimer ${contact.fullName}` : `Retirer l’accès de ${contact.fullName}`}
                             destructive
                             disabled={deleting}
                             onPress={onDelete}

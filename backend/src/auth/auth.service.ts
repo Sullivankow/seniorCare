@@ -55,6 +55,7 @@ export class AuthService {
       sub: user.id,
       email: user.email,
       role: user.role,
+      sessionVersion: user.sessionVersion,
     });
     return {
       accessToken,
@@ -64,6 +65,7 @@ export class AuthService {
         email: user.email,
         role: user.role,
         inviteCode: user.inviteCode,
+        inviteCodeExpiresAt: user.inviteCodeExpiresAt,
         profilePhotoUpdatedAt: user.profilePhotoUpdatedAt,
       },
     };

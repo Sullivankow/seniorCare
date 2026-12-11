@@ -15,16 +15,16 @@ Application de veille bienveillante entre des seniors et leur famille.
 ### Fonctionnalités déjà présentes
 
 - **Comptes et accès** : inscription en tant que senior ou membre de la famille, connexion par e-mail et mot de passe, déconnexion et restauration de la session au redémarrage de l'app.
-- **Rôle senior** : code d'invitation unique à 6 caractères, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
+- **Rôle senior** : code d'invitation unique à 6 caractères, valable 7 jours et renouvelable, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
 - **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, à l'agenda partagé, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives, avec les services de chaque senior suivi. Le mode clair/sombre est mémorisé sur l'appareil.
 - **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push de nouvelles photos. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
-- **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi gérer ses contacts personnels et contacter ses proches depuis le répertoire.
+- **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi retirer à tout moment l'accès d'un proche déjà rattaché, gérer ses contacts personnels et contacter ses proches depuis le répertoire.
 - **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Depuis les services d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
 - **Agenda partagé** : calendrier mensuel commun au senior et à ses proches liés, avec navigation par mois, repères pour les tâches et rendez-vous, création depuis un jour sélectionné, modification selon les droits du compte et mise à jour en temps réel.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures, suppressions, changements d'agenda, messages vocaux et mises à jour photo sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
-- **Notifications push** : le senior peut recevoir une notification push lorsqu'un proche ajoute une photo. Les alertes d'urgence et les messages vocaux ne déclenchent pas de push lorsque l'application est fermée.
-- **Protection des données** : mots de passe hachés, accès API par jeton JWT, contrôle des rôles et vérification du rattachement famille-senior avant l'accès à ses données.
+- **Notifications push** : le senior reçoit une notification push lorsqu'un proche ajoute une photo; les proches peuvent recevoir les alertes SOS en push quand leurs notifications sont activées. Les messages vocaux ne déclenchent pas de push lorsque l'application est fermée.
+- **Protection des données** : mots de passe hachés (12 caractères minimum pour les nouveaux mots de passe), JWT de 7 jours révocables au changement ou à la réinitialisation du mot de passe, limitation des tentatives sensibles et vérification du compte et du rattachement famille-senior à chaque accès.
 
 ### Systèmes et outils en place
 
@@ -96,11 +96,17 @@ La récupération est disponible sur l’écran de connexion pour les comptes se
 
 L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM` de `backend/.env`. Le lien cible peut être ajusté avec `PASSWORD_RESET_URL` (`seniorcare://reset-password` par défaut). Vous pouvez utiliser votre propre serveur SMTP ou un fournisseur adapté. Sans configuration SMTP, le message n’est pas envoyé et le lien n’est pas écrit dans les journaux. L’API renvoie la même réponse que le compte existe ou non.
 
-Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
+Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql` et `backend/sql/phase-2-auth-hardening.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
 
-### Connexion et mot de passe mémorisé
+### Connexion et session
 
-Sur iOS et Android, l’écran de connexion permet de mémoriser le mot de passe avec la case dédiée. Après une connexion réussie, l’adresse e-mail et le mot de passe sont stockés dans `SecureStore`; décocher la case supprime les identifiants enregistrés. Le mot de passe peut aussi être affiché temporairement avec l’icône œil. La mémorisation n’est pas proposée sur le web; le navigateur peut utiliser son propre gestionnaire de mots de passe.
+Le mot de passe n'est jamais conservé par l'application. Seul le jeton de session révocable est stocké dans `SecureStore` sur iOS et Android. Les anciens mots de passe mémorisés par une version précédente sont supprimés au démarrage. Le mot de passe peut être affiché temporairement pendant sa saisie avec l’icône œil. Les nouveaux mots de passe doivent contenir au moins 12 caractères. Après un changement de mot de passe, la session courante est fermée; un changement ou une réinitialisation invalide les autres jetons déjà émis.
+
+Les codes d'invitation sont valides 7 jours; le senior peut les renouveler depuis son profil. Le renouvellement remplace le code, sans modifier les liens déjà établis. Depuis le répertoire, le senior peut retirer un proche : ses prochains appels API sont refusés et ses appareils sont aussitôt retirés du flux temps réel.
+
+Les tentatives de connexion (5 par 15 minutes), d'inscription (5 par heure), de récupération de mot de passe (3 par 15 minutes), de validation d'un lien de réinitialisation (5 par 15 minutes) et de saisie d'un code (5 par 15 minutes) sont limitées par adresse IP. Les compteurs sont conservés dans PostgreSQL et partagés entre les instances du backend.
+
+Le changement de mot de passe est disponible aux deux rôles et ferme la session courante après révocation des jetons précédents. Avec `DB_SYNCHRONIZE=false`, exécutez `psql -U postgres -d seniorcare -f backend/sql/phase-2-auth-hardening.sql` avant de redémarrer l'API; la migration ajoute la version de session, l'expiration des codes et la table de limitation des tentatives. Les codes déjà actifs au moment de la migration expirent au bout de 7 jours.
 
 ### Messages vocaux
 
@@ -208,7 +214,7 @@ src/
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
 
-**Sécurité** : mots de passe hachés (bcrypt), JWT, routes protégées par rôle, un proche ne peut lire/clôturer que les données des seniors auxquels il est rattaché (403 sinon), validation stricte des entrées.
+**Sécurité** : mots de passe hachés (bcrypt), JWT de 7 jours vérifiés contre le compte et sa version de session, révocation des sessions au changement ou à la réinitialisation du mot de passe, limitation PostgreSQL des tentatives sensibles, routes protégées par rôle et par rattachement famille-senior (403 sinon), validation stricte des entrées.
 
 ### Principales routes (détail et essais dans Swagger)
 

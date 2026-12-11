@@ -7,7 +7,7 @@ import {
 } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomInt, randomUUID } from "node:crypto";
-import { DataSource, In, Repository } from "typeorm";
+import { DataSource, In, MoreThan, Repository } from "typeorm";
 import * as bcrypt from "bcryptjs";
 import { User } from "./user.entity";
 import { Role } from "../common/role.enum";
@@ -23,6 +23,7 @@ import { VoiceMessage } from "../voice-messages/voice-message.entity";
 import { FamilyPhoto } from "../photos/photo.entity";
 import { Prescription } from "../prescriptions/prescription.entity";
 import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
+import { RealtimeGateway } from "../realtime/realtime.gateway";
 
 @Injectable()
 export class UsersService {
@@ -35,6 +36,7 @@ export class UsersService {
     private readonly photoStorage: PhotoStorageService,
     private readonly voiceStorage: VoiceStorageService,
     private readonly prescriptionStorage: PrescriptionStorageService,
+    private readonly realtime: RealtimeGateway,
   ) {}
 
   findById(id: string) {
@@ -73,7 +75,11 @@ export class UsersService {
       throw new UnauthorizedException("Mot de passe actuel incorrect.");
     }
     user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.sessionVersion += 1;
+    user.resetPasswordTokenHash = null;
+    user.resetPasswordExpiresAt = null;
     await this.repo.save(user);
+    this.realtime.disconnectUser(id);
     return { changed: true };
   }
 
@@ -175,6 +181,8 @@ export class UsersService {
       };
     });
 
+    this.realtime.disconnectUser(id);
+
     // The database rows are removed atomically; external storage cleanup is best-effort.
     await Promise.all([
       ...(files.profilePhotoKey
@@ -201,8 +209,21 @@ export class UsersService {
 
   findByInviteCode(inviteCode: string) {
     return this.repo.findOne({
-      where: { inviteCode: inviteCode.toUpperCase(), role: Role.SENIOR },
+      where: {
+        inviteCode: inviteCode.toUpperCase(),
+        role: Role.SENIOR,
+        inviteCodeExpiresAt: MoreThan(new Date()),
+      },
     });
+  }
+
+  async renewInviteCode(id: string) {
+    const user = await this.requireUser(id);
+    if (user.role !== Role.SENIOR) throw new NotFoundException("Compte senior introuvable.");
+    user.inviteCode = await this.generateUniqueInviteCode();
+    user.inviteCodeExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await this.repo.save(user);
+    return { inviteCode: user.inviteCode, inviteCodeExpiresAt: user.inviteCodeExpiresAt };
   }
 
   findByEmail(email: string) {
@@ -251,6 +272,7 @@ export class UsersService {
       email: user.email,
       role: user.role,
       inviteCode: user.inviteCode,
+      inviteCodeExpiresAt: user.inviteCodeExpiresAt,
       profilePhotoUpdatedAt: user.profilePhotoUpdatedAt,
     };
   }
@@ -294,6 +316,10 @@ export class UsersService {
       inviteCode:
         data.role === Role.SENIOR
           ? await this.generateUniqueInviteCode()
+          : null,
+      inviteCodeExpiresAt:
+        data.role === Role.SENIOR
+          ? new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
           : null,
     });
     return this.repo.save(user);
@@ -340,9 +366,11 @@ export class UsersService {
     if (!user) return false;
 
     user.passwordHash = await bcrypt.hash(newPassword, 10);
+    user.sessionVersion += 1;
     user.resetPasswordTokenHash = null;
     user.resetPasswordExpiresAt = null;
     await this.repo.save(user);
+    this.realtime.disconnectUser(user.id);
     return true;
   }
 }

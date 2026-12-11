@@ -13,7 +13,7 @@ export default function ResetPasswordScreen() {
 
     const resetPassword = useAsyncAction(async () => {
         if (!token) throw new Error('Lien de réinitialisation invalide.');
-        if (password.length < 6) throw new Error('Le nouveau mot de passe doit contenir au moins 6 caractères.');
+        if (password.length < 12) throw new Error('Le nouveau mot de passe doit contenir au moins 12 caractères.');
         if (password !== confirmation) throw new Error('Les deux mots de passe ne correspondent pas.');
         await authApi.resetPassword(token, password);
         setCompleted(true);
@@ -37,6 +37,7 @@ export default function ResetPasswordScreen() {
                         secureTextEntry
                         autoComplete="new-password"
                     />
+                    <AppText variant="small">12 caractères minimum.</AppText>
                     <Input
                         label="Confirmer le mot de passe"
                         value={confirmation}

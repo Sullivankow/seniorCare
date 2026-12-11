@@ -38,7 +38,7 @@ export default function RegisterScreen() {
 
       <Input label="Prénom et nom" value={fullName} onChangeText={setFullName} autoCapitalize="words" />
       <Input label="Adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />
-      <Input label="Mot de passe (6 caractères minimum)" value={password} onChangeText={setPassword} secureTextEntry />
+      <Input label="Mot de passe (12 caractères minimum)" value={password} onChangeText={setPassword} secureTextEntry autoComplete="new-password" />
       <ConsentCheckbox
         label="J'accepte les conditions d'utilisation."
         checked={termsAccepted}
@@ -55,7 +55,7 @@ export default function RegisterScreen() {
         label="Créer mon compte"
         onPress={() => register.run()}
         loading={register.loading}
-        disabled={!termsAccepted || !privacyPolicyAccepted}
+        disabled={!termsAccepted || !privacyPolicyAccepted || password.length < 12}
       />
       <Button label="J'ai déjà un compte" variant="ghost" onPress={() => router.back()} />
     </Screen>

@@ -4,8 +4,12 @@ import { Platform } from "react-native";
 
 /** Token JWT courant, alimenté par AuthContext. */
 let authToken: string | null = null;
+let unauthorizedHandler: (() => void) | null = null;
 export const setAuthToken = (token: string | null) => {
   authToken = token;
+};
+export const setUnauthorizedHandler = (handler: (() => void) | null) => {
+  unauthorizedHandler = handler;
 };
 
 /** Télécharge un média privé en conservant le même contrôle JWT que les appels JSON. */
@@ -45,6 +49,7 @@ async function parseResponse<T>(response: Response): Promise<T> {
   const data = text ? JSON.parse(text) : null;
 
   if (!response.ok) {
+    if (response.status === 401 && data?.code === 'SESSION_INVALID' && authToken) unauthorizedHandler?.();
     const message = Array.isArray(data?.message)
       ? data.message.join("\n")
       : data?.message;

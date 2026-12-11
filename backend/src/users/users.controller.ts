@@ -103,9 +103,15 @@ export class UsersController {
     return this.users.updateProfile(user.id, dto);
   }
 
-  @Post("me/password")
+  @Post("me/invite-code/renew")
   @Roles(Role.SENIOR)
-  @ApiOperation({ summary: "Changer le mot de passe du senior" })
+  @ApiOperation({ summary: "Renouveler le code d'invitation du senior connecté" })
+  renewInviteCode(@CurrentUser() user: AuthUser) {
+    return this.users.renewInviteCode(user.id);
+  }
+
+  @Post("me/password")
+  @ApiOperation({ summary: "Changer le mot de passe du compte connecté" })
   changePassword(
     @CurrentUser() user: AuthUser,
     @Body() dto: ChangePasswordDto,

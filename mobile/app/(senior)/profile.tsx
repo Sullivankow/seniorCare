@@ -27,7 +27,7 @@ export default function SeniorProfile() {
           <PasswordChangeForm />
         </>
       )}
-      <InviteCodeCard code={user?.inviteCode} />
+      <InviteCodeCard code={user?.inviteCode} expiresAt={user?.inviteCodeExpiresAt} />
       <AccountDeletionForm />
       <Button variant="danger" label="Se déconnecter" onPress={confirmSignOut} />
     </Screen>

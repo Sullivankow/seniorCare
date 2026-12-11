@@ -16,6 +16,8 @@ import { RolesGuard } from "../common/roles.guard";
 import { Roles } from "../common/roles.decorator";
 import { Role } from "../common/role.enum";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
+import { RateLimit } from "../common/rate-limit.decorator";
+import { RateLimitGuard } from "../common/rate-limit.guard";
 
 /** Routes utilisées par l'app FAMILLE. */
 @ApiTags("Famille")
@@ -27,9 +29,21 @@ export class FamilyController {
   constructor(private readonly family: FamilyService) {}
 
   @Post("seniors")
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ scope: "invite-code", limit: 5, windowMs: 15 * 60 * 1000 })
   @ApiOperation({ summary: "Suivre un senior grâce à son code d'invitation" })
   link(@CurrentUser() user: AuthUser, @Body() dto: LinkSeniorDto) {
     return this.family.linkSenior(user.id, dto.inviteCode);
+  }
+
+  @Delete("me/members/:familyId")
+  @Roles(Role.SENIOR)
+  @ApiOperation({ summary: "Retirer l'accès d'un proche au senior connecté" })
+  removeFamilyMember(
+    @CurrentUser() user: AuthUser,
+    @Param("familyId", ParseUUIDPipe) familyId: string,
+  ) {
+    return this.family.removeFamilyMember(user.id, familyId);
   }
 
   @Get("seniors")
