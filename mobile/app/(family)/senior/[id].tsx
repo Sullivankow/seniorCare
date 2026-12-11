@@ -19,7 +19,7 @@ type Entry =
   | { kind: 'alert'; id: string; at: string; data: Alert };
 
 export default function SeniorHistoryScreen() {
-  const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
+  const { id, name, alertId } = useLocalSearchParams<{ id: string; name?: string; alertId?: string }>();
   const { colors } = useAppearance();
   const [entries, setEntries] = useState<Entry[]>([]);
   const [voiceMessages, setVoiceMessages] = useState<VoiceMessage[]>([]);
@@ -92,6 +92,7 @@ export default function SeniorHistoryScreen() {
         e.kind === 'alert' ? (
           <Card key={`a-${e.id}`} tone="danger">
             <AppText style={{ fontWeight: '700' }} color={colors.danger}>Urgence</AppText>
+            {e.id === alertId && <AppText style={{ fontWeight: '700' }}>Alerte ouverte depuis la notification</AppText>}
             <AppText variant="small">
               {formatDateTime(e.at)} · {e.data.status === 'ACTIVE' ? 'en cours' : 'traitée'}
             </AppText>

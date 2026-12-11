@@ -1,5 +1,6 @@
 import {
   ForbiddenException,
+  Logger,
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
@@ -13,14 +14,17 @@ import { UsersService } from "../users/users.service";
 import { LinksService } from "../links/links.service";
 import { AuthUser } from "../common/current-user.decorator";
 import { Role } from "../common/role.enum";
+import { PushNotificationsService } from "../push-notifications/push-notifications.service";
 
 @Injectable()
 export class AlertsService {
+  private readonly logger = new Logger(AlertsService.name);
   constructor(
     @InjectRepository(Alert) private readonly repo: Repository<Alert>,
     private readonly realtime: RealtimeGateway,
     private readonly users: UsersService,
     private readonly links: LinksService,
+    private readonly notifications: PushNotificationsService,
   ) {}
 
   /** Déclenche une urgence et prévient immédiatement toute la famille. */
@@ -42,6 +46,15 @@ export class AlertsService {
       alert,
       seniorName: senior?.fullName,
     });
+    // L'alerte est déjà persistée et diffusée; un incident Expo ne doit jamais retarder le SOS.
+    void this.links.getFamilyIdsForSenior(seniorId)
+      .then((familyIds) => this.notifications.notifyUrgency(familyIds, seniorId, alert.id, senior?.fullName ?? "Votre proche"))
+      .catch((error: unknown) => {
+        this.logger.warn(
+          `Impossible de préparer les notifications de l'alerte ${alert.id}.`,
+          error instanceof Error ? error.message : undefined,
+        );
+      });
     return alert;
   }
 

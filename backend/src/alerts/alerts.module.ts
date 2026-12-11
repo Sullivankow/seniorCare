@@ -6,9 +6,10 @@ import { AlertsController } from './alerts.controller';
 import { RealtimeModule } from '../realtime/realtime.module';
 import { UsersModule } from '../users/users.module';
 import { LinksModule } from '../links/links.module';
+import { PushNotificationsModule } from '../push-notifications/push-notifications.module';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Alert]), RealtimeModule, UsersModule, LinksModule],
+  imports: [TypeOrmModule.forFeature([Alert]), RealtimeModule, UsersModule, LinksModule, PushNotificationsModule],
   providers: [AlertsService],
   controllers: [AlertsController],
   exports: [AlertsService],

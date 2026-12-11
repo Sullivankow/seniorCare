@@ -95,7 +95,7 @@ export default function FamilySettingsScreen() {
                 setPushEnabled(true);
                 await Linking.openSettings();
             } else if (permission === 'denied') {
-                setPushError('Autorisez les notifications pour recevoir les nouvelles photos et alertes.');
+                setPushError('Autorisez les notifications pour recevoir les nouvelles photos et alertes d’urgence.');
             }
         } catch (error: unknown) {
             setPushError(getErrorMessage(error));
@@ -159,12 +159,12 @@ export default function FamilySettingsScreen() {
                     <AppText variant="title">Notifications</AppText>
                     <View style={styles.settingRow}>
                         <View style={styles.notificationCopy}>
-                            <AppText style={styles.settingLabel}>Notifications de nouvelles photos</AppText>
-                            <AppText variant="small" color={colors.inkSoft}>{permissionLabel}. Les alertes d’urgence ne sont pas encore envoyées en push.</AppText>
+                            <AppText style={styles.settingLabel}>Alertes et nouvelles photos</AppText>
+                            <AppText variant="small" color={colors.inkSoft}>{permissionLabel}</AppText>
                         </View>
                         <Switch
-                            accessibilityLabel="Recevoir les notifications de nouvelles photos"
-                            value={pushEnabled}
+                            accessibilityLabel="Recevoir les alertes et nouvelles photos"
+                            value={pushEnabled && pushPermission === 'granted'}
                             onValueChange={(enabled) => void changePushNotifications(enabled)}
                             disabled={pushLoading || pushPermission === 'loading' || pushPermission === 'unsupported'}
                             trackColor={{ false: colors.line, true: colors.primary }}

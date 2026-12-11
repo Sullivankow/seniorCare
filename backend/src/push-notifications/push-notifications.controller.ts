@@ -11,19 +11,19 @@ import { PushNotificationsService } from "./push-notifications.service";
 @ApiTags("Notifications push")
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(Role.SENIOR)
+@Roles(Role.SENIOR, Role.FAMILY)
 @Controller("push-tokens")
 export class PushNotificationsController {
   constructor(private readonly notifications: PushNotificationsService) {}
 
   @Post("me")
-  @ApiOperation({ summary: "Enregistrer le jeton push du senior connecté" })
+  @ApiOperation({ summary: "Enregistrer le jeton push du compte connecté" })
   register(@CurrentUser() user: AuthUser, @Body() dto: PushTokenDto) {
     return this.notifications.register(user.id, dto.token);
   }
 
   @Delete("me")
-  @ApiOperation({ summary: "Désenregistrer le jeton push du senior connecté" })
+  @ApiOperation({ summary: "Désenregistrer le jeton push du compte connecté" })
   unregister(@CurrentUser() user: AuthUser, @Body() dto: PushTokenDto) {
     return this.notifications.unregister(user.id, dto.token);
   }

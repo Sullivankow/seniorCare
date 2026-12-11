@@ -150,6 +150,12 @@ Le senior peut activer ou désactiver le rappel et choisir son heure dans **Para
 
 Quand un proche ajoute une photo, le senior reçoit une notification push et une pastille rouge sur l'onglet **Photos**; la pastille reste visible jusqu'à l'ouverture de l'album. Les jetons Expo sont associés au compte connecté et supprimés à la déconnexion. L'envoi distant nécessite une installation native (pas Expo Go sur Android), un projet EAS et les identifiants APNs (iOS) / FCM v1 (Android) configurés dans EAS. Après `eas init`, conserver `extra.eas.projectId` dans la configuration Expo. Si `DB_SYNCHRONIZE=false`, exécuter une fois `psql -U postgres -d seniorcare -f backend/sql/create-push-tokens.sql`.
 
+### Notifications push famille pour les urgences
+
+Le réglage **Alertes et nouvelles photos** active les notifications push de nouvelles photos et les alertes SOS. La permission système est demandée quand l'utilisateur active ce réglage; le jeton du compte connecté (senior ou famille) est enregistré à la connexion si les notifications sont autorisées. Toucher une notification d'urgence ouvre l'historique du senior et met en évidence l'alerte concernée. Les échecs Expo sont journalisés sans retarder l'enregistrement du SOS; les jetons rejetés avec `DeviceNotRegistered` sont supprimés.
+
+Pour publier les notifications, associez d'abord l'application au projet EAS et définissez `EXPO_PUBLIC_EAS_PROJECT_ID` dans l'environnement de build EAS (ou localement dans `mobile/.env`). Configurez ensuite les identifiants de notification Android FCM v1 et les identifiants APNs iOS dans les identifiants du projet EAS. Ces identifiants sont des secrets et ne doivent pas être ajoutés au dépôt. Une installation native de développement ou de production est nécessaire; Expo Go ne permet pas de valider l'envoi distant réel.
+
 ### Sécurité
 
 Dans **Paramètres → Sécurité → Appareils connectés**, le senior et la famille peuvent consulter les informations disponibles pour leur session sur l’appareil actuel : système, version de l’application et état de connexion. Cette première version reste locale et ne suggère aucun registre d’appareils distant tant que le backend ne gère pas plusieurs sessions révoquées.

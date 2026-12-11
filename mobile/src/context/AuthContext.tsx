@@ -44,7 +44,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    if (loading || user?.role !== 'SENIOR') return;
+    if (loading || !user) return;
     // L'indisponibilité des push ne doit jamais bloquer l'accès à l'application.
     void registerPushToken(user.id).catch(() => undefined);
   }, [loading, token, user?.id, user?.role]);
@@ -57,7 +57,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, []);
 
   const signOut = useCallback(async () => {
-    if (user?.role === 'SENIOR') {
+    if (user) {
       await unregisterPushToken(user.id).catch(() => undefined);
     }
     setAuthToken(null);

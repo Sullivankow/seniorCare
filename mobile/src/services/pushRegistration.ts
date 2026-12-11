@@ -69,9 +69,13 @@ export async function registerPushToken(userId: string) {
   const projectId =
     Constants.easConfig?.projectId ??
     Constants.expoConfig?.extra?.eas?.projectId;
-  if (!projectId) return;
+  if (!projectId) {
+    console.warn('Notifications push indisponibles : configurez EXPO_PUBLIC_EAS_PROJECT_ID pour ce projet EAS.');
+    return;
+  }
 
-  if ((await ensurePushPermission()) !== "granted") return;
+  // La permission est demandée depuis le réglage Notifications, à un moment expliqué à l'utilisateur.
+  if ((await getPushPermissionState()) !== "granted") return;
 
   const token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   // L'upsert côté API répare aussi une éventuelle perte du registre serveur.
