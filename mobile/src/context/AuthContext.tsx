@@ -56,10 +56,11 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, []);
 
   useEffect(() => {
-    if (loading || !user) return;
+    const userId = user?.id;
+    if (loading || !userId) return;
     // L'indisponibilité des push ne doit jamais bloquer l'accès à l'application.
-    void registerPushToken(user.id).catch(() => undefined);
-  }, [loading, token, user?.id, user?.role]);
+    void registerPushToken(userId).catch(() => undefined);
+  }, [loading, token, user?.id]);
 
   const signIn = useCallback(async (session: AuthResponse) => {
     setAuthToken(session.accessToken);

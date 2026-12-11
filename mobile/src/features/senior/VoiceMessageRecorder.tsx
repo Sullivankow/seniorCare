@@ -180,7 +180,10 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
                 <Button
                   label={playerState.playing ? 'Mettre en pause' : 'Écouter le message'}
                   variant="success"
-                  onPress={() => { playerState.playing ? player.pause() : player.play(); }}
+                  onPress={() => {
+                    if (playerState.playing) player.pause();
+                    else player.play();
+                  }}
                 />
                 <Button label="Recommencer" variant="ghost" onPress={discardRecording} disabled={saving} />
                 <Button label="Envoyer à ma famille" onPress={() => { void sendRecording(); }} loading={saving} />

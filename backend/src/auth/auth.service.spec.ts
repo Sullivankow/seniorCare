@@ -1,0 +1,74 @@
+import { UnauthorizedException } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
+import { AuthService } from './auth.service';
+import { UsersService } from '../users/users.service';
+import { Role } from '../common/role.enum';
+import { RegisterDto } from './dto/register.dto';
+import { validate } from 'class-validator';
+
+describe('AuthService', () => {
+  const password = 'un-mot-de-passe-de-test';
+  let users: { findByEmailWithPassword: jest.Mock };
+  let jwt: { sign: jest.Mock };
+  let service: AuthService;
+
+  beforeEach(async () => {
+    users = { findByEmailWithPassword: jest.fn() };
+    jwt = { sign: jest.fn().mockReturnValue('signed-session-token') };
+    service = new AuthService(users as unknown as UsersService, jwt as never);
+  });
+
+  it('issues a session containing the current revocation version after valid credentials', async () => {
+    users.findByEmailWithPassword.mockResolvedValue({
+      id: 'senior-id',
+      email: 'senior@example.com',
+      fullName: 'Jeanne Martin',
+      role: Role.SENIOR,
+      inviteCode: 'AB23CD',
+      inviteCodeExpiresAt: new Date('2030-01-01T00:00:00Z'),
+      profilePhotoUpdatedAt: null,
+      sessionVersion: 4,
+      passwordHash: await bcrypt.hash(password, 4),
+    });
+
+    const response = await service.login({ email: 'senior@example.com', password });
+
+    expect(jwt.sign).toHaveBeenCalledWith(expect.objectContaining({ sub: 'senior-id', sessionVersion: 4 }));
+    expect(response.accessToken).toBe('signed-session-token');
+    expect(response.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('uses the same credential error for an unknown account and a wrong password', async () => {
+    users.findByEmailWithPassword.mockResolvedValueOnce(null);
+    const missingAccountError = service.login({ email: 'missing@example.com', password });
+
+    users.findByEmailWithPassword.mockResolvedValueOnce({
+      passwordHash: await bcrypt.hash('another-password', 4),
+    });
+    const wrongPasswordError = service.login({ email: 'senior@example.com', password });
+
+    await expect(missingAccountError).rejects.toMatchObject({
+      constructor: UnauthorizedException,
+      message: 'E-mail ou mot de passe incorrect.',
+    });
+    await expect(wrongPasswordError).rejects.toMatchObject({
+      constructor: UnauthorizedException,
+      message: 'E-mail ou mot de passe incorrect.',
+    });
+  });
+
+  it('requires 12 characters for newly registered passwords', async () => {
+    const registration = Object.assign(new RegisterDto(), {
+      fullName: 'Jeanne Martin',
+      email: 'jeanne@example.com',
+      password: '123456',
+      role: Role.SENIOR,
+      termsAccepted: true,
+      privacyPolicyAccepted: true,
+    });
+
+    const errors = await validate(registration);
+
+    expect(errors.some(({ property }) => property === 'password')).toBe(true);
+  });
+});

@@ -48,7 +48,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 ### Prérequis
 
-- Node.js 20 ou plus récent
+- Node.js 20.19 ou plus récent (ESLint 10)
 - PostgreSQL lancé en local (utilisateur `postgres`)
 - L'app **Expo Go** à jour sur votre téléphone (compatible SDK 58)
 - Le PC et le téléphone sur le **même Wi-Fi**
@@ -89,6 +89,10 @@ Scannez le QR code avec Expo Go. L'app **détecte toute seule l'IP de votre PC**
 ### Vérifications TypeScript
 
 Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les types sans générer de fichiers. Le backend peut aussi être compilé avec `npm run build`.
+
+### Tests, lint et intégration continue
+
+Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe et l'enregistrement des ordonnances. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/` et `mobile/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile vérifie aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute lint, tests backend, vérifications TypeScript et build backend sur chaque push et pull request.
 
 ### Mot de passe oublié
 
@@ -194,7 +198,7 @@ Un **module NestJS par domaine métier**, chacun avec son entité, service, cont
 src/
 ├── main.ts                 Bootstrap : préfixe /api, validation, Swagger
 ├── app.module.ts           Connexion PostgreSQL + assemblage des modules
-├── common/                 Guards JWT/rôles, décorateurs (@CurrentUser, @Roles), enum Role
+├── common/                 Guards JWT/rôles/débit, décorateurs, enum Role
 ├── auth/                   Inscription, connexion, stratégie JWT
 ├── users/                  Comptes, profils seniors, authentification des modifications et photo privée
 ├── links/                  Rattachement famille ↔ senior et répertoire de contacts du senior

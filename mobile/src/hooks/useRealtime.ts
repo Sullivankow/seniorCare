@@ -58,6 +58,5 @@ export function useRealtime(handlers: Handlers) {
     return () => {
       socket.disconnect();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
 }
