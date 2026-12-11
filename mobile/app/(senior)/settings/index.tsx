@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { Bell, BellRing, ChevronRight, Clock3, Info, Moon, Scale, ShieldCheck, Type, UserRound } from 'lucide-react-native';
@@ -14,14 +14,7 @@ import {
     isCheckInReminderEnabled,
     saveCheckInReminderTime,
 } from '../../../src/services/checkInReminder';
-import {
-    arePushNotificationsEnabled,
-    ensurePushPermission,
-    getPushPermissionState,
-    PushPermissionState,
-    registerPushToken,
-    setPushNotificationsEnabled,
-} from '../../../src/services/pushRegistration';
+import { usePushNotifications } from '../../../src/hooks/usePushNotifications';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 import { spacing } from '../../../src/theme';
 import { SettingsNavigationSection } from '../../../src/features/settings/SettingsNavigationSection';
@@ -59,37 +52,7 @@ export default function SettingsScreen() {
     const [reminderError, setReminderError] = useState<string | null>(null);
     const [timePickerVisible, setTimePickerVisible] = useState(false);
     const [timePickerDate, setTimePickerDate] = useState(() => dateFromTime('20:00'));
-    const [pushPermission, setPushPermission] = useState<PushPermissionState | 'loading'>('loading');
-    const [pushEnabled, setPushEnabled] = useState(false);
-    const [pushLoading, setPushLoading] = useState(false);
-    const [pushError, setPushError] = useState<string | null>(null);
-
-    const refreshPushPermission = useCallback(async () => {
-        if (!user) return;
-        try {
-            const [permission, enabled] = await Promise.all([
-                getPushPermissionState(),
-                arePushNotificationsEnabled(user.id),
-            ]);
-            setPushPermission(permission);
-            setPushEnabled(enabled);
-            if (permission === 'granted' && enabled) await registerPushToken(user.id);
-            setPushError(null);
-        } catch (error: unknown) {
-            setPushError(getErrorMessage(error));
-        }
-    }, [user]);
-
-    useEffect(() => {
-        if (Platform.OS === 'web') return;
-
-        void refreshPushPermission();
-        // Reprendre l'état après le retour des réglages système.
-        const subscription = AppState.addEventListener('change', (state) => {
-            if (state === 'active') void refreshPushPermission();
-        });
-        return () => subscription.remove();
-    }, [refreshPushPermission]);
+    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les nouvelles photos et alertes.');
 
     useEffect(() => {
         let isCurrent = true;
@@ -123,45 +86,6 @@ export default function SettingsScreen() {
             setReminderLoading(false);
         }
     };
-
-    const changePushNotifications = async (enabled: boolean) => {
-        if (!user) return;
-
-        setPushLoading(true);
-        setPushError(null);
-        try {
-            if (!enabled) {
-                await setPushNotificationsEnabled(user.id, false);
-                setPushEnabled(false);
-                return;
-            }
-
-            const permission = await ensurePushPermission();
-            setPushPermission(permission);
-            if (permission === 'granted') {
-                await setPushNotificationsEnabled(user.id, true);
-                setPushEnabled(true);
-            } else if (permission === 'blocked') {
-                await setPushNotificationsEnabled(user.id, true);
-                setPushEnabled(true);
-                await Linking.openSettings();
-            } else if (permission === 'denied') {
-                setPushError('Autorisez les notifications pour recevoir les nouvelles photos et alertes.');
-            }
-        } catch (error: unknown) {
-            setPushError(getErrorMessage(error));
-        } finally {
-            setPushLoading(false);
-        }
-    };
-
-    const pushPermissionLabel = {
-        loading: 'Vérification de l’autorisation…',
-        granted: 'Autorisées sur cet appareil',
-        denied: 'En attente d’autorisation',
-        blocked: 'Désactivées dans les réglages du téléphone',
-        unsupported: 'Non disponibles sur cet appareil',
-    }[pushPermission];
 
     const saveReminderTime = async (date: Date) => {
         if (!user) return;
@@ -269,18 +193,18 @@ export default function SettingsScreen() {
                             </View>
                             <View style={styles.linkCopy}>
                                 <AppText style={styles.settingLabel}>Notifications push</AppText>
-                                <AppText variant="small" color={colors.inkSoft}>{pushPermissionLabel}</AppText>
+                                <AppText variant="small" color={colors.inkSoft}>{pushNotifications.permissionLabel}</AppText>
                             </View>
                             <Switch
                                 accessibilityLabel="Activer les notifications push"
-                                value={pushEnabled && pushPermission === 'granted'}
-                                disabled={pushLoading || pushPermission === 'loading' || !user}
-                                onValueChange={(enabled) => { void changePushNotifications(enabled); }}
+                                value={pushNotifications.enabled && pushNotifications.permission === 'granted'}
+                                disabled={pushNotifications.loading || pushNotifications.permission === 'loading' || pushNotifications.permission === 'unsupported' || !pushNotifications.hasUser}
+                                onValueChange={(enabled) => { void pushNotifications.changeEnabled(enabled); }}
                                 trackColor={{ false: colors.line, true: colors.primary }}
                                 thumbColor={colors.surface}
                             />
                         </View>
-                        <ErrorText message={pushError} />
+                        <ErrorText message={pushNotifications.error} />
                     </Card>
                 </View>
             )}

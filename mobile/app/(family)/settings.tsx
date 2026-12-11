@@ -1,20 +1,13 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { AppState, Linking, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { FileText, Info, Scale, ShieldCheck } from 'lucide-react-native';
 import { AppText, Card, ErrorText, Screen } from '../../src/components/ui';
 import { useAccessibility, TextSize } from '../../src/context/AccessibilityContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
-import { useAuth } from '../../src/context/AuthContext';
 import {
-    arePushNotificationsEnabled,
-    ensurePushPermission,
-    getPushPermissionState,
-    PushPermissionState,
-    registerPushToken,
-    setPushNotificationsEnabled,
-} from '../../src/services/pushRegistration';
-import { getErrorMessage } from '../../src/utils/errorMessage';
+    usePushNotifications,
+} from '../../src/hooks/usePushNotifications';
 import { SettingsNavigationSection } from '../../src/features/settings/SettingsNavigationSection';
 
 const securityPages = [
@@ -43,74 +36,7 @@ const textSizeOptions: { value: TextSize; label: string }[] = [
 export default function FamilySettingsScreen() {
     const { mode, setMode, colors } = useAppearance();
     const { textSize, setTextSize } = useAccessibility();
-    const { user } = useAuth();
-    const [pushPermission, setPushPermission] = useState<PushPermissionState | 'loading'>('loading');
-    const [pushEnabled, setPushEnabled] = useState(false);
-    const [pushLoading, setPushLoading] = useState(false);
-    const [pushError, setPushError] = useState<string | null>(null);
-
-    const refreshPushPermission = useCallback(async () => {
-        if (!user || Platform.OS === 'web') return;
-        try {
-            const [permission, enabled] = await Promise.all([
-                getPushPermissionState(),
-                arePushNotificationsEnabled(user.id),
-            ]);
-            setPushPermission(permission);
-            setPushEnabled(enabled);
-            if (permission === 'granted' && enabled) await registerPushToken(user.id);
-            setPushError(null);
-        } catch (error: unknown) {
-            setPushError(getErrorMessage(error));
-        }
-    }, [user]);
-
-    useEffect(() => {
-        if (Platform.OS === 'web') return;
-        void refreshPushPermission();
-        const subscription = AppState.addEventListener('change', (state) => {
-            if (state === 'active') void refreshPushPermission();
-        });
-        return () => subscription.remove();
-    }, [refreshPushPermission]);
-
-    const changePushNotifications = async (enabled: boolean) => {
-        if (!user) return;
-        setPushLoading(true);
-        setPushError(null);
-        try {
-            if (!enabled) {
-                await setPushNotificationsEnabled(user.id, false);
-                setPushEnabled(false);
-                return;
-            }
-
-            const permission = await ensurePushPermission();
-            setPushPermission(permission);
-            if (permission === 'granted') {
-                await setPushNotificationsEnabled(user.id, true);
-                setPushEnabled(true);
-            } else if (permission === 'blocked') {
-                await setPushNotificationsEnabled(user.id, true);
-                setPushEnabled(true);
-                await Linking.openSettings();
-            } else if (permission === 'denied') {
-                setPushError('Autorisez les notifications pour recevoir les nouvelles photos et alertes d’urgence.');
-            }
-        } catch (error: unknown) {
-            setPushError(getErrorMessage(error));
-        } finally {
-            setPushLoading(false);
-        }
-    };
-
-    const permissionLabel = {
-        loading: 'Vérification de l’autorisation…',
-        granted: 'Autorisées sur cet appareil',
-        denied: 'En attente d’autorisation',
-        blocked: 'Désactivées dans les réglages du téléphone',
-        unsupported: 'Non disponibles sur cet appareil',
-    }[pushPermission];
+    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les nouvelles photos et alertes d’urgence.');
 
     return (
         <Screen>
@@ -160,18 +86,18 @@ export default function FamilySettingsScreen() {
                     <View style={styles.settingRow}>
                         <View style={styles.notificationCopy}>
                             <AppText style={styles.settingLabel}>Alertes et nouvelles photos</AppText>
-                            <AppText variant="small" color={colors.inkSoft}>{permissionLabel}</AppText>
+                            <AppText variant="small" color={colors.inkSoft}>{pushNotifications.permissionLabel}</AppText>
                         </View>
                         <Switch
                             accessibilityLabel="Recevoir les alertes et nouvelles photos"
-                            value={pushEnabled && pushPermission === 'granted'}
-                            onValueChange={(enabled) => void changePushNotifications(enabled)}
-                            disabled={pushLoading || pushPermission === 'loading' || pushPermission === 'unsupported'}
+                            value={pushNotifications.enabled && pushNotifications.permission === 'granted'}
+                            onValueChange={(enabled) => void pushNotifications.changeEnabled(enabled)}
+                            disabled={pushNotifications.loading || pushNotifications.permission === 'loading' || pushNotifications.permission === 'unsupported' || !pushNotifications.hasUser}
                             trackColor={{ false: colors.line, true: colors.primary }}
                             thumbColor={colors.surface}
                         />
                     </View>
-                    <ErrorText message={pushError} />
+                    <ErrorText message={pushNotifications.error} />
                 </Card>
             )}
 

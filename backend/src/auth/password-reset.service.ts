@@ -66,13 +66,13 @@ export class PasswordResetService {
   private async deliverResetEmail(
     email: string,
     resetUrl: string,
-  ): Promise<boolean> {
+  ): Promise<void> {
     const host = this.config.get<string>("SMTP_HOST");
 
     // Hors configuration SMTP, ne jamais écrire le lien de réinitialisation dans les journaux.
     if (!host) {
       this.logger.warn("SMTP non configuré. E-mail de réinitialisation non envoyé.");
-      return false;
+      return;
     }
 
     const transporter = nodemailer.createTransport({
@@ -99,13 +99,11 @@ export class PasswordResetService {
         text: `Vous avez demandé la réinitialisation de votre mot de passe.\n\nOuvrez ce lien sous 15 minutes : ${resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`,
         html: `<p>Vous avez demandé la réinitialisation de votre mot de passe.</p><p><a href="${resetUrl}">Choisir un nouveau mot de passe</a></p><p>Ce lien expire dans 15 minutes.</p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>`,
       });
-      return true;
     } catch (error) {
       this.logger.error(
         "Impossible d’envoyer l’e-mail de réinitialisation.",
         error instanceof Error ? error.stack : undefined,
       );
-      return false;
     }
   }
 }
