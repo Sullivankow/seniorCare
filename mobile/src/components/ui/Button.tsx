@@ -14,10 +14,11 @@ interface Props {
   readonly variant?: Variant;
   readonly loading?: boolean;
   readonly disabled?: boolean;
+  readonly size?: 'regular' | 'compact';
 }
 
-/** Bouton standard : hauteur ≥ 56 pt pour rester facile à toucher. */
-export function Button({ label, onPress, variant = 'primary', loading, disabled }: Props) {
+/** Bouton standard, avec une variante compacte pour les formulaires denses. */
+export function Button({ label, onPress, variant = 'primary', loading, disabled, size = 'regular' }: Props) {
   const { colors } = useAppearance();
   const { textScale } = useAccessibility();
   const density = useInterfaceDensity();
@@ -40,13 +41,13 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled 
         if (disabled) opacity = 0.5;
         else if (pressed) opacity = 0.85;
 
-        return [styles.base, density === 'family' && styles.familyBase, { backgroundColor: p.bg, borderColor: p.border ?? p.bg, opacity }];
+        return [styles.base, density === 'family' && styles.familyBase, size === 'compact' && styles.compactBase, { backgroundColor: p.bg, borderColor: p.border ?? p.bg, opacity }];
       }}
     >
       {loading ? (
         <ActivityIndicator color={p.fg} />
       ) : (
-        <AppText color={p.fg} style={{ fontWeight: '700', fontSize: (density === 'family' ? 16 : font.body) * textScale, textAlign: 'center' }}>
+        <AppText color={p.fg} style={{ fontWeight: '700', fontSize: (size === 'compact' ? font.small : density === 'family' ? 16 : font.body) * textScale, textAlign: 'center' }}>
           {label}
         </AppText>
       )}
@@ -64,4 +65,5 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
   },
   familyBase: { minHeight: 48, borderWidth: 1, paddingHorizontal: 16 },
+  compactBase: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 16 },
 });

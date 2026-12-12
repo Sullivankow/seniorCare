@@ -29,8 +29,8 @@ export function FloatingTabs({ children }: Props) {
                 // Les libellés restent visibles dans l'espace senior : les icônes seules
                 // sont difficiles à mémoriser et à distinguer rapidement.
                 tabBarShowLabel: true,
-                tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
-                tabBarIconStyle: { margin: 0, transform: [{ translateY: density === 'family' ? 0 : -2 }] },
+                tabBarItemStyle: { alignItems: 'center', justifyContent: 'center', paddingVertical: density === 'family' ? 0 : 8 },
+                tabBarIconStyle: { margin: 0 },
                 tabBarLabelStyle: density === 'family' ? styles.familyLabel : styles.seniorLabel,
                 tabBarBackground: () => (
                     <BlurView
@@ -71,5 +71,5 @@ export function FloatingTabs({ children }: Props) {
 const styles = StyleSheet.create({
     glassBackground: { borderRadius: 28 },
     familyLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
-    seniorLabel: { fontSize: 12, fontWeight: '700', marginBottom: 8 },
+    seniorLabel: { fontSize: 12, fontWeight: '700', marginBottom: 0 },
 });
