@@ -26,7 +26,7 @@ export default function SecuritySettingsScreen() {
     return (
         <Screen reserveTabBarSpace>
             <Button label="Retour aux paramètres" variant="ghost" onPress={() => router.back()} />
-            <AppText variant="title">Sécurité</AppText>
+            <AppText variant="huge">Sécurité</AppText>
 
             <AppText variant="small" color={colors.inkSoft} style={styles.sectionTitle}>
                 APPAREILS CONNECTÉS

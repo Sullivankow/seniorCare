@@ -94,11 +94,11 @@ export default function SeniorHome() {
   const actions = [
     {
       key: 'checkin',
-      title: 'JE VAIS BIEN',
-      subtitle: last?.status === 'OK' ? 'Confirmer à nouveau' : 'Rassurer ma famille',
+      title: 'Je vais bien',
+      subtitle: last?.status === 'OK' ? 'Envoyer un nouveau signe à mes proches' : 'Prévenir mes proches en un toucher',
       icon: <CircleCheck size={28} color={colors.white} strokeWidth={2.4} />,
       trailing: <Check size={22} color={colors.white} strokeWidth={2.8} />,
-      color: last?.status === 'OK' ? colors.seniorOk : colors.danger,
+      color: colors.seniorOk,
       onPress: () => sendCheckIn.run(),
       loading: sendCheckIn.loading,
       hasNotification: false,
@@ -149,9 +149,9 @@ export default function SeniorHome() {
       >
         <SeniorStatusPanel />
         <View style={styles.welcome}>
-          <AppText variant="small" color={colors.primary} style={styles.eyebrow}>VOTRE ESPACE</AppText>
+          <AppText variant="small" color={colors.primary} style={styles.eyebrow}>VOTRE JOURNÉE</AppText>
           <AppText variant="huge">Bonjour{firstName ? `, ${firstName}` : ''}</AppText>
-          <AppText color={colors.inkSoft}>Que souhaitez-vous faire aujourd’hui ?</AppText>
+          <AppText color={colors.inkSoft}>Choisissez simplement ce que vous souhaitez faire.</AppText>
         </View>
 
         {activeAlert ? (
@@ -170,7 +170,7 @@ export default function SeniorHome() {
             )}
             {/* La confirmation quotidienne est l'action principale ; les autres raccourcis restent visibles sans rivaliser avec elle. */}
             <SeniorActionButton key={checkInKey} {...checkInButton} />
-            <AppText variant="title" style={styles.sectionTitle}>Rester en contact</AppText>
+            <AppText variant="title" style={styles.sectionTitle}>Parler avec mes proches</AppText>
             <View style={[styles.quickLinks, columns > 1 && styles.quickLinksWide]}>
               {secondaryActions.map(({ key, ...action }) => (
                 <QuickAction key={key} {...action} />
@@ -182,7 +182,7 @@ export default function SeniorHome() {
               </AppText>
             </View>
             <View style={styles.helpSection}>
-              <AppText variant="title">Besoin d’aide ?</AppText>
+              <AppText variant="title">Besoin d’aide aujourd’hui ?</AppText>
               <Button variant="warning" label="Je ne suis pas très en forme" onPress={() => sendNotGreat.run()} loading={sendNotGreat.loading} />
               <SosButton onTrigger={() => triggerSos.run()} disabled={triggerSos.loading} />
             </View>

@@ -71,8 +71,8 @@ const styles = StyleSheet.create({
     button: {
         position: 'relative',
         minHeight: 160,
-        borderRadius: 20,
-        padding: spacing.md,
+        borderRadius: 22,
+        padding: spacing.lg,
         justifyContent: 'space-between',
         gap: spacing.sm,
     },

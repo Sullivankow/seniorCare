@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { AppText } from '../../components/ui';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { font, radius, spacing } from '../../theme';
+import { font, spacing } from '../../theme';
 
 function formatDate(date: Date) {
     const value = date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -35,9 +35,9 @@ export function SeniorStatusPanel() {
 
 const styles = StyleSheet.create({
     panel: {
-        borderRadius: radius.lg,
+        borderRadius: 22,
         borderWidth: 1,
-        padding: spacing.md,
+        padding: spacing.lg,
         alignItems: 'center',
     },
     date: { alignSelf: 'flex-start' },

@@ -19,7 +19,8 @@ export default function SeniorProfile() {
 
   return (
     <Screen reserveTabBarSpace>
-      <AppText variant="title">Mon profil</AppText>
+      <AppText variant="huge">Mon profil</AppText>
+      <AppText>Vos informations personnelles et les réglages de votre compte.</AppText>
       {user && (
         <>
           <ProfilePhotoEditor user={user} onUpdated={updateUser} />

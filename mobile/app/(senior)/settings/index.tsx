@@ -115,7 +115,8 @@ export default function SettingsScreen() {
 
     return (
         <Screen reserveTabBarSpace>
-            <AppText variant="title">Paramètres</AppText>
+            <AppText variant="huge">Réglages</AppText>
+            <AppText color={colors.inkSoft}>Personnalisez l’application pour qu’elle vous convienne.</AppText>
 
             <SettingsNavigationSection
                 title="MON COMPTE"

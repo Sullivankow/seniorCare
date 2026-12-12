@@ -126,7 +126,8 @@ export default function SeniorPhotosScreen() {
         )}
         ListHeaderComponent={(
           <View style={styles.header}>
-            <AppText variant="title">Ma famille en photos</AppText>
+            <AppText variant="huge">Mes photos</AppText>
+            <AppText color={colors.inkSoft}>Les photos et les petits mots envoyés par vos proches.</AppText>
             <View style={styles.tabs}>
               <AlbumTab label="Photo du jour" selected={view === 'today'} onPress={() => selectView('today')} />
               <AlbumTab label="Toutes" selected={view === 'all'} onPress={() => selectView('all')} />

@@ -132,8 +132,8 @@ export default function SeniorDirectory(): React.JSX.Element {
             reserveTabBarSpace
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />}
         >
-            <AppText variant="small" color={colors.seniorOk}>VOS CONTACTS</AppText>
-            <AppText variant="title">Répertoire</AppText>
+            <AppText variant="small" color={colors.seniorOk}>POUR JOINDRE QUELQU’UN</AppText>
+            <AppText variant="huge">Mes contacts</AppText>
             <AppText>Vos proches et les personnes que vous souhaitez joindre.</AppText>
             <ErrorText message={error} />
 

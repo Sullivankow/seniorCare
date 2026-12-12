@@ -26,10 +26,12 @@ export function FloatingTabs({ children }: Props) {
                 headerTitleStyle: { color: colors.ink, fontSize: 18, fontWeight: '700' },
                 tabBarActiveTintColor: colors.primary,
                 tabBarInactiveTintColor: colors.inkSoft,
-                tabBarShowLabel: density === 'family',
+                // Les libellés restent visibles dans l'espace senior : les icônes seules
+                // sont difficiles à mémoriser et à distinguer rapidement.
+                tabBarShowLabel: true,
                 tabBarItemStyle: { alignItems: 'center', justifyContent: 'center' },
-                tabBarIconStyle: { margin: 0, transform: [{ translateY: density === 'family' ? 0 : 12 }] },
-                tabBarLabelStyle: density === 'family' ? styles.familyLabel : undefined,
+                tabBarIconStyle: { margin: 0, transform: [{ translateY: density === 'family' ? 0 : -2 }] },
+                tabBarLabelStyle: density === 'family' ? styles.familyLabel : styles.seniorLabel,
                 tabBarBackground: () => (
                     <BlurView
                         tint={mode === 'dark' ? 'dark' : 'light'}
@@ -48,7 +50,7 @@ export function FloatingTabs({ children }: Props) {
                     borderRadius: density === 'family' ? 18 : 28,
                     bottom: Math.max(insets.bottom, 8) + 8,
                     elevation: 8,
-                    height: density === 'family' ? 64 : 72,
+                    height: density === 'family' ? 64 : 82,
                     left: 12,
                     overflow: 'hidden',
                     paddingVertical: 0,
@@ -69,4 +71,5 @@ export function FloatingTabs({ children }: Props) {
 const styles = StyleSheet.create({
     glassBackground: { borderRadius: 28 },
     familyLabel: { fontSize: 11, fontWeight: '600', marginBottom: 4 },
+    seniorLabel: { fontSize: 12, fontWeight: '700', marginBottom: 8 },
 });

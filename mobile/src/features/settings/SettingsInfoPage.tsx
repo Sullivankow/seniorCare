@@ -11,7 +11,7 @@ export function SettingsInfoPage({ title, sections, reserveTabBarSpace = false }
     return (
         <Screen reserveTabBarSpace={reserveTabBarSpace}>
             <Button label="Retour aux paramètres" variant="ghost" onPress={() => router.back()} />
-            <AppText variant="title">{title}</AppText>
+            <AppText variant="huge">{title}</AppText>
             {sections.map((section) => (
                 <Card key={section.title}>
                     <AppText variant="title">{section.title}</AppText>
