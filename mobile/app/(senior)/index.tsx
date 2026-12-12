@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Check, ChevronRight, CircleCheck, Images, Mic, Phone, Play } from 'lucide-react-native';
@@ -29,6 +29,7 @@ export default function SeniorHome() {
   const { hasUnreadPhotos, unreadPhotoCount, checkForNewPhotos } = usePhotoNotifications();
   const { colors } = useAppearance();
   const { width } = useWindowDimensions();
+  const [todayKey, setTodayKey] = useState(() => localDateKey(new Date()));
   const [last, setLast] = useState<CheckIn | null>(null);
   const [activeAlert, setActiveAlert] = useState<Alert | null>(null);
   const [confirmation, setConfirmation] = useState<SeniorConfirmationKind | null>(null);
@@ -36,6 +37,12 @@ export default function SeniorHome() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [voiceRecorderVisible, setVoiceRecorderVisible] = useState(false);
   const [callContactPickerVisible, setCallContactPickerVisible] = useState(false);
+
+  // Réévalue le pointage du jour même si l'écran reste ouvert au passage à minuit.
+  useEffect(() => {
+    const timer = setInterval(() => setTodayKey(localDateKey(new Date())), 30_000);
+    return () => clearInterval(timer);
+  }, []);
 
   const load = useCallback(async () => {
     try {
@@ -83,6 +90,7 @@ export default function SeniorHome() {
   });
 
   const firstName = user?.fullName.split(' ')[0];
+  const todayStatus = last && localDateKey(new Date(last.createdAt)) === todayKey ? last.status : null;
   const error = loadError ?? sendCheckIn.error ?? sendNotGreat.error ?? triggerSos.error ?? cancelSos.error;
 
   let columns = 1;
@@ -95,10 +103,10 @@ export default function SeniorHome() {
     {
       key: 'checkin',
       title: 'Je vais bien',
-      subtitle: last?.status === 'OK' ? 'Envoyer un nouveau signe à mes proches' : 'Prévenir mes proches en un toucher',
+      subtitle: todayStatus === 'OK' ? 'Envoyer un nouveau signe à mes proches' : 'Prévenir mes proches en un toucher',
       icon: <CircleCheck size={28} color={colors.white} strokeWidth={2.4} />,
       trailing: <Check size={22} color={colors.white} strokeWidth={2.8} />,
-      color: last?.status === 'NOT_GREAT' ? colors.danger : colors.seniorOk,
+      color: todayStatus === 'OK' ? colors.seniorOk : colors.danger,
       onPress: () => sendCheckIn.run(),
       loading: sendCheckIn.loading,
       hasNotification: false,
@@ -202,6 +210,10 @@ export default function SeniorHome() {
       />
     </>
   );
+}
+
+function localDateKey(date: Date): string {
+  return `${date.getFullYear()}-${date.getMonth()}-${date.getDate()}`;
 }
 
 const styles = StyleSheet.create({
