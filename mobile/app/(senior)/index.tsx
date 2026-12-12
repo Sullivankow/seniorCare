@@ -98,7 +98,7 @@ export default function SeniorHome() {
       subtitle: last?.status === 'OK' ? 'Envoyer un nouveau signe à mes proches' : 'Prévenir mes proches en un toucher',
       icon: <CircleCheck size={28} color={colors.white} strokeWidth={2.4} />,
       trailing: <Check size={22} color={colors.white} strokeWidth={2.8} />,
-      color: colors.seniorOk,
+      color: last?.status === 'NOT_GREAT' ? colors.danger : colors.seniorOk,
       onPress: () => sendCheckIn.run(),
       loading: sendCheckIn.loading,
       hasNotification: false,
