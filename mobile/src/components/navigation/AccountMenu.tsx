@@ -7,10 +7,7 @@ import { AppText } from '../ui';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAuth } from '../../context/AuthContext';
 
-const profileRoute: Href = '/(family)/profile';
-const settingsRoute: Href = '/(family)/settings';
-
-export function FamilyMenu({ alignment = 'start' }: { readonly alignment?: 'start' | 'end' }) {
+export function AccountMenu({ alignment = 'start' }: { readonly alignment?: 'start' | 'end' }) {
     const [visible, setVisible] = useState(false);
     const { colors } = useAppearance();
     const { user, signOut } = useAuth();
@@ -23,15 +20,20 @@ export function FamilyMenu({ alignment = 'start' }: { readonly alignment?: 'star
         .map((part) => part.charAt(0))
         .join('')
         .toUpperCase() ?? 'SC';
+    const isSenior = user?.role === 'SENIOR';
+    const profileRoute: Href = isSenior ? '/(senior)/profile' : '/(family)/profile';
+    const settingsRoute: Href = isSenior ? '/(senior)/settings' : '/(family)/settings';
 
     const navigateTo = (route: Href) => {
         setVisible(false);
-        router.push(route);
+        // Les écrans famille sont des routes empilées; les écrans senior sont des onglets masqués.
+        if (isSenior) router.navigate(route);
+        else router.push(route);
     };
 
     const confirmSignOut = () => NativeAlert.alert(
         'Se déconnecter ?',
-        'Vous pourrez vous reconnecter à votre espace famille à tout moment.',
+        isSenior ? 'Vous pourrez vous reconnecter à votre espace senior à tout moment.' : 'Vous pourrez vous reconnecter à votre espace famille à tout moment.',
         [
             { text: 'Annuler', style: 'cancel' },
             {
@@ -49,7 +51,7 @@ export function FamilyMenu({ alignment = 'start' }: { readonly alignment?: 'star
         <>
             <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Ouvrir le menu famille"
+                accessibilityLabel={`Ouvrir le menu ${isSenior ? 'senior' : 'famille'}`}
                 onPress={() => setVisible(true)}
                 style={({ pressed }) => [styles.trigger, alignment === 'start' ? styles.startInset : styles.endInset, { backgroundColor: colors.surface, borderColor: colors.line }, pressed && styles.pressed]}
             >
@@ -78,7 +80,7 @@ export function FamilyMenu({ alignment = 'start' }: { readonly alignment?: 'star
                         ]}
                     >
                         <View style={styles.drawerHeader}>
-                            <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
+                            <AppText variant="small" color={colors.primary} style={styles.eyebrow}>{isSenior ? 'ESPACE SENIOR' : 'ESPACE FAMILLE'}</AppText>
                             <Pressable
                                 accessibilityRole="button"
                                 accessibilityLabel="Fermer le menu"

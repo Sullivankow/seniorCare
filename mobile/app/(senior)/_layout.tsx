@@ -1,7 +1,7 @@
 import React from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Redirect, Tabs } from 'expo-router';
-import { CalendarDays, ContactRound, House, Images, Settings2 } from 'lucide-react-native';
+import { CalendarDays, ContactRound, House, Images } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { PhotoNotificationProvider, usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
 import { FloatingTabs } from '../../src/components/navigation/FloatingTabs';
@@ -21,8 +21,8 @@ function SeniorTabs() {
         )
       }} />
       <Tabs.Screen name="directory" options={{ title: 'Contacts', tabBarIcon: ({ color, size }) => <ContactRound color={color} size={size} /> }} />
-      <Tabs.Screen name="settings" options={{ title: 'Réglages', tabBarIcon: ({ color, size }) => <Settings2 color={color} size={size} /> }} />
-      <Tabs.Screen name="profile" options={{ href: null }} />
+      <Tabs.Screen name="settings" options={{ title: 'Réglages', tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      <Tabs.Screen name="profile" options={{ title: 'Mon profil', tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
     </FloatingTabs>
   );
 }

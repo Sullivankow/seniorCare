@@ -3,7 +3,7 @@ import { Redirect, Stack } from 'expo-router';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { InterfaceDensityProvider } from '../../src/context/InterfaceDensityContext';
-import { FamilyMenu } from '../../src/components/navigation/FamilyMenu';
+import { AccountMenu } from '../../src/components/navigation/AccountMenu';
 
 /** Garde : seuls les comptes FAMILLE accèdent à cette interface. */
 export default function FamilyLayout() {
@@ -21,7 +21,7 @@ export default function FamilyLayout() {
           headerTitleStyle: { fontWeight: '700', color: colors.ink },
           headerShadowVisible: false,
           headerBackTitle: 'Retour',
-          headerRight: () => <FamilyMenu alignment="end" />,
+          headerRight: () => <AccountMenu alignment="end" />,
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />

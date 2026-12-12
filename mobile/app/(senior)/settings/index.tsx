@@ -124,7 +124,7 @@ export default function SettingsScreen() {
                     title: 'Mon profil',
                     subtitle: 'Coordonnées, photo et sécurité du compte',
                     Icon: UserRound,
-                    onPress: () => router.push('/(senior)/settings/profile'),
+                    onPress: () => router.navigate('/(senior)/profile'),
                 }]}
             />
 
