@@ -47,7 +47,7 @@ export default function LoginScreen() {
 
   const login = useAsyncAction(async () => {
     const normalizedEmail = email.trim();
-    let session;
+    let session: Awaited<ReturnType<typeof authApi.login>>;
     try {
       session = await authApi.login({ email: normalizedEmail, password });
     } catch (error: unknown) {

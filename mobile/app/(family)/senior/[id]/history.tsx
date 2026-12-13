@@ -1,8 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import {
-  Alert as NativeAlert,
   FlatList,
-  Platform,
   Pressable,
   RefreshControl,
   StyleSheet,
@@ -18,6 +16,7 @@ import { useRealtime } from '../../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../../src/api/events';
 import { EmptyCard, ErrorCard, LoadingCard, QuietDeleteButton } from '../../../../src/features/family/FamilyUi';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
+import { confirmDestructiveAction } from '../../../../src/utils/confirmDestructiveAction';
 import { formatDateTime } from '../../../../src/utils/time';
 import { radius, spacing } from '../../../../src/theme';
 
@@ -120,14 +119,7 @@ export default function SeniorCheckInHistory() {
       ? 'Les pointages sélectionnés seront supprimés définitivement.'
       : 'Ce pointage sera supprimé définitivement.';
     const remove = () => { void deleteSelected(ids); };
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(`${title}\n${message}`)) remove();
-      return;
-    }
-    NativeAlert.alert(title, message, [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: remove },
-    ]);
+    confirmDestructiveAction(title, message, remove);
   };
 
   const header = (

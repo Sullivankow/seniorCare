@@ -13,9 +13,20 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.setGlobalPrefix("api");
+  const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean);
   app.enableCors({
+    // En production, une configuration vide désactive l'accès web CORS;
+    // les applications natives continuent à appeler l'API sans en-tête Origin.
+    origin: allowedOrigins.length > 0
+      ? allowedOrigins
+      : process.env.NODE_ENV === "production"
+        ? false
+        : true,
     exposedHeaders: ["Retry-After"], // Le client web peut lire le délai de déblocage.
-  }); // Autorise l'app mobile (à restreindre en production)
+  });
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // supprime les champs non déclarés dans les DTO

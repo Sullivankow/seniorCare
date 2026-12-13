@@ -48,13 +48,15 @@ function connectionError(error: unknown) {
 
 async function parseResponse<T>(response: Response): Promise<T> {
   const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  const data = parseJson(text);
 
   if (!response.ok) {
-    if (response.status === 401 && data?.code === 'SESSION_INVALID' && authToken) unauthorizedHandler?.();
-    const message = Array.isArray(data?.message)
-      ? data.message.join("\n")
-      : data?.message;
+    const body = isRecord(data) ? data : null;
+    if (response.status === 401 && body?.code === 'SESSION_INVALID' && authToken) unauthorizedHandler?.();
+    const rawMessage = body?.message;
+    const message = Array.isArray(rawMessage)
+      ? rawMessage.filter((part): part is string => typeof part === 'string').join("\n")
+      : typeof rawMessage === 'string' ? rawMessage : undefined;
     const retryAfter = response.headers.get('Retry-After');
     const retryAfterSeconds = retryAfter
       ? parseRetryAfter(retryAfter)
@@ -62,6 +64,20 @@ async function parseResponse<T>(response: Response): Promise<T> {
     throw new ApiError(message ?? "Une erreur est survenue.", response.status, retryAfterSeconds);
   }
   return data as T;
+}
+
+/** Proxys et erreurs serveur peuvent répondre en texte/HTML plutôt qu'en JSON. */
+function parseJson(text: string): unknown {
+  if (!text) return null;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Retry-After accepte un nombre de secondes ou une date HTTP. */

@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert as NativeAlert, Platform, RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { CircleCheck } from 'lucide-react-native';
 import { AppText, Card, Screen } from '../../src/components/ui';
@@ -12,6 +12,7 @@ import { AlertLocationButton } from '../../src/features/family/AlertLocationButt
 import { EmptyCard, ErrorCard, LoadingCard, QuietDeleteButton } from '../../src/features/family/FamilyUi';
 import { formatDateTime } from '../../src/utils/time';
 import { getErrorMessage } from '../../src/utils/errorMessage';
+import { confirmDestructiveAction } from '../../src/utils/confirmDestructiveAction';
 import { spacing } from '../../src/theme';
 
 /** Urgences passées : clôture racontée, suppression visible sans swipe obligatoire. */
@@ -55,14 +56,7 @@ export default function FamilyArchive() {
 
     const confirmDelete = (alert: ArchivedAlert) => {
         const remove = () => { void deleteAlert(alert); };
-        if (Platform.OS === 'web') {
-            if (typeof window !== 'undefined' && window.confirm('Supprimer cette urgence passée ?')) remove();
-            return;
-        }
-        NativeAlert.alert('Supprimer cette urgence passée ?', 'Cette action est définitive.', [
-            { text: 'Annuler', style: 'cancel' },
-            { text: 'Supprimer', style: 'destructive', onPress: remove },
-        ]);
+        confirmDestructiveAction('Supprimer cette urgence passée ?', 'Cette action est définitive.', remove);
     };
 
     return (

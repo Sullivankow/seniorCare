@@ -1,5 +1,5 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert as NativeAlert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
     CalendarDays, Camera, ChevronRight, ClipboardList, FileText, Heart,
@@ -20,6 +20,7 @@ import {
 import { useAppearance } from '../../../src/context/AppearanceContext';
 import { useAuth } from '../../../src/context/AuthContext';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { confirmDestructiveAction } from '../../../src/utils/confirmDestructiveAction';
 import { VoiceMessageList } from '../../../src/features/family/VoiceMessageList';
 import { AlertLocationButton } from '../../../src/features/family/AlertLocationButton';
 import { EmergencyPanel } from '../../../src/features/family/EmergencyPanel';
@@ -117,14 +118,7 @@ export default function SeniorFicheScreen() {
 
     const confirmDeleteCheckIn = (checkIn: CheckIn) => {
         const onConfirm = () => { void deleteCheckIn(checkIn); };
-        if (Platform.OS === 'web') {
-            if (typeof window !== 'undefined' && window.confirm('Supprimer ce pointage de l’historique ?')) onConfirm();
-            return;
-        }
-        NativeAlert.alert('Supprimer ce pointage ?', 'Cette action est définitive.', [
-            { text: 'Annuler', style: 'cancel' },
-            { text: 'Supprimer', style: 'destructive', onPress: onConfirm },
-        ]);
+        confirmDestructiveAction('Supprimer ce pointage ?', 'Cette action est définitive.', onConfirm);
     };
 
     const grouped = useMemo(() => {

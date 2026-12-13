@@ -1,5 +1,5 @@
 import React, { useCallback, useState } from 'react';
-import { Alert as NativeAlert, FlatList, Modal, Platform, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check, Square, X } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -15,6 +15,7 @@ import { useRealtime } from '../../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../../src/api/events';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
+import { confirmDestructiveAction } from '../../../../src/utils/confirmDestructiveAction';
 
 function getGridColumns(width: number): number {
   if (width >= 900) return 5;
@@ -106,15 +107,7 @@ export default function FamilyPhotosScreen() {
       : 'Cette photo sera supprimée définitivement de l’album.';
     const confirm = () => { void deletePhotos(photoIds); };
 
-    if (Platform.OS === 'web') {
-      if (typeof window !== 'undefined' && window.confirm(`${title}\n${message}`)) confirm();
-      return;
-    }
-
-    NativeAlert.alert(title, message, [
-      { text: 'Annuler', style: 'cancel' },
-      { text: 'Supprimer', style: 'destructive', onPress: confirm },
-    ]);
+    confirmDestructiveAction(title, message, confirm);
   };
 
   return (

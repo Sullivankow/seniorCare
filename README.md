@@ -16,10 +16,10 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Comptes et accès** : inscription en tant que senior ou membre de la famille, connexion par e-mail et mot de passe, déconnexion et restauration de la session au redémarrage de l'app.
 - **Rôle senior** : code d'invitation unique à 6 caractères, valable 7 jours et renouvelable, pointage « Je vais bien » ou « Pas très en forme », affichage du dernier pointage et bouton SOS déclenché par un appui long de 1,5 seconde. Le senior peut annuler une alerte active.
-- **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, à l'agenda partagé, aux photos, aux contacts, aux réglages et au profil; la famille accède à l'accueil, aux alertes, aux photos et aux archives, avec les services de chaque senior suivi. Le mode clair/sombre est mémorisé sur l'appareil.
+- **Navigation et apparence** : chaque rôle dispose d'une barre d'onglets flottante avec fond flouté. Le senior accède à l'accueil, à l'agenda partagé, aux photos, aux contacts, aux réglages et au profil. La famille accède à Aujourd'hui, Famille, Agenda et Plus; les alertes et les urgences passées s'ouvrent depuis Plus. Le mode clair/sombre est mémorisé sur l'appareil.
 - **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push de nouvelles photos. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi retirer à tout moment l'accès d'un proche déjà rattaché, gérer ses contacts personnels et contacter ses proches depuis le répertoire.
-- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des seniors suivis, état du jour et dernière nouvelle, historique chronologique des pointages et alertes, messages vocaux reçus et clôture d'une urgence. L'onglet Archives regroupe les urgences traitées et permet leur suppression par glissement, après confirmation. Depuis les services d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
+- **Rôle famille** : rattachement à un senior avec son code, tableau de bord des proches suivis, état du jour et dernière nouvelle. Les actions rapides donnent accès à l'appel, aux vocaux, aux photos, à l'agenda et à l'historique des pointages. L'historique est paginé, permet la suppression individuelle et la suppression groupée des pointages sélectionnés. Les alertes affichent les urgences actives et les signaux à surveiller; l'archive, accessible depuis **Plus → Urgences passées**, regroupe les SOS clôturés et permet leur suppression après confirmation. Depuis la fiche d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
 - **Agenda partagé** : calendrier mensuel commun au senior et à ses proches liés, avec navigation par mois, repères pour les tâches et rendez-vous, création depuis un jour sélectionné, modification selon les droits du compte et mise à jour en temps réel.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures, suppressions, changements d'agenda, messages vocaux et mises à jour photo sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
@@ -33,6 +33,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
+- **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
 
 ### Pas encore implémenté ou à terminer
 
@@ -40,7 +41,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - Rappel distant à la famille si le senior n'a pas pointé.
 - Rappels de prise de médicaments et notifications au senior (le dossier des traitements sert actuellement de planning partagé saisi par la famille).
 - Finaliser et faire vérifier les mentions légales, la politique de confidentialité et les conditions d'utilisation; rédiger les conditions de vente avant toute offre payante.
-- Tests automatisés, intégration continue et déploiement de production.
+- Étendre les tests backend ciblés existants; les tests d'intégration/e2e et le déploiement de production restent à mettre en place.
 
 ---
 
@@ -109,6 +110,8 @@ Le mot de passe n'est jamais conservé par l'application. Seul le jeton de sessi
 Les codes d'invitation sont valides 7 jours; le senior peut les renouveler depuis son profil. Le renouvellement remplace le code, sans modifier les liens déjà établis. Depuis le répertoire, le senior peut retirer un proche : ses prochains appels API sont refusés et ses appareils sont aussitôt retirés du flux temps réel.
 
 Les tentatives de connexion (5 par 15 minutes), d'inscription (5 par heure), de récupération de mot de passe (3 par 15 minutes), de validation d'un lien de réinitialisation (5 par 15 minutes) et de saisie d'un code (5 par 15 minutes) sont limitées par adresse IP. Les compteurs sont conservés dans PostgreSQL et partagés entre les instances du backend.
+
+En cas de blocage de connexion, l'API renvoie le délai restant dans `Retry-After`. L'écran de connexion affiche un compte à rebours et désactive le bouton jusqu'à la fin de ce délai.
 
 Le changement de mot de passe est disponible aux deux rôles et ferme la session courante après révocation des jetons précédents. Avec `DB_SYNCHRONIZE=false`, exécutez `psql -U postgres -d seniorcare -f backend/sql/phase-2-auth-hardening.sql` avant de redémarrer l'API; la migration ajoute la version de session, l'expiration des codes et la table de limitation des tentatives. Les codes déjà actifs au moment de la migration expirent au bout de 7 jours.
 
@@ -180,7 +183,8 @@ Dans **Paramètres → Accessibilité**, le senior peut choisir une taille de te
 2. Sur un second appareil : **créer un compte « proche »** → « Ajouter un proche » → saisir le code.
 3. Le senior appuie sur **Je vais bien** : la carte du proche passe au vert **instantanément**.
 4. Le senior **maintient URGENCE** 1,5 s : le proche reçoit une pop-up et la carte passe au rouge. Le proche peut « Marquer comme traitée ».
-5. L'urgence traitée apparaît dans l'onglet **Archives**; le proche peut la supprimer en faisant glisser sa carte puis en confirmant.
+5. L'urgence clôturée apparaît dans **Plus → Urgences passées**; le proche peut la supprimer après confirmation.
+6. Dans **Aujourd'hui**, ouvrir **Historique** depuis les actions rapides pour parcourir, sélectionner puis supprimer un ou plusieurs pointages.
 
 Au déclenchement du SOS, l’application demande l’autorisation de localisation au premier plan. Si elle est accordée et qu’une position est disponible sous 8 secondes, ses coordonnées sont jointes à l’alerte et les proches peuvent ouvrir la carte depuis le tableau de bord ou l’historique. En cas de refus, d’indisponibilité du GPS ou de délai dépassé, l’alerte est tout de même envoyée sans position. Aucune localisation n’est demandée au lancement ni suivie en arrière-plan. Après modification de la configuration du plugin, reconstruisez les applications natives de production ou de développement.
 
@@ -240,7 +244,9 @@ src/
 | POST    | `/api/family/seniors`                                    | famille          | Suivre un senior (code)                                     |
 | GET     | `/api/family/seniors`                                    | famille          | Tableau de bord                                             |
 | GET     | `/api/family/alerts/archive`                             | famille          | Urgences traitées des seniors suivis                        |
-| GET     | `/api/family/seniors/:id/checkins` · `/alerts`           | famille          | Historiques                                                 |
+| GET     | `/api/family/seniors/:id/checkins?offset=0&limit=50` · `/alerts` | famille     | Historiques; pointages paginés (limite maximale : 100)      |
+| DELETE  | `/api/family/seniors/:id/checkins/:checkInId`             | famille          | Supprimer un pointage                                       |
+| DELETE  | `/api/family/seniors/:id/checkins`                        | famille          | Supprimer jusqu'à 100 pointages (`{ "ids": [...] }`)       |
 | DELETE  | `/api/family/seniors/:seniorId/alerts/:alertId`          | famille          | Supprimer une urgence traitée d'un senior suivi             |
 | GET/POST | `/api/family/seniors/:id/daily-items`                   | famille          | Consulter une période (`from`/`to`) ou ajouter un élément  |
 | PATCH/DELETE | `/api/family/seniors/:id/daily-items/:itemId`       | famille          | Modifier ou supprimer un événement partagé                 |
@@ -270,7 +276,7 @@ src/
 ### Mobile (`mobile/`)
 
 ```
-app/                        Routes (expo-router) : fichiers = écrans, volontairement très fins
+app/                        Routes Expo Router : écrans et orchestration par rôle
 ├── _layout.tsx             Fournit la session et l'apparence (AuthProvider, AppearanceProvider)
 ├── index.tsx               Aiguillage : login / interface senior / interface famille
 ├── (auth)/                 login, register
@@ -287,7 +293,7 @@ src/
 └── config.ts · types.ts · utils/
 ```
 
-Principes : **écrans = assemblage**, la logique et l'UI métier vivent dans `features/`, l'UI générique dans `components/ui/`, aucune valeur de style en dur. Pour ajouter une fonctionnalité : un module Nest + un dossier `features/xxx` + un écran dans `app/`.
+Principes : les écrans assurent la navigation et l'orchestration des données; les composants métier réutilisables vivent dans `features/`, l'UI générique dans `components/ui/`, et les règles visuelles partagées dans `theme.ts`. Pour ajouter une fonctionnalité : un module Nest + un dossier `features/xxx` + une route dans `app/`.
 
 Interface senior pensée pour l'accessibilité : texte 18 pt et plus, fort contraste, zones tactiles ≥ 56 pt, urgence par appui long pour éviter les fausses alertes, libellés d'accessibilité (lecteur d'écran).
 
@@ -300,10 +306,10 @@ Interface senior pensée pour l'accessibilité : texte 18 pt et plus, fort contr
 3. **Migrations TypeORM** à la place de `DB_SYNCHRONIZE=true` avant la mise en production.
 4. Fuseau horaire par utilisateur, heure de rappel personnalisée.
 5. SMS de secours.
-6. Tests automatisés, CI, déploiement (Docker + Postgres managé).
+6. Tests d'intégration/e2e et déploiement (Docker + PostgreSQL managé); le workflow CI qualité et les tests unitaires backend ciblés sont déjà en place.
 
 ## 4. Sécurité : à faire avant la production
 
 - Changer `JWT_SECRET` et le mot de passe PostgreSQL (celui du développement a été partagé en clair).
-- Restreindre CORS dans `backend/src/main.ts`.
+- Définir `CORS_ORIGINS` avec les origines web exactes autorisées en production.
 - Servir l'API en HTTPS.
