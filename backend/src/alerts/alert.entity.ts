@@ -43,4 +43,11 @@ export class Alert {
   /** Qui a clôturé l'alerte (le senior lui-même ou un proche). */
   @Column({ type: "uuid", nullable: true })
   resolvedById: string | null;
+
+  /** Proche qui a pris l'urgence en charge (« Je m'en occupe »), sans la clôturer. */
+  @Column({ type: "uuid", nullable: true })
+  handledById: string | null;
+
+  @Column({ type: "timestamptz", nullable: true })
+  handledAt: Date | null;
 }

@@ -6,7 +6,7 @@ import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { familyPhotosApi } from '../../api/endpoints';
 import { useAsyncAction } from '../../hooks/useAsyncAction';
 import { useAppearance } from '../../context/AppearanceContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 
 /** Demande l'autorisation caméra uniquement lorsque le proche choisit de prendre une photo. */
 async function openCamera() {
@@ -117,7 +117,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
             onPress={() => void pickPhoto('camera')}
             style={({ pressed }) => [styles.photoAction, { borderColor: colors.line, backgroundColor: colors.surface }, pressed && styles.pressed, upload.loading && styles.disabled]}
           >
-            <Camera size={21} color={colors.primary} />
+            <Camera size={20} color={colors.primary} /><AppText variant="small" style={{ fontWeight: '600' }}>Prendre</AppText>
           </Pressable>
           <Pressable
             accessibilityRole="button"
@@ -126,7 +126,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
             onPress={() => void pickPhoto('library')}
             style={({ pressed }) => [styles.photoAction, { borderColor: colors.line, backgroundColor: colors.surface }, pressed && styles.pressed, upload.loading && styles.disabled]}
           >
-            <Images size={21} color={colors.primary} />
+            <Images size={20} color={colors.primary} /><AppText variant="small" style={{ fontWeight: '600' }}>Choisir</AppText>
           </Pressable>
         </View>
         <Input
@@ -170,9 +170,9 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
 
 const styles = StyleSheet.create({
   content: { gap: spacing.md },
-  preview: { width: '100%', height: 220, borderRadius: 8 },
+  preview: { width: '100%', height: 220, borderRadius: radius.md },
   photoActions: { flexDirection: 'row', justifyContent: 'center', gap: spacing.sm },
-  photoAction: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8 },
+  photoAction: { flex: 1, minHeight: 52, flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.5 },
   captionInput: { minHeight: 96, paddingTop: 14 },

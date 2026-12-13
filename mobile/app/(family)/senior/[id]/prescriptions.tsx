@@ -11,7 +11,8 @@ import { Prescription } from '../../../../src/types';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
 import { useAsyncAction } from '../../../../src/hooks/useAsyncAction';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
-import { spacing } from '../../../../src/theme';
+import { radius, spacing } from '../../../../src/theme';
+import { EmptyCard, ErrorCard, FormSheet, LoadingCard } from '../../../../src/features/family/FamilyUi';
 
 type SelectedDocument = { uri: string; name: string; type: string; blob?: Blob };
 
@@ -22,6 +23,8 @@ export default function PrescriptionsScreen() {
   const [documents, setDocuments] = useState<Prescription[]>([]);
   const [selected, setSelected] = useState<SelectedDocument | null>(null);
   const [title, setTitle] = useState('');
+  const [renewalText, setRenewalText] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
   const [loadingList, setLoadingList] = useState(true);
   const [listError, setListError] = useState<string | null>(null);
   const [openingId, setOpeningId] = useState<string | null>(null);
@@ -36,9 +39,13 @@ export default function PrescriptionsScreen() {
 
   const save = useAsyncAction(async () => {
     if (!selected) throw new Error('Choisissez ou scannez une ordonnance.');
-    await prescriptionsApi.upload(id, selected, title.trim() || selected.name.replace(/\.[^.]+$/, ''));
+    const renewalDate = renewalText.trim() ? parseFrenchDate(renewalText) : null;
+    if (renewalText.trim() && !renewalDate) throw new Error('Saisissez une date de renouvellement valide au format JJ/MM/AAAA.');
+    await prescriptionsApi.upload(id, selected, title.trim() || selected.name.replace(/\.[^.]+$/, ''), renewalDate);
     setSelected(null);
     setTitle('');
+    setRenewalText('');
+    setFormOpen(false);
     await load();
   });
 
@@ -99,11 +106,13 @@ export default function PrescriptionsScreen() {
 
   return (
     <Screen>
-      <Stack.Screen options={{ title: name ? `Ordonnances de ${name}` : 'Ordonnances' }} />
-      <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
-      <AppText variant="huge">Dossier d’ordonnances</AppText>
-      <AppText color={colors.inkSoft}>Photographiez une ordonnance papier ou importez un PDF ou une image depuis les fichiers du téléphone.</AppText>
-
+      <Stack.Screen options={{ title: name ? `Ordonnances de ${name}` : 'Ordonnances', headerRight: () => null }} />
+      <View style={styles.heading}>
+        <AppText variant="huge">Ordonnances</AppText>
+        <AppText color={colors.inkSoft}>Le coffre partagé de {name || 'votre proche'} : scannez ou importez, notez le renouvellement.</AppText>
+      </View>
+      <Button label="Ajouter une ordonnance" onPress={() => setFormOpen(true)} />
+      <FormSheet visible={formOpen} title="Ajouter une ordonnance" onClose={() => setFormOpen(false)}>
       <Card>
         <View style={styles.actions}>
           <Button label="Scanner avec l’appareil photo" onPress={() => void scanPage()} variant="ghost" />
@@ -114,48 +123,62 @@ export default function PrescriptionsScreen() {
             {selected.type.startsWith('image/') ? <Image source={{ uri: selected.uri }} style={[styles.preview, { backgroundColor: colors.line }]} resizeMode="cover" /> : <FileText size={36} color={colors.primary} />}
             <AppText numberOfLines={1}>{selected.name}</AppText>
             <Input label="Nom dans le dossier" value={title} onChangeText={setTitle} maxLength={180} />
+            <Input label="Renouvellement prévu (JJ/MM/AAAA, facultatif)" value={renewalText} onChangeText={setRenewalText} placeholder="12/01/2027" keyboardType="numbers-and-punctuation" maxLength={10} />
             <Button label="Enregistrer l’ordonnance" onPress={() => void save.run()} loading={save.loading} />
           </View>
         )}
         <ErrorText message={save.error ?? listError} />
       </Card>
+      </FormSheet>
 
-      <AppText variant="title" style={styles.heading}>Documents enregistrés</AppText>
-      {loadingList ? <AppText color={colors.inkSoft}>Chargement du dossier…</AppText> : documents.length === 0 ? (
-        <Card><AppText color={colors.inkSoft}>Aucune ordonnance enregistrée pour le moment.</AppText></Card>
+      <AppText variant="title" style={styles.sectionHeading}>Documents enregistrés</AppText>
+      {loadingList ? <LoadingCard label="Je récupère le coffre d’ordonnances…" /> : documents.length === 0 ? (
+        <EmptyCard title="Coffre vide pour l’instant" detail="Scannez la première ordonnance, elle sera retrouvable par toute la famille reliée." />
       ) : documents.map((document) => (
         <Card key={document.id} style={styles.documentCard}>
           <Pressable accessibilityRole="button" accessibilityLabel={`Visionner ${document.title}`} accessibilityState={{ disabled: openingId !== null }} disabled={openingId !== null} onPress={() => void openDocument(document)} style={styles.openDocument}>
-            <View style={[styles.documentIcon, { backgroundColor: colors.primarySoft }]}><FileText size={22} color={colors.primary} /></View>
+            <View style={[styles.documentIcon, { backgroundColor: colors.accentTealSoft }]}><FileText size={22} color={colors.primary} /></View>
             <View style={styles.documentInfo}>
               <AppText style={styles.documentTitle} numberOfLines={2}>{document.title}</AppText>
-              <AppText variant="small" color={colors.inkSoft}>{openingId === document.id ? 'Ouverture…' : `${document.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · ${formatDate(document.createdAt)} · ${formatSize(document.fileSizeBytes)}`}</AppText>
+              <AppText variant="small" color={colors.inkSoft}>{openingId === document.id ? 'Ouverture…' : `${document.mimeType === 'application/pdf' ? 'PDF' : 'Image'} · ${formatDate(document.createdAt)} · ${formatSize(document.fileSizeBytes)}${document.renewalDate ? ` · renouvellement le ${formatRenewal(document.renewalDate)}` : ''}`}</AppText>
             </View>
           </Pressable>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${document.title}`} onPress={() => remove(document)} hitSlop={10}>
-            <Trash2 size={20} color={colors.danger} />
+          <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${document.title}`} onPress={() => remove(document)} style={styles.deleteButton}>
+            <Trash2 size={19} color={colors.inkSoft} />
           </Pressable>
         </Card>
       ))}
-      {!loadingList && listError && <Button label="Réessayer" onPress={() => void load()} variant="ghost" />}
+      {!loadingList && listError && <ErrorCard message={listError} onRetry={() => { void load(); }} />}
     </Screen>
   );
 }
 
+function parseFrenchDate(value: string) {
+  const match = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(value.trim());
+  if (!match) return null;
+  const [, d, m, y] = match;
+  const date = new Date(Number(y), Number(m) - 1, Number(d));
+  if (date.getFullYear() !== Number(y) || date.getMonth() !== Number(m) - 1 || date.getDate() !== Number(d)) return null;
+  return `${y}-${m}-${d}`;
+}
+function formatRenewal(isoDate: string) {
+  return new Date(`${isoDate}T12:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+}
 function mimeFromName(name: string) { return name.toLowerCase().endsWith('.pdf') ? 'application/pdf' : 'application/octet-stream'; }
 function fileExtension(mimeType: string) { return mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : mimeType === 'image/webp' ? 'webp' : 'jpg'; }
 function formatDate(value: string) { return new Date(value).toLocaleDateString('fr-FR'); }
 function formatSize(bytes: number) { return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} Ko` : `${(bytes / (1024 * 1024)).toFixed(1)} Mo`; }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
+  heading: { gap: 4 },
   actions: { gap: spacing.sm },
   selected: { alignItems: 'center', gap: spacing.sm, marginTop: spacing.md },
-  preview: { width: '100%', height: 190, borderRadius: 12 },
-  heading: { marginTop: spacing.md },
+  preview: { width: '100%', height: 190, borderRadius: radius.md },
+  sectionHeading: { marginTop: spacing.md },
+  deleteButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   documentCard: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   openDocument: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  documentIcon: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 12 },
+  documentIcon: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center', borderRadius: radius.icon },
   documentInfo: { flex: 1, gap: 3 },
   documentTitle: { fontWeight: '700' },
 });

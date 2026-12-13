@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { Between, In, Repository } from "typeorm";
 import { CheckIn } from "./checkin.entity";
 import { CreateCheckInDto } from "./dto/create-checkin.dto";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
@@ -50,6 +50,15 @@ export class CheckinsService {
       .orderBy("checkin.seniorId", "ASC")
       .addOrderBy("checkin.createdAt", "DESC")
       .getMany();
+  }
+
+  /** Pointages du jour pour la progression matin / midi / soir du tableau de bord famille. */
+  findForSeniorsBetween(seniorIds: string[], from: Date, to: Date) {
+    if (seniorIds.length === 0) return Promise.resolve([] as CheckIn[]);
+    return this.repo.find({
+      where: { seniorId: In(seniorIds), createdAt: Between(from, to) },
+      order: { createdAt: "ASC" },
+    });
   }
 
   findHistory(seniorId: string, limit = 50) {

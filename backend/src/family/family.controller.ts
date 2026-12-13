@@ -6,6 +6,7 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  StreamableFile,
   UseGuards,
 } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
@@ -56,6 +57,25 @@ export class FamilyController {
   @ApiOperation({ summary: "Archive des urgences traitées des proches suivis" })
   archivedAlerts(@CurrentUser() user: AuthUser) {
     return this.family.getArchivedAlerts(user.id);
+  }
+
+  @Get("seniors/:seniorId/members")
+  @ApiOperation({ summary: "Cercle familial d'un proche suivi" })
+  members(
+    @CurrentUser() user: AuthUser,
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+  ) {
+    return this.family.getCircleMembers(user.id, seniorId);
+  }
+
+  @Get("seniors/:seniorId/photo")
+  @ApiOperation({ summary: "Photo d'un proche suivi (proches liés uniquement)" })
+  async seniorPhoto(
+    @CurrentUser() user: AuthUser,
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+  ) {
+    const photo = await this.family.openSeniorPhoto(user.id, seniorId);
+    return new StreamableFile(photo.stream, { type: photo.mimeType });
   }
 
   @Get("seniors/:seniorId/checkins")

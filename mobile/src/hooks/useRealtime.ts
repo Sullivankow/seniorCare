@@ -9,6 +9,7 @@ type RealtimePayloadByEvent = {
   [RealtimeEvents.CHECKIN_DELETED]: unknown;
   [RealtimeEvents.ALERT_CREATED]: { seniorName?: string };
   [RealtimeEvents.ALERT_RESOLVED]: unknown;
+  [RealtimeEvents.ALERT_UPDATED]: unknown;
   [RealtimeEvents.ALERT_DELETED]: unknown;
   [RealtimeEvents.VOICE_MESSAGE_CREATED]: unknown;
   [RealtimeEvents.VOICE_MESSAGE_DELETED]: unknown;

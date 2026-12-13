@@ -86,6 +86,37 @@ export class AlertsService {
     return alert;
   }
 
+  /** Un proche lié signale qu'il s'en occupe : coordination sans clôture prématurée. */
+  async handle(alertId: string, user: AuthUser) {
+    const alert = await this.repo.findOne({ where: { id: alertId } });
+    if (!alert) throw new NotFoundException("Alerte introuvable.");
+    if (user.role !== Role.FAMILY) throw new ForbiddenException();
+    await this.links.assertLinked(user.id, alert.seniorId);
+    if (alert.status !== AlertStatus.ACTIVE)
+      throw new ForbiddenException("Cette urgence est déjà clôturée.");
+    alert.handledById = user.id;
+    alert.handledAt = new Date();
+    await this.repo.save(alert);
+    const handler = await this.users.findById(user.id);
+    const enriched = { ...alert, handledByName: handler?.fullName ?? null };
+    this.realtime.emitToSenior(alert.seniorId, RealtimeEvents.ALERT_UPDATED, {
+      alert: enriched,
+      handledByName: enriched.handledByName,
+    });
+    return enriched;
+  }
+
+  /** Ajoute le nom du proche qui a pris en charge, pour l'affichage famille. */
+  async withHandlerNames<T extends Alert>(alerts: T[]) {
+    const handlerIds = [...new Set(alerts.map((a) => a.handledById).filter((id): id is string => Boolean(id)))];
+    const handlers = await this.users.findByIds(handlerIds);
+    const names = new Map(handlers.map((h) => [h.id, h.fullName]));
+    return alerts.map((alert) => ({
+      ...alert,
+      handledByName: alert.handledById ? names.get(alert.handledById) ?? null : null,
+    }));
+  }
+
   /** Les alertes résolues constituent l'archive ; une requête couvre tous les proches liés. */
   findResolvedForSeniors(seniorIds: string[]) {
     if (seniorIds.length === 0) return Promise.resolve([] as Alert[]);

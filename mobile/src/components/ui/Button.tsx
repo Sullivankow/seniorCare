@@ -47,7 +47,7 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
       {loading ? (
         <ActivityIndicator color={p.fg} />
       ) : (
-        <AppText color={p.fg} style={{ fontWeight: '700', fontSize: (size === 'compact' ? font.small : density === 'family' ? 16 : font.body) * textScale, textAlign: 'center' }}>
+        <AppText color={p.fg} style={{ fontWeight: density === 'family' ? '600' : '700', fontSize: (size === 'compact' ? (density === 'family' ? 14 : font.small) : density === 'family' ? 15.5 : font.body) * textScale, textAlign: 'center' }}>
           {label}
         </AppText>
       )}
@@ -64,6 +64,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
-  familyBase: { minHeight: 48, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 16 },
-  compactBase: { minHeight: 52, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 16 },
+  familyBase: { minHeight: 52, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: 18 },
+  compactBase: { minHeight: 48, borderRadius: radius.button, borderWidth: 1, paddingHorizontal: 16 },
 });

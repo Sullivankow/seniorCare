@@ -4,6 +4,8 @@ import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Check, Square, X } from 'lucide-react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText, Button, ErrorText } from '../../../../src/components/ui';
+import { EmptyCard, ErrorCard, FormSheet, LoadingCard, QuietDeleteButton } from '../../../../src/features/family/FamilyUi';
+import { radius } from '../../../../src/theme';
 import { familyPhotosApi } from '../../../../src/api/endpoints';
 import { FamilyPhoto } from '../../../../src/types';
 import { FamilyPhotoGridTile } from '../../../../src/features/photos/PhotoGridTile';
@@ -31,6 +33,8 @@ export default function FamilyPhotosScreen() {
   const [selectedPhotoIds, setSelectedPhotoIds] = useState<Set<string>>(() => new Set());
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [composerOpen, setComposerOpen] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   const load = useCallback(async (clearError = true) => {
     try {
@@ -39,6 +43,7 @@ export default function FamilyPhotosScreen() {
       setSelectedPhotoIds((current) => new Set([...current].filter((photoId) => loadedPhotos.some((photo) => photo.id === photoId))));
       setSelectedPhotoId((current) => loadedPhotos.some((photo) => photo.id === current) ? current : null);
       if (clearError) setError(null);
+      setLoaded(true);
     } catch (loadError: unknown) {
       setError(getErrorMessage(loadError));
     }
@@ -133,9 +138,17 @@ export default function FamilyPhotosScreen() {
         )}
         ListHeaderComponent={(
           <View style={styles.header}>
-            <Stack.Screen options={{ title: name ? `Photos de ${name}` : 'Album photo' }} />
-            <ErrorText message={error} />
-            <FamilyPhotoComposer seniorId={id} onUploaded={load} />
+            <Stack.Screen options={{ title: name ? `Photos de ${name}` : 'Album photo', headerRight: () => null }} />
+            <View style={styles.heading}>
+              <AppText variant="huge">Album photo</AppText>
+              <AppText color={colors.inkSoft}>Les souvenirs partagés avec {name || 'votre proche'}, et ceux qu'il ou elle a aimés.</AppText>
+            </View>
+            {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+            {!loaded && <LoadingCard label="Je récupère l'album…" />}
+            <Button label="Envoyer une photo" onPress={() => setComposerOpen(true)} />
+            <FormSheet visible={composerOpen} title="Envoyer un souvenir" onClose={() => setComposerOpen(false)}>
+              <FamilyPhotoComposer seniorId={id} onUploaded={async () => { setComposerOpen(false); await load(); }} />
+            </FormSheet>
             <View style={styles.albumToolbar}>
               <AppText variant="small">{photos.length} {photos.length === 1 ? 'photo' : 'photos'}</AppText>
               <Pressable
@@ -160,9 +173,8 @@ export default function FamilyPhotosScreen() {
                   <Check size={17} color={colors.primary} />
                   <AppText variant="small" style={styles.selectLabel}>{allPhotosSelected ? 'Tout désélectionner' : 'Tout sélectionner'}</AppText>
                 </Pressable>
-                <Button
+                <QuietDeleteButton
                   label={`Supprimer (${selectedPhotoIds.size})`}
-                  variant="danger"
                   disabled={selectedPhotoIds.size === 0 || deleting}
                   loading={deleting}
                   onPress={() => confirmDelete([...selectedPhotoIds])}
@@ -171,7 +183,7 @@ export default function FamilyPhotosScreen() {
             )}
           </View>
         )}
-        ListEmptyComponent={<AppText>Aucune photo pour le moment.</AppText>}
+        ListEmptyComponent={loaded ? (<EmptyCard title="Pas encore de souvenir" detail="Envoyez la première photo, elle apparaîtra sur l'écran de votre proche." />) : undefined}
         contentContainerStyle={styles.content}
         initialNumToRender={columns * 4}
         maxToRenderPerBatch={columns * 4}
@@ -210,9 +222,8 @@ export default function FamilyPhotosScreen() {
                 {!!selectedPhoto.likedAt && <AppText variant="small">Votre proche a aimé cette photo</AppText>}
               </View>
               <ErrorText message={error} />
-              <Button
+              <QuietDeleteButton
                 label="Supprimer cette photo"
-                variant="danger"
                 loading={deleting}
                 onPress={() => confirmDelete([selectedPhoto.id])}
               />
@@ -232,18 +243,19 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: 20, paddingBottom: 96, gap: 8, flexGrow: 1 },
   header: { gap: 14, paddingBottom: 8 },
+  heading: { gap: 4 },
   albumToolbar: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  selectButton: { minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12, borderWidth: 1, borderRadius: 8 },
+  selectButton: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 12, borderWidth: 1, borderRadius: radius.button },
   selectLabel: { fontWeight: '600' },
   selectionToolbar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  selectionButton: { minHeight: 48, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 8, borderWidth: 1, borderRadius: 8 },
+  selectionButton: { minHeight: 48, flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, paddingHorizontal: 8, borderWidth: 1, borderRadius: radius.button },
   gridRow: { gap: 8 },
   rowSeparator: { height: 8 },
   pressed: { opacity: 0.72 },
   modal: { flex: 1 },
   modalHeader: { minHeight: 60, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20 },
-  closeButton: { width: 42, height: 42, alignItems: 'center', justifyContent: 'center', borderRadius: 21 },
+  closeButton: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
   photoDetails: { padding: 20, gap: 16 },
-  detailImage: { overflow: 'hidden', borderRadius: 8 },
+  detailImage: { overflow: 'hidden', borderRadius: radius.button },
   detailCopy: { gap: 6 },
 });

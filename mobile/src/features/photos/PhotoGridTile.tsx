@@ -90,7 +90,7 @@ export function PhotoLikeButton({ liked, disabled, onPress, style }: PhotoLikeBu
             onPress={onPress}
             style={({ pressed }) => [styles.likeButton, style, pressed && styles.pressed, disabled && styles.disabled]}
         >
-            <Heart size={23} color={colors.danger} fill={liked ? colors.danger : 'transparent'} strokeWidth={2.5} />
+            <Heart size={23} color={colors.accentRose} fill={liked ? colors.accentRose : 'transparent'} strokeWidth={2.5} />
         </Pressable>
     );
 }
@@ -98,7 +98,7 @@ export function PhotoLikeButton({ liked, disabled, onPress, style }: PhotoLikeBu
 const styles = StyleSheet.create({
     tile: { position: 'relative', overflow: 'hidden', borderRadius: radius.md },
     familyTile: { borderRadius: radius.sm, borderWidth: 2 },
-    selectionMark: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
+    selectionMark: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
     likeButton: {
         width: 48,
         height: 48,

@@ -1,6 +1,6 @@
 import React from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { CalendarDays, Check, Circle, MapPin, Pencil, UserRound, UsersRound } from 'lucide-react-native';
+import { CalendarDays, Check, Circle, HandHeart, MapPin, Pencil, Trash2, UserRound, UsersRound } from 'lucide-react-native';
 import { AppText, Card } from '../../components/ui';
 import { DailyItem } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
@@ -12,9 +12,14 @@ interface Props {
   readonly canManage: boolean;
   readonly onToggle: (item: DailyItem) => void;
   readonly onEdit: (item: DailyItem) => void;
+  /** Suppression visible (le swipe reste un raccourci, jamais le seul chemin). */
+  readonly onDelete?: (item: DailyItem) => void;
+  /** « Je m'en occupe » côté famille : renseigne l'accompagnant. */
+  readonly onTakeCharge?: (item: DailyItem) => void;
+  readonly currentUserName?: string;
 }
 
-export function CalendarEventCard({ item, canManage, onToggle, onEdit }: Props) {
+export function CalendarEventCard({ item, canManage, onToggle, onEdit, onDelete, onTakeCharge, currentUserName }: Props) {
   const { colors } = useAppearance();
   const isTask = item.type === 'TASK';
   const endTime = item.endsAt ? new Date(item.endsAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }) : null;
@@ -38,13 +43,25 @@ export function CalendarEventCard({ item, canManage, onToggle, onEdit }: Props) 
           </View>
           {item.location ? <Metadata icon={<MapPin size={17} color={colors.primary} />} text={item.location} /> : null}
           {item.specialistName ? <Metadata icon={<UserRound size={17} color={colors.primary} />} text={item.specialistName} /> : null}
-          {item.companionName ? <Metadata icon={<UsersRound size={17} color={colors.primary} />} text={`Accompagné(e) par ${item.companionName}`} /> : null}
+          {item.companionName ? <Metadata icon={<UsersRound size={17} color={colors.primary} />} text={item.companionName === currentUserName ? "Vous vous en occupez" : `${item.companionName} s'en occupe`} /> : null}
           {item.description ? <AppText variant="small">{item.description}</AppText> : null}
         </View>
         {canManage && <View style={styles.actions}>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${item.title}`} onPress={() => onEdit(item)} hitSlop={6} style={styles.actionButton}><Pencil size={19} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${item.title}`} onPress={() => onEdit(item)} style={styles.actionButton}><Pencil size={19} color={colors.primary} /></Pressable>
+          {onDelete && <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${item.title}`} onPress={() => onDelete(item)} style={styles.actionButton}><Trash2 size={18} color={colors.inkSoft} /></Pressable>}
         </View>}
       </View>
+      {onTakeCharge && item.companionName !== currentUserName && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Je m'en occupe : ${item.title}`}
+          onPress={() => onTakeCharge(item)}
+          style={({ pressed }) => [styles.takeCharge, { borderColor: colors.line, backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 }]}
+        >
+          <HandHeart size={17} color={colors.primary} />
+          <AppText variant="small" color={colors.primary} style={styles.takeChargeText}>Je m'en occupe</AppText>
+        </Pressable>
+      )}
     </Card>
   );
 }
@@ -67,5 +84,7 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: 2 },
   actionButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
   statePill: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
-  stateText: { fontWeight: '700' },
+  stateText: { fontWeight: '600', fontSize: 12.5 },
+  takeCharge: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, borderWidth: 1, borderRadius: radius.button },
+  takeChargeText: { fontSize: 13.5, fontWeight: '600' },
 });

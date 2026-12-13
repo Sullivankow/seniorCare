@@ -29,6 +29,13 @@ export class AlertsController {
     return (await this.alerts.findActiveForSenior(user.id)) ?? null;
   }
 
+  @Post(':id/handle')
+  @Roles(Role.FAMILY)
+  @ApiOperation({ summary: "Prendre une urgence en charge (coordination familiale)" })
+  handle(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string) {
+    return this.alerts.handle(id, user);
+  }
+
   @Post(':id/resolve')
   @Roles(Role.SENIOR, Role.FAMILY)
   @ApiOperation({ summary: 'Clôturer une alerte (senior concerné ou proche rattaché)' })

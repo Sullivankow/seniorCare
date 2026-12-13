@@ -17,6 +17,10 @@ export class User {
   @Column()
   fullName: string;
 
+  /** Numéro joignable par les proches liés (renseigné volontairement dans le profil). */
+  @Column({ type: "varchar", length: 30, nullable: true })
+  phone: string | null;
+
   @Column({ unique: true })
   email: string;
 

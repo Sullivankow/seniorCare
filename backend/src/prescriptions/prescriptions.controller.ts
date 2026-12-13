@@ -35,9 +35,9 @@ export class PrescriptionsController {
   @ApiConsumes("multipart/form-data")
   @ApiBody({ schema: { type: "object", required: ["document"], properties: { document: { type: "string", format: "binary" }, title: { type: "string", maxLength: 180 } } } })
   @ApiOperation({ summary: "Enregistre une ordonnance pour un senior lié" })
-  async create(@Param("seniorId", ParseUUIDPipe) seniorId: string, @CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @Body("title") title = "Ordonnance") {
+  async create(@Param("seniorId", ParseUUIDPipe) seniorId: string, @CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @Body("title") title = "Ordonnance", @Body("renewalDate") renewalDate?: string) {
     if (!file) throw new BadRequestException("Choisissez une ordonnance à enregistrer.");
-    try { return await this.prescriptions.create(seniorId, user.id, file, title); }
+    try { return await this.prescriptions.create(seniorId, user.id, file, title, renewalDate); }
     finally { await rm(file.path, { force: true }).catch(() => undefined); }
   }
 

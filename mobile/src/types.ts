@@ -78,6 +78,7 @@ export interface User {
   /** Présent uniquement pour les seniors : code à donner à la famille. */
   inviteCode?: string | null;
   inviteCodeExpiresAt?: string | null;
+  phone?: string | null;
   /** Version de cache du portrait privé, null si aucune photo n'est définie. */
   profilePhotoUpdatedAt?: string | null;
 }
@@ -119,6 +120,7 @@ export interface Prescription {
   title: string;
   mimeType: string;
   fileSizeBytes: number;
+  renewalDate?: string | null;
   createdAt: string;
 }
 
@@ -145,6 +147,9 @@ export interface Alert {
   longitude?: number | null;
   createdAt: string;
   resolvedAt?: string | null;
+  handledById?: string | null;
+  handledAt?: string | null;
+  handledByName?: string | null;
 }
 
 /** Alerte résolue de l'archive, enrichie du nom du senior suivi. */
@@ -154,10 +159,20 @@ export interface ArchivedAlert extends Alert {
 
 /** Carte du tableau de bord famille. */
 export interface SeniorSummary {
-  senior: { id: string; fullName: string };
+  senior: { id: string; fullName: string; phone?: string | null; profilePhotoUpdatedAt?: string | null };
   lastCheckIn: CheckIn | null;
   activeAlert: Alert | null;
+  checkInsToday?: CheckIn[];
   checkedInToday: boolean;
   tasksToday: DailyItem[];
   upcomingAppointments: DailyItem[];
+}
+
+/** Membre du cercle familial d'un proche suivi. */
+export interface CircleMember {
+  id: string;
+  fullName: string;
+  phone?: string | null;
+  profilePhotoUpdatedAt?: string | null;
+  isMe: boolean;
 }

@@ -13,5 +13,5 @@ export function AlertLocationButton({ alert }: Readonly<{ alert: Pick<Alert, 'la
         void Linking.openURL(url).catch(() => undefined);
     };
 
-    return <Button label="Voir la position" variant="ghost" onPress={openLocation} />;
+    return <Button label="Voir la position partagée" variant="ghost" onPress={openLocation} />;
 }

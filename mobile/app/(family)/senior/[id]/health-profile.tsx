@@ -1,11 +1,12 @@
 import React, { useCallback, useState } from 'react';
 import { ActivityIndicator, Alert, Linking, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { AppText, Button, Card, ErrorText, Input, Screen } from '../../../../src/components/ui';
+import { AppText, Button, Card, Input, Screen } from '../../../../src/components/ui';
 import { healthProfileApi } from '../../../../src/api/endpoints';
 import { HealthProfile } from '../../../../src/types';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
-import { spacing } from '../../../../src/theme';
+import { radius, spacing } from '../../../../src/theme';
+import { ErrorCard, LoadingCard } from '../../../../src/features/family/FamilyUi';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
 import { FileDown, Pencil } from 'lucide-react-native';
 import * as Print from 'expo-print';
@@ -197,10 +198,12 @@ export default function HealthProfileScreen() {
 
   return <Screen>
     <Stack.Screen options={{ title: name ? `Informations de ${name}` : 'Informations du proche', headerRight: () => null }} />
-    <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
-    <AppText variant="huge">Informations du proche</AppText>
-    <AppText color={colors.inkSoft}>Un dossier partagé pour aider la famille à retrouver les repères utiles. Tous les champs sont facultatifs.</AppText>
-    <ErrorText message={error} />
+    <View style={styles.heading}>
+      <AppText variant="huge">Fiche santé</AppText>
+      <AppText color={colors.inkSoft}>Les repères utiles de {name || 'votre proche'}, partagés avec les proches reliés. Tous les champs sont facultatifs.</AppText>
+    </View>
+    {loading && !hasSavedProfile && <LoadingCard label="Je récupère la fiche santé…" />}
+    {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
 
     {hasSavedProfile && !isEditing ? (
       <>
@@ -338,6 +341,8 @@ export default function HealthProfileScreen() {
 
 function ProfileRow({ label, value, onPress }: { label: string; value?: string | number | null; onPress?: () => void }) {
   const { colors } = useAppearance();
+  // Lecture : les champs vides ne s'affichent pas, la fiche reste lisible d'un coup d'œil.
+  if ((value === null || value === undefined || value === '') && !onPress) return null;
   const text = value === null || value === undefined || value === '' ? 'Non renseigné' : String(value);
   return (
     <View style={[styles.profileRow, { borderBottomColor: colors.line }]}>
@@ -350,18 +355,19 @@ function ProfileRow({ label, value, onPress }: { label: string; value?: string |
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
+  eyebrow: { fontWeight: '600' },
+  heading: { gap: 4 },
   section: { gap: spacing.md },
   row: { flexDirection: 'row', gap: spacing.md },
   half: { flex: 1 },
   profileRow: { gap: 3, paddingVertical: spacing.xs, borderBottomWidth: StyleSheet.hairlineWidth },
   profileValue: { fontWeight: '600' },
   actionButtons: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-  iconAction: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 14 },
+  iconAction: { width: 56, height: 56, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.button },
   pressed: { opacity: 0.75 },
   disabled: { opacity: 0.55 },
   previewOverlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0, 0, 0, 0.55)' },
-  previewSheet: { maxHeight: '92%', borderTopLeftRadius: 22, borderTopRightRadius: 22, padding: spacing.md, gap: spacing.sm },
+  previewSheet: { maxHeight: '92%', borderTopLeftRadius: radius.lg, borderTopRightRadius: radius.lg, padding: spacing.md, gap: spacing.sm },
   previewScroll: { flexShrink: 1 },
   previewContent: { gap: spacing.sm, paddingBottom: spacing.sm },
   previewHeader: { gap: spacing.xs, borderWidth: 1 },

@@ -16,7 +16,7 @@ export class PrescriptionsService {
     private readonly links: LinksService,
   ) {}
 
-  async create(seniorId: string, familyId: string, file: Express.Multer.File, title: string) {
+  async create(seniorId: string, familyId: string, file: Express.Multer.File, title: string, renewalDate?: string | null) {
     await this.links.assertLinked(familyId, seniorId);
     const id = randomUUID();
     const extension = file.mimetype === "application/pdf" ? "pdf" : file.mimetype.split("/")[1];
@@ -27,6 +27,7 @@ export class PrescriptionsService {
         id, seniorId, uploadedByFamilyId: familyId,
         title: title.trim().slice(0, 180) || "Ordonnance",
         storageKey, mimeType: file.mimetype, fileSizeBytes: file.size,
+        renewalDate: renewalDate && /^\d{4}-\d{2}-\d{2}$/.test(renewalDate) ? renewalDate : null,
       }));
     } catch (error) {
       await this.storage.remove(storageKey).catch(() => undefined);

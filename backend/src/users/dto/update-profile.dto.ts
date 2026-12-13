@@ -22,4 +22,11 @@ export class UpdateProfileDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim() : value))
   @IsEmail()
   email?: string;
+
+  @ApiPropertyOptional({ example: "06 12 34 56 78", nullable: true, maxLength: 30 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() || null : value))
+  @IsString()
+  @MaxLength(30)
+  phone?: string | null;
 }

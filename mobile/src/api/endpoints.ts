@@ -6,6 +6,7 @@ import {
   AuthResponse,
   CheckIn,
   CheckInStatus,
+  CircleMember,
   DirectoryContact,
   DailyItem,
   DailyItemType,
@@ -51,7 +52,7 @@ export const pushNotificationsApi = {
 
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */
 export const userApi = {
-  updateProfile: (data: { fullName: string; email: string }) =>
+  updateProfile: (data: { fullName: string; email: string; phone?: string | null }) =>
     request<User>("PUT", "/users/me", data),
   renewInviteCode: () =>
     request<{ inviteCode: string; inviteCodeExpiresAt: string }>("POST", "/users/me/invite-code/renew"),
@@ -86,6 +87,7 @@ export const alertsApi = {
   ) => request<Alert>("POST", "/alerts", { message, ...coordinates }),
   myActive: () => request<Alert | null>("GET", "/alerts/me/active"),
   resolve: (id: string) => request<Alert>("POST", `/alerts/${id}/resolve`),
+  handle: (id: string) => request<Alert>("POST", `/alerts/${id}/handle`),
 };
 
 export const directoryApi = {
@@ -150,8 +152,8 @@ export const familyPhotosApi = {
 
 /** Ordonnances privées accessibles uniquement aux proches liés et au senior concerné. */
 export const prescriptionsApi = {
-  upload: (seniorId: string, file: { uri: string; name: string; type: string; blob?: Blob }, title: string) =>
-    uploadFile<Prescription>(`/family/seniors/${seniorId}/prescriptions`, file, { title }, "document"),
+  upload: (seniorId: string, file: { uri: string; name: string; type: string; blob?: Blob }, title: string, renewalDate?: string | null) =>
+    uploadFile<Prescription>(`/family/seniors/${seniorId}/prescriptions`, file, renewalDate ? { title, renewalDate } : { title }, "document"),
   list: (seniorId: string) => request<Prescription[]>("GET", `/family/seniors/${seniorId}/prescriptions`),
   delete: (seniorId: string, id: string) => request<{ deletedIds: string[] }>("DELETE", `/family/seniors/${seniorId}/prescriptions/${id}`),
   download: (seniorId: string, id: string) => downloadPrivateFile(`/family/seniors/${seniorId}/prescriptions/${id}/file`),
@@ -220,6 +222,12 @@ export const healthProfileApi = {
 /** Côté FAMILLE */
 export const familyApi = {
   listSeniors: () => request<SeniorSummary[]>("GET", "/family/seniors"),
+  circleMembers: (seniorId: string) =>
+    request<CircleMember[]>("GET", `/family/seniors/${seniorId}/members`),
+  seniorPhotoUrl: (seniorId: string, updatedAt?: string | null) => {
+    const url = `${API_URL}/family/seniors/${seniorId}/photo`;
+    return updatedAt ? `${url}?v=${encodeURIComponent(updatedAt)}` : url;
+  },
   archivedAlerts: () =>
     request<ArchivedAlert[]>("GET", "/family/alerts/archive"),
   deleteArchivedAlert: (seniorId: string, alertId: string) =>

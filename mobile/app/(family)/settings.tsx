@@ -102,7 +102,7 @@ export default function FamilySettingsScreen() {
             )}
 
             <SettingsNavigationSection
-                title="SÉCURITÉ"
+                title="Sécurité"
                 items={securityPages.map(({ title, subtitle, Icon, href }) => ({
                     title,
                     subtitle,
@@ -111,7 +111,7 @@ export default function FamilySettingsScreen() {
                 }))}
             />
             <SettingsNavigationSection
-                title="INFORMATIONS"
+                title="Informations"
                 items={informationPages.map(({ title, subtitle, Icon, href }) => ({
                     title,
                     subtitle,
@@ -129,6 +129,6 @@ const styles = StyleSheet.create({
     settingLabel: { flex: 1 },
     notificationCopy: { flex: 1, gap: 4 },
     textSizeOptions: { flexDirection: 'row', gap: 8 },
-    textSizeOption: { flex: 1, minHeight: 44, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 8, paddingHorizontal: 4 },
+    textSizeOption: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: 4 },
     pressed: { opacity: 0.75 },
 });

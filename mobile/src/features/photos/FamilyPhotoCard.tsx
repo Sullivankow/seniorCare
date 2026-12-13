@@ -15,7 +15,7 @@ export function FamilyPhotoCard({ photo }: { readonly photo: FamilyPhoto }) {
         {!!photo.caption && <AppText>{photo.caption}</AppText>}
         {!!photo.memoryDate && <AppText variant="small">Souvenir du {photo.memoryDate}</AppText>}
         {!!photo.surpriseDate && <AppText variant="small">Photo surprise</AppText>}
-        {!!photo.likedAt && <AppText variant="small">Votre proche a aimé cette photo</AppText>}
+        {!!photo.likedAt && <AppText variant="small">Aimée par votre proche</AppText>}
       </View>
     </Card>
   );

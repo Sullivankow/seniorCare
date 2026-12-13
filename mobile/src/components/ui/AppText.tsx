@@ -4,7 +4,7 @@ import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
 import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
 
-const familyTextSizes = { body: 16, small: 13, title: 21, huge: 28 };
+const familyTextSizes = { body: 16, small: 14.5, title: 20, huge: 27 };
 const familyLineHeightRatios = { body: 1.4, small: 1.4, title: 1.22, huge: 1.15 };
 
 interface Props {

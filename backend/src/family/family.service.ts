@@ -43,11 +43,12 @@ export class FamilyService {
     const appointmentLimit = new Date(startOfDay);
     appointmentLimit.setDate(appointmentLimit.getDate() + 30);
 
-    const [activeAlerts, seniors, lastCheckIns, dailyItems] = await Promise.all(
+    const [rawActiveAlerts, seniors, lastCheckIns, todayCheckIns, dailyItems] = await Promise.all(
       [
         this.alerts.findActiveForSeniors(seniorIds),
         this.users.findByIds(seniorIds),
         this.checkins.findLastForSeniors(seniorIds),
+        this.checkins.findForSeniorsBetween(seniorIds, startOfDay, endOfDay),
         this.dailyPlanner.getSummaries(
           seniorIds,
           startOfDay,
@@ -57,6 +58,7 @@ export class FamilyService {
         ),
       ],
     );
+    const activeAlerts = await this.alerts.withHandlerNames(rawActiveAlerts);
     const activeAlertsBySeniorId = new Map(
       activeAlerts.map((alert) => [alert.seniorId, alert]),
     );
@@ -76,9 +78,15 @@ export class FamilyService {
       const senior = seniorsById.get(seniorId);
       const lastCheckIn = lastCheckInsBySeniorId.get(seniorId);
       return {
-        senior: { id: seniorId, fullName: senior?.fullName ?? "Inconnu" },
+        senior: {
+          id: seniorId,
+          fullName: senior?.fullName ?? "Inconnu",
+          phone: senior?.phone ?? null,
+          profilePhotoUpdatedAt: senior?.profilePhotoUpdatedAt ?? null,
+        },
         lastCheckIn: lastCheckIn ?? null,
         activeAlert: activeAlertsBySeniorId.get(seniorId) ?? null,
+        checkInsToday: todayCheckIns.filter((c) => c.seniorId === seniorId),
         checkedInToday: Boolean(
           lastCheckIn && lastCheckIn.createdAt >= startOfDay,
         ),
@@ -105,19 +113,40 @@ export class FamilyService {
 
   async getAlerts(familyId: string, seniorId: string) {
     await this.links.assertLinked(familyId, seniorId);
-    return this.alerts.findHistory(seniorId);
+    return this.alerts.withHandlerNames(await this.alerts.findHistory(seniorId));
+  }
+
+  /** Cercle familial d'un proche : qui suit ce senior (visible des seuls proches liés). */
+  async getCircleMembers(familyId: string, seniorId: string) {
+    await this.links.assertLinked(familyId, seniorId);
+    const memberIds = await this.links.getFamilyIdsForSenior(seniorId);
+    const members = await this.users.findByIds(memberIds);
+    return members.map((member) => ({
+      id: member.id,
+      fullName: member.fullName,
+      phone: member.phone,
+      profilePhotoUpdatedAt: member.profilePhotoUpdatedAt,
+      isMe: member.id === familyId,
+    }));
+  }
+
+  /** Photo du senior, servie uniquement aux proches liés. */
+  async openSeniorPhoto(familyId: string, seniorId: string) {
+    await this.links.assertLinked(familyId, seniorId);
+    return this.users.openProfilePhoto(seniorId);
   }
 
   /** Filtre côté base sur les seuls seniors liés, sans requête par senior. */
   async getArchivedAlerts(familyId: string) {
     const seniorIds = await this.links.getSeniorIdsForFamily(familyId);
-    const [alerts, seniors] = await Promise.all([
+    const [rawAlerts, seniors] = await Promise.all([
       this.alerts.findResolvedForSeniors(seniorIds),
       this.users.findByIds(seniorIds),
     ]);
     const seniorNames = new Map(
       seniors.map((senior) => [senior.id, senior.fullName]),
     );
+    const alerts = await this.alerts.withHandlerNames(rawAlerts);
     return alerts.map((alert) => ({
       ...alert,
       senior: {

@@ -1,21 +1,23 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Platform, StyleSheet, View } from 'react-native';
+import { Alert, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { preload, useAudioPlayer, useAudioPlayerStatus } from 'expo-audio';
 import { File, Paths } from 'expo-file-system';
-import { Mic } from 'lucide-react-native';
-import { AppText, Button, Card, ErrorText } from '../../components/ui';
+import { Mic, Pause, Play, Trash2 } from 'lucide-react-native';
+import { AppText, Card, ErrorText } from '../../components/ui';
 import { voiceMessagesApi } from '../../api/endpoints';
 import { API_URL } from '../../config';
 import { useAuth } from '../../context/AuthContext';
 import { VoiceMessage } from '../../types';
 import { useAppearance } from '../../context/AppearanceContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { formatDateTime } from '../../utils/time';
 
 interface Props {
   readonly messages: readonly VoiceMessage[];
   readonly onMessageDeleted: (messageId: string) => void;
+  /** Lecteur compact sans en-tête, pour la timeline de la fiche du proche. */
+  readonly compact?: boolean;
 }
 
 function formatDuration(seconds: number) {
@@ -54,7 +56,7 @@ async function prepareAudioSource(
   return { source };
 }
 
-export function VoiceMessageList({ messages, onMessageDeleted }: Props) {
+export function VoiceMessageList({ messages, onMessageDeleted, compact = false }: Props) {
   const { token } = useAuth();
   const { colors } = useAppearance();
   // Un seul lecteur natif sert toute la liste, même quand plusieurs messages sont présents.
@@ -134,51 +136,87 @@ export function VoiceMessageList({ messages, onMessageDeleted }: Props) {
     ]);
   };
 
+  const renderMessage = (message: VoiceMessage, compact: boolean) => {
+    const isActive = activeMessageId === message.id;
+    const playing = isActive && playerState.playing;
+    const label = isActive && playerState.isBuffering
+      ? 'Chargement du message vocal'
+      : playing ? 'Mettre le message vocal en pause' : 'Écouter le message vocal';
+    // Onde décorative stable par message : repère visuel, pas une fausse donnée audio.
+    const bars = [10, 18, 13, 22, 15, 20, 11, 17, 14, 21, 12, 16];
+    return (
+      <View key={message.id} style={compact ? styles.compactRow : styles.messageRow}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          onPress={() => { void playMessage(message); }}
+          style={({ pressed }) => [styles.playButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
+        >
+          {playing ? <Pause size={20} color={colors.white} /> : <Play size={20} color={colors.white} />}
+        </Pressable>
+        <View style={styles.wave} accessibilityElementsHidden>
+          {bars.map((height, index) => (
+            <View
+              key={index}
+              style={{
+                width: 3, height, borderRadius: 2,
+                backgroundColor: isActive && index < 6 ? colors.primary : colors.line,
+              }}
+            />
+          ))}
+        </View>
+        <View style={styles.messageDetails}>
+          <AppText variant="small" color={colors.ink} style={styles.duration}>{formatDuration(message.durationSeconds)}</AppText>
+          {!compact && <AppText variant="small" color={colors.inkSoft}>{formatDateTime(message.createdAt)}</AppText>}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Supprimer ce message vocal"
+          disabled={deletingMessageId !== null}
+          onPress={() => confirmDelete(message)}
+          style={({ pressed }) => [styles.deleteButton, { opacity: deletingMessageId === message.id ? 0.4 : pressed ? 0.7 : 1 }]}
+        >
+          <Trash2 size={18} color={colors.inkSoft} />
+        </Pressable>
+      </View>
+    );
+  };
+
+  if (compact) {
+    return (
+      <View style={styles.compactSection}>
+        {messages.map((message) => renderMessage(message, true))}
+        <ErrorText message={deleteError ?? playbackError ?? playerState.error} />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
-        <Mic size={22} color={colors.ok} />
+        <Mic size={20} color={colors.ok} />
         <AppText variant="title">Messages vocaux</AppText>
       </View>
-
       {messages.length === 0 ? (
-        <AppText variant="small">Aucun message vocal pour le moment.</AppText>
-      ) : messages.map((message) => {
-        const isActive = activeMessageId === message.id;
-        let label = 'Écouter le message';
-        if (isActive) {
-          if (playerState.isBuffering) label = 'Chargement…';
-          else label = playerState.playing ? 'Mettre en pause' : 'Reprendre';
-        }
-
-        return (
-          <Card key={message.id}>
-            <View style={styles.messageDetails}>
-              <AppText variant="small">{formatDateTime(message.createdAt)}</AppText>
-              <AppText variant="small">Durée : {formatDuration(message.durationSeconds)}</AppText>
-            </View>
-            <Button
-              label={label}
-              variant={isActive && playerState.playing ? 'warning' : 'success'}
-              onPress={() => playMessage(message)}
-            />
-            <Button
-              label="Supprimer"
-              variant="danger"
-              loading={deletingMessageId === message.id}
-              disabled={deletingMessageId !== null}
-              onPress={() => confirmDelete(message)}
-            />
-          </Card>
-        );
-      })}
+        <AppText variant="small" color={colors.inkSoft}>Aucun message vocal pour le moment.</AppText>
+      ) : messages.map((message) => (
+        <Card key={message.id} style={styles.messageCard}>{renderMessage(message, false)}</Card>
+      ))}
       <ErrorText message={deleteError ?? playbackError ?? playerState.error} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.md, paddingTop: spacing.md },
+  section: { gap: spacing.sm },
+  compactSection: { gap: spacing.xs },
   heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  messageDetails: { gap: spacing.xs },
+  messageCard: { paddingVertical: 10, paddingHorizontal: 12 },
+  messageRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  compactRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, minHeight: 52 },
+  playButton: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  wave: { flexDirection: 'row', alignItems: 'center', gap: 3, flexShrink: 1 },
+  messageDetails: { flex: 1, gap: 1 },
+  duration: { fontSize: 13, fontWeight: '600' },
+  deleteButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
 });

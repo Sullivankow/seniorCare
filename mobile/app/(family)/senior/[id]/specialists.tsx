@@ -1,14 +1,14 @@
 import React, { useCallback, useState } from 'react';
 import { Alert, Linking, Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
-import { Mail, MapPin, Pencil, Phone, Stethoscope } from 'lucide-react-native';
-import { AppText, Button, Card, ErrorText, Input, Screen } from '../../../../src/components/ui';
+import { Mail, MapPin, Pencil, Phone, Stethoscope, Trash2 } from 'lucide-react-native';
+import { AppText, Button, Card, Input, Screen } from '../../../../src/components/ui';
 import { specialistsApi, SpecialistInput } from '../../../../src/api/endpoints';
 import { Specialist } from '../../../../src/types';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
-import { spacing } from '../../../../src/theme';
+import { radius, spacing } from '../../../../src/theme';
+import { EmptyCard, ErrorCard, FormSheet } from '../../../../src/features/family/FamilyUi';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
-import { SwipeToDelete } from '../../../../src/features/family/SwipeToDelete';
 
 const emptyForm: SpecialistInput = { fullName: '', specialty: '', phone: '', email: '', address: '', clinicName: '', notes: '' };
 
@@ -77,14 +77,13 @@ export default function SpecialistsScreen() {
 
   return <Screen>
     <Stack.Screen options={{ title: name ? `Spécialistes de ${name}` : 'Médecins spécialistes', headerRight: () => null }} />
-    <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
-    <AppText variant="huge">Médecins spécialistes</AppText>
-    <AppText color={colors.inkSoft}>Un répertoire partagé pour retrouver facilement les professionnels qui accompagnent {name || 'votre proche'}.</AppText>
-    <ErrorText message={error} />
-
-    {!showForm ? (
-      <Button label="Ajouter un spécialiste" onPress={() => { setForm(emptyForm); setEditing(null); setShowForm(true); }} />
-    ) : (
+    <View style={styles.heading}>
+      <AppText variant="huge">Médecins</AppText>
+      <AppText color={colors.inkSoft}>Le répertoire partagé des professionnels qui accompagnent {name || 'votre proche'}.</AppText>
+    </View>
+    {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+    <Button label="Ajouter un spécialiste" onPress={() => { setForm(emptyForm); setEditing(null); setShowForm(true); }} />
+    <FormSheet visible={showForm} title={editing ? 'Modifier le spécialiste' : 'Nouveau spécialiste'} onClose={cancelForm}>
       <Card style={styles.formCard}>
         <AppText variant="title">{editing ? 'Modifier le spécialiste' : 'Nouveau spécialiste'}</AppText>
         <Input label="Nom du professionnel *" value={form.fullName} onChangeText={update('fullName')} autoCapitalize="words" maxLength={120} />
@@ -97,26 +96,21 @@ export default function SpecialistsScreen() {
         <Button label={editing ? 'Enregistrer les modifications' : 'Enregistrer le spécialiste'} onPress={() => { void save(); }} loading={loading} />
         <Button label="Annuler" variant="ghost" onPress={cancelForm} disabled={loading} />
       </Card>
-    )}
+    </FormSheet>
 
     <AppText variant="title">Répertoire ({specialists.length})</AppText>
     {specialists.length === 0 ? (
-      <Card><AppText color={colors.inkSoft}>Aucun spécialiste enregistré. Ajoutez ses coordonnées pour les retrouver et les partager avec les proches liés.</AppText></Card>
+      <EmptyCard title="Aucun médecin noté" detail="Ajoutez ses coordonnées pour les retrouver et les partager avec les proches liés." />
     ) : specialists.map((specialist) => (
-      <SwipeToDelete
-        key={specialist.id}
-        disabled={loading}
-        accessibilityLabel={`Supprimer ${specialist.fullName}`}
-        onDelete={() => remove(specialist)}
-      >
-      <Card style={styles.specialistCard}>
+      <Card key={specialist.id} style={styles.specialistCard}>
         <View style={styles.cardHeading}>
-          <View style={[styles.icon, { backgroundColor: colors.primarySoft }]}><Stethoscope size={21} color={colors.primary} /></View>
+          <View style={[styles.icon, { backgroundColor: colors.accentRoseSoft }]}><Stethoscope size={21} color={colors.accentRose} /></View>
           <View style={styles.identity}>
             <AppText style={styles.doctorName}>{specialist.fullName}</AppText>
             <AppText color={colors.primary}>{specialist.specialty}</AppText>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${specialist.fullName}`} onPress={() => beginEdit(specialist)} hitSlop={8} style={styles.iconButton}><Pencil size={19} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Modifier ${specialist.fullName}`} onPress={() => beginEdit(specialist)} style={styles.iconButton}><Pencil size={19} color={colors.primary} /></Pressable>
+          <Pressable accessibilityRole="button" accessibilityLabel={`Supprimer ${specialist.fullName}`} onPress={() => remove(specialist)} style={styles.iconButton}><Trash2 size={18} color={colors.inkSoft} /></Pressable>
         </View>
         {specialist.clinicName ? <AppText color={colors.inkSoft}>{specialist.clinicName}</AppText> : null}
         {specialist.phone ? <ContactAction icon={<Phone size={18} color={colors.primary} />} label={specialist.phone} onPress={() => { void open(`tel:${specialist.phone}`); }} /> : null}
@@ -124,7 +118,6 @@ export default function SpecialistsScreen() {
         {specialist.address ? <ContactAction icon={<MapPin size={18} color={colors.primary} />} label={specialist.address} onPress={() => { void open(`https://maps.google.com/?q=${encodeURIComponent(specialist.address!)}`); }} /> : null}
         {specialist.notes ? <AppText variant="small" color={colors.inkSoft}>{specialist.notes}</AppText> : null}
       </Card>
-      </SwipeToDelete>
     ))}
   </Screen>;
 }
@@ -135,14 +128,14 @@ function ContactAction({ icon, label, onPress }: { icon: React.ReactNode; label:
 }
 
 const styles = StyleSheet.create({
-  eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
+  heading: { gap: 4 },
   formCard: { gap: spacing.md },
   specialistCard: { gap: spacing.sm },
   cardHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  icon: { width: 42, height: 42, borderRadius: 12, justifyContent: 'center', alignItems: 'center' },
+  icon: { width: 48, height: 48, borderRadius: radius.icon, justifyContent: 'center', alignItems: 'center' },
   identity: { flex: 1, gap: 2 },
   doctorName: { fontWeight: '700' },
-  iconButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
-  contactAction: { minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  iconButton: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
+  contactAction: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   contactLabel: { flex: 1, textDecorationLine: 'underline' },
 });

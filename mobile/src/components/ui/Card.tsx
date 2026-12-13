@@ -23,5 +23,5 @@ export function Card({ children, tone, style }: Readonly<Props>) {
 
 const styles = StyleSheet.create({
   card: { borderRadius: radius.card, padding: 20, gap: 10, borderWidth: 1, ...shadow.card },
-  familyCard: { borderRadius: radius.md, padding: 16, gap: 8, shadowOpacity: 0, elevation: 0 },
+  familyCard: { borderRadius: radius.card, padding: 18, gap: 10 },
 });

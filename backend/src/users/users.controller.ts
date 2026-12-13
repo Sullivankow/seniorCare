@@ -97,8 +97,7 @@ export class UsersController {
   }
 
   @Put("me")
-  @Roles(Role.SENIOR)
-  @ApiOperation({ summary: "Modifier le nom ou l’adresse e-mail du senior" })
+  @ApiOperation({ summary: "Modifier son nom, son e-mail ou son téléphone" })
   updateProfile(@CurrentUser() user: AuthUser, @Body() dto: UpdateProfileDto) {
     return this.users.updateProfile(user.id, dto);
   }

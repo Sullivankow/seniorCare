@@ -53,7 +53,7 @@ export function SettingsNavigationSection({ title, items }: {
 
 const styles = StyleSheet.create({
     section: { gap: spacing.sm },
-    sectionTitle: { fontWeight: '700', letterSpacing: 0.8 },
+    sectionTitle: { fontWeight: '700', fontSize: 15 },
     card: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
     row: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     iconBox: { width: 48, height: 48, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },

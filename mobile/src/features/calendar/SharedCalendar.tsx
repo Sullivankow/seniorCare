@@ -14,6 +14,8 @@ import { CalendarEventCard } from './CalendarEventCard';
 import { CalendarEventForm } from './CalendarEventForm';
 import { formatFrenchDate, getCalendarDayKey, isSameCalendarDay } from './calendarDate';
 import { SwipeToDelete } from '../family/SwipeToDelete';
+import { FormSheet } from '../family/FamilyUi';
+import { useAuth } from '../../context/AuthContext';
 
 type CalendarActor = 'family' | 'senior';
 
@@ -21,10 +23,14 @@ interface Props {
   readonly seniorId: string;
   readonly seniorName?: string;
   readonly actor: CalendarActor;
+  /** Intégré dans un onglet famille : pas de double titre, espace barre d'onglets réservé. */
+  readonly embedded?: boolean;
 }
 
 /** Vue unique côté senior et famille : seules les routes API diffèrent selon l'acteur. */
-export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
+export function SharedCalendar({ seniorId, seniorName, actor, embedded = false }: Props) {
+  const { user } = useAuth();
+  const [familyView, setFamilyView] = useState<'week' | 'month'>('week');
   const { colors } = useAppearance();
   const [items, setItems] = useState<DailyItem[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -164,6 +170,17 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
     }
   };
 
+  const takeCharge = async (item: DailyItem) => {
+    if (!user) return;
+    try {
+      const updated = await familyApi.updateCalendarItem(seniorId, item.id, { companionName: user.fullName });
+      setItems((current) => current.map((entry) => entry.id === updated.id ? updated : entry));
+      setError(null);
+    } catch (updateError: unknown) {
+      setError(getErrorMessage(updateError));
+    }
+  };
+
   const deleteItem = async (item: DailyItem) => {
     try {
       if (actor === 'family') await familyApi.deleteCalendarItem(seniorId, item.id);
@@ -196,6 +213,9 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
         canManage={canManage(item)}
         onToggle={toggleTask}
         onEdit={(selected) => { setEditingItem(selected); setFormVisible(true); }}
+        onDelete={canManage(item) ? confirmDelete : undefined}
+        onTakeCharge={actor === 'family' ? (selected) => { void takeCharge(selected); } : undefined}
+        currentUserName={user?.fullName}
       />
     );
     return canManage(item) ? (
@@ -212,26 +232,54 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
 
   return (
     <Screen
-      reserveTabBarSpace={actor === 'senior'}
-      refreshControl={actor === 'senior' ? <RefreshControl refreshing={refreshing} onRefresh={() => {
+      reserveTabBarSpace={actor === 'senior' || embedded}
+      refreshControl={actor === 'senior' || embedded ? <RefreshControl refreshing={refreshing} onRefresh={() => {
         setRefreshing(true);
         void load().finally(() => setRefreshing(false));
       }} /> : undefined}
     >
-      {actor === 'senior' ? <AppText variant="small" color={colors.primary} style={styles.eyebrow}>AGENDA PARTAGÉ</AppText> : null}
-      <AppText variant={actor === 'senior' ? 'huge' : 'title'}>{actor === 'senior' ? 'Mon agenda' : `Planning${seniorName ? ` de ${seniorName}` : ''}`}</AppText>
-      <AppText color={colors.inkSoft}>{actor === 'senior'
-        ? 'Vos rendez-vous et tâches, partagés avec vos proches.'
-        : 'Les changements apparaissent aussi dans l’agenda de votre proche.'}</AppText>
-
-      {formVisible ? (
-        <CalendarEventForm key={editingItem?.id ?? `new-${selectedDate.toDateString()}`} initialItem={editingItem} initialDate={selectedDate} saving={saving} onSave={saveItem} onCancel={closeForm} />
-      ) : (
-        <Button label={`Ajouter le ${formatFrenchDate(selectedDate)}`} onPress={() => { setEditingItem(null); setFormVisible(true); }} />
+      {!embedded && (
+        <>
+          {actor === 'senior' ? <AppText variant="small" color={colors.primary} style={styles.eyebrow}>AGENDA PARTAGÉ</AppText> : null}
+          <AppText variant={actor === 'senior' ? 'huge' : 'title'}>{actor === 'senior' ? 'Mon agenda' : `Agenda${seniorName ? ` de ${seniorName}` : ''}`}</AppText>
+          <AppText color={colors.inkSoft}>{actor === 'senior'
+            ? 'Vos rendez-vous et tâches, partagés avec vos proches.'
+            : 'Les changements apparaissent aussi dans l’agenda de votre proche.'}</AppText>
+        </>
       )}
 
+      <Button label={`Ajouter le ${formatFrenchDate(selectedDate)}`} onPress={() => { setEditingItem(null); setFormVisible(true); }} />
+      <FormSheet
+        visible={formVisible}
+        title={editingItem ? 'Modifier l’élément' : 'Ajouter à l’agenda'}
+        onClose={closeForm}
+      >
+        {formVisible && (
+          <CalendarEventForm key={editingItem?.id ?? `new-${selectedDate.toDateString()}`} initialItem={editingItem} initialDate={selectedDate} saving={saving} onSave={saveItem} onCancel={closeForm} />
+        )}
+      </FormSheet>
+
       <ErrorText message={error} />
-      {actor === 'senior' ? (
+      {actor === 'family' && (
+        <View style={styles.viewToggle}>
+          {([['week', 'Semaine'], ['month', 'Mois']] as const).map(([value, label]) => {
+            const active = familyView === value;
+            return (
+              <Pressable
+                key={value}
+                accessibilityRole="button"
+                accessibilityLabel={`Vue ${label.toLocaleLowerCase('fr-FR')}`}
+                accessibilityState={{ selected: active }}
+                onPress={() => setFamilyView(value)}
+                style={[styles.viewPill, { backgroundColor: active ? colors.primary : colors.surface, borderColor: active ? colors.primary : colors.line }]}
+              >
+                <AppText variant="small" color={active ? colors.white : colors.ink} style={styles.viewPillText}>{label}</AppText>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      {actor === 'senior' || familyView === 'week' ? (
         <Card style={styles.weekCard}>
           <View style={styles.monthHeader}>
             <Pressable accessibilityRole="button" accessibilityLabel="Semaine précédente" onPress={() => changeWeek(-1)} style={styles.monthArrow}><ChevronLeft size={26} color={colors.primary} /></Pressable>
@@ -290,9 +338,34 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
       </Card>
       )}
 
-      <View style={styles.selectedDayHeading}><AppText variant="title" style={styles.heading}>{selectedDate.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</AppText><Pressable accessibilityRole="button" accessibilityLabel="Ajouter un élément à cette date" onPress={() => { setEditingItem(null); setFormVisible(true); }} style={[styles.addButton, { backgroundColor: colors.primary }]}><Plus size={21} color={colors.white} /></Pressable></View>
-      {selectedItems.length > 0 ? selectedItems.map(renderItem) : (
-        <Card style={styles.emptyCard}><CalendarDays size={25} color={colors.primary} /><AppText color={colors.inkSoft}>{loading ? 'Chargement de l’agenda…' : 'Rien de prévu ce jour-là. Ajoutez un rendez-vous ou une tâche.'}</AppText></Card>
+      {actor === 'family' && familyView === 'week' ? (
+        <>
+          {weekDays.map((date) => {
+            const dayItems = itemsByDay.get(getCalendarDayKey(date)) ?? [];
+            const isToday = isSameCalendarDay(date, new Date());
+            const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+            const label = isToday ? "Aujourd'hui"
+              : isSameCalendarDay(date, tomorrow) ? 'Demain'
+                : date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+            return (
+              <View key={date.toISOString()} style={styles.weekGroup}>
+                <AppText variant="title" style={styles.weekGroupTitle}>{label}</AppText>
+                {dayItems.length > 0 ? dayItems.map(renderItem) : (
+                  <AppText variant="small" color={colors.inkSoft}>
+                    {loading ? 'Chargement de l’agenda…' : 'Rien de prévu.'}
+                  </AppText>
+                )}
+              </View>
+            );
+          })}
+        </>
+      ) : (
+        <>
+          <View style={styles.selectedDayHeading}><AppText variant="title" style={styles.heading}>{selectedDate.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</AppText><Pressable accessibilityRole="button" accessibilityLabel="Ajouter un élément à cette date" onPress={() => { setEditingItem(null); setFormVisible(true); }} style={[styles.addButton, { backgroundColor: colors.primary }]}><Plus size={21} color={colors.white} /></Pressable></View>
+          {selectedItems.length > 0 ? selectedItems.map(renderItem) : (
+            <Card style={styles.emptyCard}><CalendarDays size={25} color={colors.primary} /><AppText color={colors.inkSoft}>{loading ? 'Chargement de l’agenda…' : 'Rien de prévu ce jour-là. Ajoutez un rendez-vous ou une tâche.'}</AppText></Card>
+          )}
+        </>
       )}
       {actor === 'senior' && <AppText variant="small" color={colors.inkSoft} style={styles.footer}>Les rendez-vous et tâches ajoutés ici sont visibles par les proches liés à votre compte.</AppText>}
       {formVisible && <View style={styles.bottomPad} />}
@@ -325,5 +398,10 @@ const styles = StyleSheet.create({
   weekdayLabel: { fontWeight: '700', textTransform: 'capitalize' },
   weekDayNumber: { fontWeight: '800' },
   footer: { marginTop: spacing.sm },
+  viewToggle: { flexDirection: 'row', gap: spacing.sm },
+  viewPill: { minHeight: 48, flex: 1, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: radius.pill },
+  viewPillText: { fontSize: 13.5, fontWeight: '600' },
+  weekGroup: { gap: spacing.sm },
+  weekGroupTitle: { textTransform: 'capitalize', marginTop: spacing.xs },
   bottomPad: { height: spacing.lg },
 });

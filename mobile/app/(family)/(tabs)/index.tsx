@@ -1,63 +1,68 @@
-import React, { useCallback, useState } from 'react';
-import { ActivityIndicator, Alert as NativeAlert, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import React, { useCallback, useMemo, useState } from 'react';
+import { Alert as NativeAlert, Linking, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { Screen, AppText, Button, Card, ErrorText } from '../../../src/components/ui';
+import { CalendarDays, Camera, Check, Mic, Phone, Plus } from 'lucide-react-native';
+import { Screen, AppText, Card } from '../../../src/components/ui';
 import { SeniorCard } from '../../../src/features/family/SeniorCard';
-import { familyApi, alertsApi } from '../../../src/api/endpoints';
+import { EmergencyPanel } from '../../../src/features/family/EmergencyPanel';
+import { EmptyCard, ErrorCard, LoadingCard, SeniorAvatar, SeniorChips, StatusPill } from '../../../src/features/family/FamilyUi';
+import { dayProgress, firstName, seniorStatus, synthesisSentence } from '../../../src/features/family/familyStatus';
+import { familyApi } from '../../../src/api/endpoints';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { SeniorSummary } from '../../../src/types';
 import { useAppearance } from '../../../src/context/AppearanceContext';
-import { spacing } from '../../../src/theme';
+import { useAuth } from '../../../src/context/AuthContext';
+import { radius, spacing } from '../../../src/theme';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 
-/** Tableau de bord FAMILLE : l'état de chaque proche, mis à jour en temps réel. */
-export default function FamilyHome() {
+/** Aujourd'hui : répondre en 3 secondes à « est-ce que tout va bien ? ». */
+export default function FamilyToday() {
     const { colors } = useAppearance();
-    const { width } = useWindowDimensions();
+    const { user } = useAuth();
     const [items, setItems] = useState<SeniorSummary[] | null>(null);
+    const [selectedId, setSelectedId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
         try {
-            setItems(await familyApi.listSeniors());
+            const summaries = await familyApi.listSeniors();
+            setItems(summaries);
+            setSelectedId((current) =>
+                summaries.some((s) => s.senior.id === current)
+                    ? current
+                    : [...summaries].sort((a, b) => seniorStatus(a).rank - seniorStatus(b).rank)[0]?.senior.id ?? null,
+            );
             setError(null);
-        } catch (error: unknown) {
-            setError(getErrorMessage(error));
+        } catch (loadError: unknown) {
+            setError(getErrorMessage(loadError));
         }
     }, []);
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
-
-    // Temps réel : on recharge le tableau de bord à chaque évènement + pop-up pour les urgences
     useRealtime({
         [RealtimeEvents.CHECKIN_CREATED]: () => { void load(); },
         [RealtimeEvents.CHECKIN_DELETED]: () => { void load(); },
         [RealtimeEvents.DAILY_ITEM_UPDATED]: () => { void load(); },
         [RealtimeEvents.ALERT_RESOLVED]: () => { void load(); },
+        [RealtimeEvents.ALERT_UPDATED]: () => { void load(); },
         [RealtimeEvents.ALERT_CREATED]: (p) => {
             void load();
             NativeAlert.alert('URGENCE', `${p.seniorName ?? 'Un proche'} a déclenché une alerte.`);
         },
     });
 
-    const resolve = async (alertId: string) => {
-        try {
-            await alertsApi.resolve(alertId);
-            void load();
-        } catch (error: unknown) {
-            setError(getErrorMessage(error));
-        }
-    };
+    const sorted = useMemo(
+        () => [...(items ?? [])].sort((a, b) => seniorStatus(a).rank - seniorStatus(b).rank),
+        [items],
+    );
+    const selected = sorted.find((s) => s.senior.id === selectedId) ?? sorted[0] ?? null;
+    const others = sorted.filter((s) => s.senior.id !== selected?.senior.id);
+    const todayLabel = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
 
-    const columns = width >= 760 ? 2 : 1;
-    const rows = items ? Array.from({ length: Math.ceil(items.length / columns) }, (_, index) => items.slice(index * columns, (index + 1) * columns)) : [];
-    const urgentCount = items?.filter(({ activeAlert }) => activeAlert !== null).length ?? 0;
-    const needsFollowUpCount = items?.filter(({ activeAlert, checkedInToday, lastCheckIn }) =>
-        !activeAlert && (!checkedInToday || lastCheckIn?.status === 'NOT_GREAT'),
-    ).length ?? 0;
-    const allGoodCount = items ? items.length - urgentCount - needsFollowUpCount : 0;
+    const openSenior = (summary: SeniorSummary) =>
+        router.push({ pathname: '/senior/[id]', params: { id: summary.senior.id, name: summary.senior.fullName } });
 
     return (
         <Screen
@@ -66,84 +71,245 @@ export default function FamilyHome() {
                 <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
             }
         >
-            <ErrorText message={error} />
-
             <View style={styles.header}>
                 <View style={styles.heading}>
-                    <AppText variant="small" color={colors.primary} style={styles.eyebrow}>ESPACE FAMILLE</AppText>
-                    <AppText variant="huge">Bonjour</AppText>
-                    <AppText color={colors.inkSoft}>Voici les nouvelles de vos proches.</AppText>
+                    <AppText variant="small" color={colors.inkSoft} style={styles.date}>{todayLabel}</AppText>
+                    <AppText variant="huge">Bonjour{user ? ` ${firstName(user.fullName)}` : ''}</AppText>
+                    {items && items.length > 0 && (
+                        <AppText color={colors.inkSoft}>{synthesisSentence(items)}</AppText>
+                    )}
                 </View>
-                <Button label="+ Ajouter un proche" onPress={() => router.push('/add-senior')} />
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Ajouter un proche"
+                    onPress={() => router.push('/add-senior')}
+                    style={({ pressed }) => [styles.addButton, { backgroundColor: colors.primary, opacity: pressed ? 0.75 : 1 }]}
+                >
+                    <Plus size={22} color={colors.white} />
+                </Pressable>
             </View>
 
-            {items && items.length > 0 && (
+            {items === null && !error && <LoadingCard label="Je récupère les nouvelles de vos proches…" />}
+            {error && items === null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+            {error && items !== null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+
+            {items?.length === 0 && (
+                <EmptyCard
+                    title="Aucun proche suivi pour l'instant"
+                    detail="Demandez à votre proche le code affiché sur son écran, puis ajoutez-le ici. Vous recevrez ensuite ses nouvelles chaque jour."
+                    actionLabel="Ajouter un proche"
+                    onAction={() => router.push('/add-senior')}
+                />
+            )}
+
+            {selected && (
                 <>
-                    <View style={styles.overview}>
-                        <StatusSummary value={allGoodCount} label="Tout va bien" tone="ok" />
-                        <StatusSummary value={needsFollowUpCount} label="À suivre" tone="warn" />
-                        <StatusSummary value={urgentCount} label="Urgences" tone="danger" />
-                    </View>
-                    <View style={styles.sectionHeading}>
-                        <View>
-                            <AppText variant="title">Vos proches</AppText>
-                            <AppText variant="small" color={colors.inkSoft}>{items.length} {items.length > 1 ? 'personnes suivies' : 'personne suivie'}</AppText>
-                        </View>
-                    </View>
+                    <SeniorChips summaries={sorted} selectedId={selected.senior.id} onSelect={setSelectedId} />
+                    {selected.activeAlert ? (
+                        <EmergencyPanel summary={selected} currentUserId={user?.id} onChanged={() => { void load(); }} />
+                    ) : (
+                        <StatusCard summary={selected} onOpen={() => openSenior(selected)} />
+                    )}
+                    <QuickActions summary={selected} />
+                    <DayTimeline summary={selected} onOpen={() => openSenior(selected)} />
                 </>
             )}
 
-            {items === null && !error && <ActivityIndicator color={colors.primary} />}
-            {items?.length === 0 && (
-                <Card style={styles.emptyState}>
-                    <AppText variant="title">Aucun proche suivi</AppText>
-                    <AppText>Demandez à votre proche le code affiché sur son écran, puis ajoutez-le ici.</AppText>
-                    <Button label="Ajouter un proche" onPress={() => router.push('/add-senior')} />
-                </Card>
-            )}
-
-            {rows.map((row, rowIndex) => (
-                <View key={`row-${rowIndex}`} style={columns === 2 ? styles.gridRow : undefined}>
-                    {row.map((s) => (
-                        <SeniorCard
-                            key={s.senior.id}
-                            summary={s}
-                            onOpen={() => router.push({ pathname: '/senior/[id]', params: { id: s.senior.id, name: s.senior.fullName } })}
-                            onServices={() => router.push({ pathname: '/senior/[id]/services', params: { id: s.senior.id, name: s.senior.fullName } })}
-                            onResolveAlert={resolve}
-                            onManageDay={() => router.push({ pathname: '/senior/[id]/day-plan', params: { id: s.senior.id, name: s.senior.fullName } })}
-                            style={columns === 2 ? styles.gridCard : undefined}
-                        />
+            {others.length > 0 && (
+                <>
+                    <AppText variant="title" style={styles.sectionTitle}>Vos autres proches</AppText>
+                    {others.map((summary) => (
+                        <SeniorCard key={summary.senior.id} summary={summary} onOpen={() => openSenior(summary)} />
                     ))}
-                </View>
-            ))}
-
+                </>
+            )}
         </Screen>
     );
 }
 
-function StatusSummary({ value, label, tone }: { readonly value: number; readonly label: string; readonly tone: 'ok' | 'warn' | 'danger' }) {
+function StatusCard({ summary, onOpen }: { readonly summary: SeniorSummary; readonly onOpen: () => void }) {
     const { colors } = useAppearance();
-    const color = tone === 'ok' ? colors.ok : tone === 'warn' ? colors.warn : colors.danger;
-    const backgroundColor = tone === 'ok' ? colors.okSoft : tone === 'warn' ? colors.warnSoft : colors.dangerSoft;
-
+    const status = seniorStatus(summary);
+    const progress = dayProgress(summary);
+    const background = status.level === 'calm' ? colors.okSoft
+        : status.level === 'concern' ? colors.accentRoseSoft : colors.warnSoft;
     return (
-        <View style={[styles.statusSummary, { backgroundColor, borderColor: colors.line }]}>
-            <AppText variant="title" color={color} style={styles.statusValue}>{value}</AppText>
-            <AppText variant="small" color={colors.inkSoft}>{label}</AppText>
+        <Card style={[styles.statusCard, { backgroundColor: background, borderColor: colors.line }]}>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Ouvrir la fiche de ${summary.senior.fullName}`}
+                onPress={onOpen}
+                style={({ pressed }) => [styles.statusRow, pressed && styles.pressed]}
+            >
+                <SeniorAvatar
+                    seniorId={summary.senior.id}
+                    fullName={summary.senior.fullName}
+                    profilePhotoUpdatedAt={summary.senior.profilePhotoUpdatedAt}
+                    size={60}
+                />
+                <View style={styles.statusText}>
+                    <AppText variant="title">{status.title}</AppText>
+                    <AppText variant="small" color={colors.inkSoft}>{status.detail}</AppText>
+                </View>
+                <StatusPill summary={summary} />
+            </Pressable>
+            <View style={styles.progressRow}>
+                {progress.map((slot) => (
+                    <View
+                        key={slot.label}
+                        style={[
+                            styles.progressSlot,
+                            {
+                                backgroundColor: slot.done ? colors.surface : 'transparent',
+                                borderColor: slot.done ? colors.ok : colors.line,
+                            },
+                        ]}
+                    >
+                        {slot.done
+                            ? <Check size={15} color={colors.ok} />
+                            : <View style={[styles.progressDot, { backgroundColor: colors.line }]} />}
+                        <AppText variant="small" color={slot.done ? colors.ok : colors.inkSoft} style={styles.progressLabel}>
+                            {slot.label}{slot.time ? ` · ${slot.time}` : ''}
+                        </AppText>
+                    </View>
+                ))}
+            </View>
+        </Card>
+    );
+}
+
+function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
+    const { colors } = useAppearance();
+    const name = firstName(summary.senior.fullName);
+    const actions = [
+        {
+            label: 'Appeler',
+            icon: <Phone size={20} color={colors.accentTeal} />,
+            bg: colors.accentTealSoft,
+            disabled: !summary.senior.phone,
+            hint: summary.senior.phone ? `Appeler ${name}` : `Numéro de ${name} non renseigné`,
+            onPress: () => { if (summary.senior.phone) void Linking.openURL(`tel:${summary.senior.phone}`).catch(() => undefined); },
+        },
+        {
+            label: 'Vocal',
+            icon: <Mic size={20} color={colors.accentGreen} />,
+            bg: colors.accentGreenSoft,
+            hint: `Écouter les messages vocaux de ${name}`,
+            onPress: () => router.push({ pathname: '/senior/[id]', params: { id: summary.senior.id, name: summary.senior.fullName } }),
+        },
+        {
+            label: 'Photo',
+            icon: <Camera size={20} color={colors.accentRose} />,
+            bg: colors.accentRoseSoft,
+            hint: `Envoyer une photo à ${name}`,
+            onPress: () => router.push({ pathname: '/senior/[id]/photos', params: { id: summary.senior.id, name: summary.senior.fullName } }),
+        },
+        {
+            label: 'Agenda',
+            icon: <CalendarDays size={20} color={colors.accentAmber} />,
+            bg: colors.accentAmberSoft,
+            hint: `Voir l'agenda de ${name}`,
+            onPress: () => router.push({ pathname: '/senior/[id]/day-plan', params: { id: summary.senior.id, name: summary.senior.fullName } }),
+        },
+    ];
+    return (
+        <View style={styles.actions}>
+            {actions.map((action) => (
+                <Pressable
+                    key={action.label}
+                    accessibilityRole="button"
+                    accessibilityLabel={action.hint}
+                    accessibilityState={{ disabled: Boolean(action.disabled) }}
+                    disabled={action.disabled}
+                    onPress={action.onPress}
+                    style={({ pressed }) => [
+                        styles.actionTile,
+                        { backgroundColor: colors.surface, borderColor: colors.line, opacity: action.disabled ? 0.45 : pressed ? 0.72 : 1 },
+                    ]}
+                >
+                    <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>{action.icon}</View>
+                    <AppText variant="small" style={styles.actionLabel}>{action.label}</AppText>
+                </Pressable>
+            ))}
         </View>
     );
 }
 
+function DayTimeline({ summary, onOpen }: { readonly summary: SeniorSummary; readonly onOpen: () => void }) {
+    const { colors } = useAppearance();
+    const lines: { key: string; text: string; detail?: string }[] = [];
+    if (summary.lastCheckIn) {
+        lines.push({
+            key: 'checkin',
+            text: summary.lastCheckIn.status === 'OK' ? 'Pointage « Je vais bien »' : 'Pointage « Pas très en forme »',
+            detail: `${new Date(summary.lastCheckIn.createdAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })}${summary.lastCheckIn.note ? ` · ${summary.lastCheckIn.note}` : ''}`,
+        });
+    }
+    summary.tasksToday.slice(0, 2).forEach((task) => lines.push({
+        key: task.id,
+        text: task.completed ? `Fait : ${task.title}` : `À faire : ${task.title}`,
+        detail: new Date(task.scheduledAt).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' }),
+    }));
+    const nextAppointment = summary.upcomingAppointments[0];
+    if (nextAppointment) {
+        lines.push({
+            key: nextAppointment.id,
+            text: `Rendez-vous : ${nextAppointment.title}`,
+            detail: new Date(nextAppointment.scheduledAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }),
+        });
+    }
+    return (
+        <Card style={styles.timelineCard}>
+            <View style={styles.timelineHeader}>
+                <AppText variant="title">Sa journée</AppText>
+                <Pressable accessibilityRole="button" accessibilityLabel="Tout voir dans la fiche" onPress={onOpen} style={styles.seeAll}>
+                    <AppText variant="small" color={colors.primary} style={styles.seeAllText}>Tout voir</AppText>
+                </Pressable>
+            </View>
+            {lines.length === 0 ? (
+                <AppText variant="small" color={colors.inkSoft}>Tout est calme aujourd'hui. Rien de prévu pour le moment.</AppText>
+            ) : lines.slice(0, 3).map((line) => (
+                <View key={line.key} style={styles.timelineRow}>
+                    <View style={[styles.timelineDot, { backgroundColor: colors.primary }]} />
+                    <View style={styles.timelineText}>
+                        <AppText variant="small" color={colors.ink}>{line.text}</AppText>
+                        {line.detail ? <AppText variant="small" color={colors.inkSoft}>{line.detail}</AppText> : null}
+                    </View>
+                </View>
+            ))}
+        </Card>
+    );
+}
+
 const styles = StyleSheet.create({
-    header: { gap: spacing.md, paddingBottom: spacing.sm },
-    heading: { gap: spacing.xs },
-    eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
-    overview: { flexDirection: 'row', gap: spacing.sm },
-    statusSummary: { flex: 1, minHeight: 76, justifyContent: 'center', gap: 2, paddingHorizontal: spacing.sm, borderWidth: 1, borderRadius: 14 },
-    statusValue: { fontSize: 24, lineHeight: 29, fontWeight: '700' },
-    sectionHeading: { paddingTop: spacing.xs },
-    emptyState: { gap: spacing.md, paddingVertical: spacing.lg },
-    gridRow: { flexDirection: 'row', alignItems: 'stretch', gap: spacing.md },
-    gridCard: { flex: 1 },
+    header: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
+    heading: { flex: 1, gap: 4 },
+    date: { textTransform: 'capitalize', fontWeight: '600' },
+    addButton: { width: 48, height: 48, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+    sectionTitle: { marginTop: spacing.sm },
+    statusCard: { gap: spacing.md },
+    statusRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
+    statusText: { flex: 1, gap: 3 },
+    pressed: { opacity: 0.72 },
+    progressRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+    progressSlot: {
+        minHeight: 40, flexDirection: 'row', alignItems: 'center', gap: 6,
+        paddingHorizontal: 12, borderWidth: 1, borderRadius: radius.pill,
+    },
+    progressDot: { width: 8, height: 8, borderRadius: 4 },
+    progressLabel: { fontSize: 12.5, fontWeight: '600' },
+    actions: { flexDirection: 'row', gap: spacing.sm },
+    actionTile: {
+        flex: 1, minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 8,
+        borderWidth: 1, borderRadius: radius.card, paddingVertical: 12,
+    },
+    actionIcon: { width: 44, height: 44, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
+    actionLabel: { fontSize: 13.5, fontWeight: '600' },
+    timelineCard: { gap: spacing.sm },
+    timelineHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    seeAll: { minHeight: 48, justifyContent: 'center', paddingHorizontal: 8 },
+    seeAllText: { fontSize: 13.5, fontWeight: '600' },
+    timelineRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 10 },
+    timelineDot: { width: 8, height: 8, borderRadius: 4, marginTop: 7 },
+    timelineText: { flex: 1, gap: 1 },
 });

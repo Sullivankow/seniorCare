@@ -54,6 +54,7 @@ export class UsersService {
       user.email = email;
     }
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
+    if (dto.phone !== undefined) user.phone = dto.phone?.trim() || null;
 
     try {
       return this.toPublicProfile(await this.repo.save(user));
@@ -273,6 +274,7 @@ export class UsersService {
       role: user.role,
       inviteCode: user.inviteCode,
       inviteCodeExpiresAt: user.inviteCodeExpiresAt,
+      phone: user.phone,
       profilePhotoUpdatedAt: user.profilePhotoUpdatedAt,
     };
   }

@@ -9,9 +9,10 @@ import { AccountMenu } from './AccountMenu';
 
 interface Props {
     readonly children: React.ReactNode;
+    readonly headerShown?: boolean;
 }
 
-export function FloatingTabs({ children }: Props) {
+export function FloatingTabs({ children, headerShown = true }: Props) {
     const { colors, mode } = useAppearance();
     const density = useInterfaceDensity();
     const insets = useSafeAreaInsets();
@@ -19,8 +20,8 @@ export function FloatingTabs({ children }: Props) {
     return (
         <Tabs
             screenOptions={{
-                headerShown: true,
-                headerLeft: () => <AccountMenu alignment="start" />,
+                headerShown,
+                headerLeft: headerShown ? () => <AccountMenu alignment="start" /> : undefined,
                 headerStyle: { backgroundColor: colors.bg },
                 headerShadowVisible: false,
                 headerTitleStyle: { color: colors.ink, fontSize: 18, fontWeight: '700' },

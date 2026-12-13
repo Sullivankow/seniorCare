@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { useAppearance } from '../../context/AppearanceContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 
 const PRESETS = [
   { label: 'Matin', time: '08:00' },
@@ -87,8 +87,8 @@ const styles = StyleSheet.create({
   form: { gap: spacing.sm },
   label: { fontWeight: '700' },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
-  chip: { borderWidth: 1, borderRadius: 999, paddingVertical: 9, paddingHorizontal: 12 },
+  chip: { minHeight: 48, justifyContent: 'center', borderWidth: 1, borderRadius: radius.pill, paddingHorizontal: 14 },
   customRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.sm },
   customInput: { flex: 1 },
-  addTime: { minHeight: 52, borderWidth: 1, borderRadius: 12, justifyContent: 'center', paddingHorizontal: 12 },
+  addTime: { minHeight: 52, borderWidth: 1, borderRadius: radius.button, justifyContent: 'center', paddingHorizontal: 14 },
 });

@@ -39,8 +39,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
   },
   inputWithAccessory: { paddingRight: 64 },
-  familyInput: { minHeight: 48, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 14 },
-  familyInputWithAccessory: { paddingRight: 56 },
+  familyInput: { minHeight: 52, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: 16 },
+  familyInputWithAccessory: { paddingRight: 60 },
   rightAccessory: {
     position: 'absolute',
     right: 0,
@@ -49,5 +49,5 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  familyRightAccessory: { width: 48, height: 48 },
+  familyRightAccessory: { width: 52, height: 52 },
 });

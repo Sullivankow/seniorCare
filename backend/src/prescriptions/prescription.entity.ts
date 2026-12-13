@@ -11,5 +11,7 @@ export class Prescription {
   @Column({ type: "varchar", length: 255, unique: true }) storageKey: string;
   @Column({ type: "varchar", length: 50 }) mimeType: string;
   @Column("int") fileSizeBytes: number;
+  /** Date de renouvellement prévue, si la famille la connaît. */
+  @Column({ type: "date", nullable: true }) renewalDate: string | null;
   @CreateDateColumn() createdAt: Date;
 }

@@ -67,9 +67,9 @@ export function SwipeToDelete({ children, disabled, accessibilityLabel, onDelete
                 accessibilityLabel={accessibilityLabel}
                 disabled={disabled}
                 onPress={deleteFromCard}
-                style={[styles.swipeDeleteAction, { backgroundColor: colors.danger }]}
+                style={[styles.swipeDeleteAction, { backgroundColor: colors.dangerSoft }]}
             >
-                <Trash2 size={22} color={colors.white} />
+                <Trash2 size={22} color={colors.danger} />
             </Pressable>
             <Animated.View
                 {...panResponder.panHandlers}
