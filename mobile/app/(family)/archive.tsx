@@ -1,18 +1,18 @@
 import React, { useCallback, useState } from 'react';
-import { Alert as NativeAlert, Platform, StyleSheet, View } from 'react-native';
+import { Alert as NativeAlert, Platform, RefreshControl, StyleSheet, View } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { CircleCheck } from 'lucide-react-native';
-import { AppText, Card, Screen } from '../../../src/components/ui';
-import { familyApi } from '../../../src/api/endpoints';
-import { RealtimeEvents } from '../../../src/api/events';
-import { ArchivedAlert } from '../../../src/types';
-import { useAppearance } from '../../../src/context/AppearanceContext';
-import { useRealtime } from '../../../src/hooks/useRealtime';
-import { AlertLocationButton } from '../../../src/features/family/AlertLocationButton';
-import { EmptyCard, ErrorCard, LoadingCard, QuietDeleteButton } from '../../../src/features/family/FamilyUi';
-import { formatDateTime } from '../../../src/utils/time';
-import { getErrorMessage } from '../../../src/utils/errorMessage';
-import { spacing } from '../../../src/theme';
+import { AppText, Card, Screen } from '../../src/components/ui';
+import { familyApi } from '../../src/api/endpoints';
+import { RealtimeEvents } from '../../src/api/events';
+import { ArchivedAlert } from '../../src/types';
+import { useAppearance } from '../../src/context/AppearanceContext';
+import { useRealtime } from '../../src/hooks/useRealtime';
+import { AlertLocationButton } from '../../src/features/family/AlertLocationButton';
+import { EmptyCard, ErrorCard, LoadingCard, QuietDeleteButton } from '../../src/features/family/FamilyUi';
+import { formatDateTime } from '../../src/utils/time';
+import { getErrorMessage } from '../../src/utils/errorMessage';
+import { spacing } from '../../src/theme';
 
 /** Urgences passées : clôture racontée, suppression visible sans swipe obligatoire. */
 export default function FamilyArchive() {
@@ -20,13 +20,17 @@ export default function FamilyArchive() {
     const [alerts, setAlerts] = useState<ArchivedAlert[] | null>(null);
     const [deletingId, setDeletingId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
+        setRefreshing(true);
         try {
             setAlerts(await familyApi.archivedAlerts());
             setError(null);
         } catch (loadError: unknown) {
             setError(getErrorMessage(loadError));
+        } finally {
+            setRefreshing(false);
         }
     }, []);
 
@@ -62,7 +66,16 @@ export default function FamilyArchive() {
     };
 
     return (
-        <Screen reserveTabBarSpace>
+        <Screen
+            reserveTabBarSpace
+            refreshControl={
+                <RefreshControl
+                    refreshing={refreshing}
+                    onRefresh={() => { void load(); }}
+                    tintColor={colors.primary}
+                />
+            }
+        >
             <View style={styles.heading}>
                 <AppText variant="huge">Urgences passées</AppText>
                 <AppText color={colors.inkSoft}>Les SOS clôturés, avec qui s'en est occupé.</AppText>

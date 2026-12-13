@@ -25,6 +25,8 @@ export default function FamilyLayout() {
         }}
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="alerts" options={{ title: 'Alertes', headerRight: () => null }} />
+        <Stack.Screen name="archive" options={{ title: 'Urgences passées', headerRight: () => null }} />
         <Stack.Screen name="profile" options={{ title: 'Mon profil', headerRight: () => null }} />
         <Stack.Screen name="settings" options={{ title: 'Réglages', headerRight: () => null }} />
         <Stack.Screen name="settings-pages" options={{ headerShown: false, headerRight: () => null }} />

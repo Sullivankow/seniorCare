@@ -31,6 +31,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     public status: number,
+    /** Délai serveur avant nouvel essai, en secondes (Retry-After). */
+    public retryAfterSeconds?: number,
   ) {
     super(message);
   }
@@ -53,9 +55,22 @@ async function parseResponse<T>(response: Response): Promise<T> {
     const message = Array.isArray(data?.message)
       ? data.message.join("\n")
       : data?.message;
-    throw new ApiError(message ?? "Une erreur est survenue.", response.status);
+    const retryAfter = response.headers.get('Retry-After');
+    const retryAfterSeconds = retryAfter
+      ? parseRetryAfter(retryAfter)
+      : undefined;
+    throw new ApiError(message ?? "Une erreur est survenue.", response.status, retryAfterSeconds);
   }
   return data as T;
+}
+
+/** Retry-After accepte un nombre de secondes ou une date HTTP. */
+function parseRetryAfter(value: string): number | undefined {
+  const seconds = Number(value);
+  if (Number.isFinite(seconds)) return Math.max(0, Math.ceil(seconds));
+  const timestamp = Date.parse(value);
+  if (!Number.isFinite(timestamp)) return undefined;
+  return Math.max(0, Math.ceil((timestamp - Date.now()) / 1000));
 }
 
 /**

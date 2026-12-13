@@ -1,26 +1,26 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { CircleCheck, Phone } from 'lucide-react-native';
-import { AppText, Button, Card, Screen } from '../../../src/components/ui';
-import { familyApi } from '../../../src/api/endpoints';
-import { EmergencyPanel } from '../../../src/features/family/EmergencyPanel';
-import { EmptyCard, ErrorCard, LoadingCard, SeniorAvatar } from '../../../src/features/family/FamilyUi';
-import { firstName, seniorStatus } from '../../../src/features/family/familyStatus';
-import { useRealtime } from '../../../src/hooks/useRealtime';
-import { RealtimeEvents } from '../../../src/api/events';
-import { SeniorSummary } from '../../../src/types';
-import { useAppearance } from '../../../src/context/AppearanceContext';
-import { useAuth } from '../../../src/context/AuthContext';
-import { radius, spacing } from '../../../src/theme';
-import { getErrorMessage } from '../../../src/utils/errorMessage';
-import { toTelUrl } from '../../../src/utils/phone';
+import { ArrowLeft, CircleCheck, Phone } from 'lucide-react-native';
+import { AppText, Button, Card, Screen } from '../../components/ui';
+import { familyApi } from '../../api/endpoints';
+import { EmergencyPanel } from './EmergencyPanel';
+import { EmptyCard, ErrorCard, LoadingCard, SeniorAvatar } from './FamilyUi';
+import { firstName, seniorStatus } from './familyStatus';
+import { useRealtime } from '../../hooks/useRealtime';
+import { RealtimeEvents } from '../../api/events';
+import { SeniorSummary } from '../../types';
+import { useAppearance } from '../../context/AppearanceContext';
+import { useAuth } from '../../context/AuthContext';
+import { radius, spacing } from '../../theme';
+import { getErrorMessage } from '../../utils/errorMessage';
+import { toTelUrl } from '../../utils/phone';
 
 /**
  * Alertes graduées : urgent (SOS, rouge) → préoccupant (orange doux, appeler)
  * → à surveiller (ambre) → serein (vert doux). Chaque alerte dit quoi faire.
  */
-export default function FamilyAlerts() {
+export function FamilyAlertsScreen({ onBack }: { readonly onBack?: () => void }) {
     const { colors } = useAppearance();
     const { user } = useAuth();
     const [seniors, setSeniors] = useState<SeniorSummary[] | null>(null);
@@ -43,27 +43,47 @@ export default function FamilyAlerts() {
         [RealtimeEvents.ALERT_UPDATED]: () => { void load(); },
     });
 
-    const sorted = [...(seniors ?? [])].sort((a, b) => seniorStatus(a).rank - seniorStatus(b).rank);
-    const urgent = sorted.filter((s) => s.activeAlert);
-    const others = sorted.filter((s) => !s.activeAlert);
-    const attention = others.filter((s) => seniorStatus(s).level !== 'calm');
-    const calm = others.filter((s) => seniorStatus(s).level === 'calm');
+    // Évalue le statut une seule fois par proche, puis réutilise le résultat
+    // pour le tri, les groupes et le rendu des cartes.
+    const statusEntries = useMemo(() => (seniors ?? [])
+        .map((summary) => ({ summary, status: seniorStatus(summary) }))
+        .sort((a, b) => a.status.rank - b.status.rank), [seniors]);
+    const urgent = statusEntries.filter(({ summary }) => Boolean(summary.activeAlert));
+    const attention = statusEntries.filter(({ summary, status }) => !summary.activeAlert && status.level !== 'calm');
+    const calm = statusEntries.filter(({ summary, status }) => !summary.activeAlert && status.level === 'calm');
+    const noActiveAlerts = (seniors?.length ?? 0) > 0 && urgent.length === 0 && attention.length === 0;
 
     return (
         <Screen reserveTabBarSpace>
+            {onBack && (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Retour à Plus"
+                    onPress={onBack}
+                    style={styles.backButton}
+                >
+                    <ArrowLeft size={18} color={colors.primary} />
+                    <AppText color={colors.primary}>Retour à Plus</AppText>
+                </Pressable>
+            )}
             <View style={styles.heading}>
                 <AppText variant="huge">Alertes</AppText>
                 <AppText color={colors.inkSoft}>
                     {urgent.length > 0
                         ? 'Une urgence est en cours : agissez depuis le panneau ci-dessous.'
-                        : 'Du plus urgent au plus serein. Le rouge ne sert qu\'au SOS.'}
+                        : noActiveAlerts
+                            ? 'Aucune alerte en cours.'
+                            : 'Du plus urgent au plus serein. Le rouge ne sert qu\'au SOS.'}
                 </AppText>
             </View>
 
             {seniors === null && !error && <LoadingCard label="Je vérifie les alertes de vos proches…" />}
             {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
 
-            {urgent.map((summary) => (
+            {urgent.length > 0 && (
+                <AppText variant="title">SOS en cours · {urgent.length}</AppText>
+            )}
+            {urgent.map(({ summary }) => (
                 <EmergencyPanel
                     key={summary.senior.id}
                     summary={summary}
@@ -72,8 +92,10 @@ export default function FamilyAlerts() {
                 />
             ))}
 
-            {attention.map((summary) => {
-                const status = seniorStatus(summary);
+            {attention.length > 0 && (
+                <AppText variant="title">À surveiller · {attention.length}</AppText>
+            )}
+            {attention.map(({ summary, status }) => {
                 const background = status.level === 'concern' ? colors.accentRoseSoft : colors.warnSoft;
                 const foreground = status.level === 'concern' ? colors.accentRose : colors.warn;
                 return (
@@ -124,21 +146,19 @@ export default function FamilyAlerts() {
                 );
             })}
 
-            {seniors && urgent.length === 0 && attention.length === 0 && (
+            {noActiveAlerts && (
                 <Card style={styles.calmCard}>
                     <CircleCheck size={30} color={colors.ok} />
-                    <AppText variant="title">Tout est calme</AppText>
+                    <AppText variant="title">Tout va bien</AppText>
                     <AppText variant="small" color={colors.inkSoft} center>
-                        {calm.length > 0
-                            ? calm.map((s) => seniorStatus(s).detail).join(' · ')
-                            : 'Aucune alerte active pour le moment.'}
+                        Aucune alerte en cours pour le moment.
                     </AppText>
                 </Card>
             )}
 
             {calm.length > 0 && (urgent.length > 0 || attention.length > 0) && (
                 <AppText variant="small" color={colors.inkSoft}>
-                    Serein : {calm.map((s) => `${firstName(s.senior.fullName)} va bien`).join(', ')}.
+                    Sereins : {calm.map(({ summary }) => `${firstName(summary.senior.fullName)} va bien`).join(', ')}.
                 </AppText>
             )}
 
@@ -161,6 +181,7 @@ export default function FamilyAlerts() {
 
 const styles = StyleSheet.create({
     heading: { gap: 4 },
+    backButton: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
     alertCard: { gap: spacing.md },
     alertRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 12 },
     alertText: { flex: 1, gap: 3 },

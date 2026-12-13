@@ -15,6 +15,7 @@ import { RealtimeEvents } from '../../../src/api/events';
 import { SeniorAvatar } from '../../../src/features/family/FamilyUi';
 import { StatusPill } from '../../../src/features/family/FamilyUi';
 import { firstName } from '../../../src/features/family/familyStatus';
+import { FamilyAlertsScreen } from '../../../src/features/family/FamilyAlertsScreen';
 import { radius, spacing } from '../../../src/theme';
 
 /** Plus : alertes, urgences passées, santé, compte. Tout reste accessible sans encombrer les onglets. */
@@ -22,6 +23,7 @@ export default function FamilyMoreTab() {
     const { colors } = useAppearance();
     const { user, signOut } = useAuth();
     const [seniors, setSeniors] = useState<SeniorSummary[]>([]);
+    const [showAlerts, setShowAlerts] = useState(false);
 
     const load = useCallback(async () => {
         try { setSeniors(await familyApi.listSeniors()); } catch { /* repère seulement */ }
@@ -35,6 +37,11 @@ export default function FamilyMoreTab() {
     });
 
     const urgent = seniors.filter((s) => s.activeAlert);
+
+    // Keep Alertes inside the Plus tab so its entry works without a cross-tab route.
+    if (showAlerts) {
+        return <FamilyAlertsScreen onBack={() => setShowAlerts(false)} />;
+    }
 
     return (
         <Screen reserveTabBarSpace>
@@ -50,7 +57,7 @@ export default function FamilyMoreTab() {
                     key={summary.senior.id}
                     accessibilityRole="button"
                     accessibilityLabel={`Urgence en cours pour ${summary.senior.fullName}, ouvrir le mode urgence`}
-                    onPress={() => router.push('/(family)/(tabs)/alerts')}
+                    onPress={() => setShowAlerts(true)}
                     style={({ pressed }) => [styles.urgentBanner, { backgroundColor: colors.danger, opacity: pressed ? 0.8 : 1 }]}
                 >
                     <Siren size={22} color={colors.white} />
@@ -71,14 +78,14 @@ export default function FamilyMoreTab() {
                     title="Alertes"
                     detail="Urgences et signaux à surveiller, gradués"
                     badge={urgent.length > 0 ? urgent.length : undefined}
-                    onPress={() => router.push('/(family)/(tabs)/alerts')}
+                    onPress={() => setShowAlerts(true)}
                 />
                 <MenuRow
                     icon={<Archive size={20} color={colors.accentTeal} />}
                     iconBg={colors.accentTealSoft}
                     title="Urgences passées"
                     detail="SOS clôturés et prises en charge"
-                    onPress={() => router.push('/(family)/(tabs)/archive')}
+                    onPress={() => router.push('/archive')}
                 />
                 <MenuRow
                     icon={<UserPlus size={20} color={colors.accentGreen} />}

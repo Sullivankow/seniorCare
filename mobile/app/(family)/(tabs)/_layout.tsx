@@ -42,9 +42,7 @@ export default function FamilyTabsLayout() {
                     tabBarBadgeStyle: { backgroundColor: colors.danger, color: colors.white, fontSize: 11, fontWeight: '700' },
                 }}
             />
-            {/* Anciennes routes conservées hors barre : alertes graduées, urgences passées, album. */}
-            <Tabs.Screen name="alerts" options={{ href: null, title: 'Alertes' }} />
-            <Tabs.Screen name="archive" options={{ href: null, title: 'Urgences passées' }} />
+            {/* Routes secondaires conservées hors barre de navigation. */}
             <Tabs.Screen name="photos" options={{ href: null, title: 'Photos' }} />
         </FloatingTabs>
     );

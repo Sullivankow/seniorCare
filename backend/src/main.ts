@@ -13,7 +13,9 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   app.setGlobalPrefix("api");
-  app.enableCors(); // Autorise l'app mobile (à restreindre en production)
+  app.enableCors({
+    exposedHeaders: ["Retry-After"], // Le client web peut lire le délai de déblocage.
+  }); // Autorise l'app mobile (à restreindre en production)
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true, // supprime les champs non déclarés dans les DTO

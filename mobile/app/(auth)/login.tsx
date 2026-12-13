@@ -5,6 +5,7 @@ import * as SecureStore from 'expo-secure-store';
 import { Eye, EyeOff } from 'lucide-react-native';
 import { Screen, AppText, Button, Input, ErrorText } from '../../src/components/ui';
 import { authApi } from '../../src/api/endpoints';
+import { ApiError } from '../../src/api/client';
 import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { useAsyncAction } from '../../src/hooks/useAsyncAction';
@@ -18,6 +19,20 @@ export default function LoginScreen() {
   const [password, setPassword] = useState('');
   const [credentialsLoaded, setCredentialsLoaded] = useState(Platform.OS === 'web');
   const [passwordVisible, setPasswordVisible] = useState(false);
+  const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
+  const [lockoutSeconds, setLockoutSeconds] = useState(0);
+
+  useEffect(() => {
+    if (lockoutUntil === null) return;
+    const updateRemaining = () => {
+      const remaining = Math.max(0, Math.ceil((lockoutUntil - Date.now()) / 1000));
+      setLockoutSeconds(remaining);
+      if (remaining === 0) setLockoutUntil(null);
+    };
+    updateRemaining();
+    const timer = setInterval(updateRemaining, 1000);
+    return () => clearInterval(timer);
+  }, [lockoutUntil]);
 
   useEffect(() => {
     if (Platform.OS === 'web') return;
@@ -32,7 +47,15 @@ export default function LoginScreen() {
 
   const login = useAsyncAction(async () => {
     const normalizedEmail = email.trim();
-    const session = await authApi.login({ email: normalizedEmail, password });
+    let session;
+    try {
+      session = await authApi.login({ email: normalizedEmail, password });
+    } catch (error: unknown) {
+      if (error instanceof ApiError && error.status === 429 && error.retryAfterSeconds !== undefined) {
+        setLockoutUntil(Date.now() + error.retryAfterSeconds * 1000);
+      }
+      throw error;
+    }
     if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(REMEMBERED_LOGIN_KEY).catch(() => undefined);
     await signIn(session);
     router.replace('/'); // l'aiguillage (index) choisit l'interface selon le rôle
@@ -64,8 +87,18 @@ export default function LoginScreen() {
         )}
       />
       <ErrorText message={login.error} />
+      {lockoutSeconds > 0 && (
+        <AppText color={colors.danger}>
+          Vous pourrez réessayer dans {Math.floor(lockoutSeconds / 60)} min {String(lockoutSeconds % 60).padStart(2, '0')} s.
+        </AppText>
+      )}
 
-      <Button label="Se connecter" onPress={() => login.run()} loading={login.loading} disabled={!credentialsLoaded} />
+      <Button
+        label={lockoutSeconds > 0 ? `Réessayer dans ${Math.floor(lockoutSeconds / 60)}:${String(lockoutSeconds % 60).padStart(2, '0')}` : 'Se connecter'}
+        onPress={() => { void login.run(); }}
+        loading={login.loading}
+        disabled={!credentialsLoaded || lockoutSeconds > 0}
+      />
       <Button label="Mot de passe oublié ?" variant="ghost" onPress={() => router.push('/forgot-password')} />
       <Button label="Créer un compte" variant="ghost" onPress={() => router.push('/register')} />
     </Screen>
