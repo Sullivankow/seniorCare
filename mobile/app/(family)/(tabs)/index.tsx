@@ -15,6 +15,7 @@ import { useAppearance } from '../../../src/context/AppearanceContext';
 import { useAuth } from '../../../src/context/AuthContext';
 import { radius, spacing } from '../../../src/theme';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { toTelUrl } from '../../../src/utils/phone';
 
 /** Aujourd'hui : répondre en 3 secondes à « est-ce que tout va bien ? ». */
 export default function FamilyToday() {
@@ -188,14 +189,17 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             bg: colors.accentTealSoft,
             disabled: !summary.senior.phone,
             hint: summary.senior.phone ? `Appeler ${name}` : `Numéro de ${name} non renseigné`,
-            onPress: () => { if (summary.senior.phone) void Linking.openURL(`tel:${summary.senior.phone}`).catch(() => undefined); },
+            onPress: () => {
+                const url = toTelUrl(summary.senior.phone);
+                if (url) void Linking.openURL(url).catch(() => undefined);
+            },
         },
         {
             label: 'Vocal',
             icon: <Mic size={20} color={colors.accentGreen} />,
             bg: colors.accentGreenSoft,
             hint: `Écouter les messages vocaux de ${name}`,
-            onPress: () => router.push({ pathname: '/senior/[id]', params: { id: summary.senior.id, name: summary.senior.fullName } }),
+            onPress: () => router.push({ pathname: '/senior/[id]/voice-messages', params: { id: summary.senior.id, name: summary.senior.fullName } }),
         },
         {
             label: 'Photo',

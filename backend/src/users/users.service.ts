@@ -305,6 +305,7 @@ export class UsersService {
   async create(data: {
     fullName: string;
     email: string;
+    phone?: string | null;
     passwordHash: string;
     role: Role;
     termsAcceptedAt: Date;

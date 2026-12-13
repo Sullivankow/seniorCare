@@ -16,6 +16,7 @@ import { firstName, seniorStatus } from '../../../src/features/family/familyStat
 import { radius, spacing } from '../../../src/theme';
 import { timeAgo } from '../../../src/utils/time';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { toTelUrl } from '../../../src/utils/phone';
 import { Linking } from 'react-native';
 
 /** Famille : mur de souvenirs, messages vocaux et cercle autour du proche. */
@@ -196,7 +197,10 @@ export default function FamilyTab() {
                                     <Pressable
                                         accessibilityRole="button"
                                         accessibilityLabel={`Appeler ${member.fullName}`}
-                                        onPress={() => { void Linking.openURL(`tel:${member.phone}`).catch(() => undefined); }}
+                                        onPress={() => {
+                                            const url = toTelUrl(member.phone);
+                                            if (url) void Linking.openURL(url).catch(() => undefined);
+                                        }}
                                         style={({ pressed }) => [styles.memberCall, { backgroundColor: colors.primarySoft, opacity: pressed ? 0.72 : 1 }]}
                                     >
                                         <Phone size={18} color={colors.primary} />

@@ -30,6 +30,7 @@ export class AuthService {
     const user = await this.users.create({
       fullName: dto.fullName,
       email: dto.email,
+      phone: dto.phone,
       passwordHash,
       role: dto.role,
       termsAcceptedAt: consentedAt,

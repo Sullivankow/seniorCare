@@ -8,6 +8,7 @@ import { SeniorSummary } from '../../types';
 import { radius, spacing } from '../../theme';
 import { formatDateTime, timeAgo } from '../../utils/time';
 import { getErrorMessage } from '../../utils/errorMessage';
+import { toTelUrl } from '../../utils/phone';
 import { SeniorAvatar } from './FamilyUi';
 import { firstName } from './familyStatus';
 
@@ -109,7 +110,10 @@ export function EmergencyPanel({ summary, currentUserId, onChanged }: Props) {
           background={colors.danger}
           foreground={colors.white}
           disabled={!summary.senior.phone}
-          onPress={() => { if (summary.senior.phone) void open(`tel:${summary.senior.phone}`); }}
+          onPress={() => {
+            const url = toTelUrl(summary.senior.phone);
+            if (url) void open(url);
+          }}
         />
         <EmergencyAction
           icon={<Navigation size={19} color={colors.ink} />}

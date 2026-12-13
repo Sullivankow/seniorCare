@@ -27,6 +27,7 @@ export const authApi = {
   register: (data: {
     fullName: string;
     email: string;
+    phone?: string;
     password: string;
     role: Role;
     termsAccepted: boolean;

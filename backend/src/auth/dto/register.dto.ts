@@ -1,12 +1,15 @@
-import { ApiProperty } from "@nestjs/swagger";
+import { ApiProperty, ApiPropertyOptional } from "@nestjs/swagger";
 import {
   Equals,
   IsBoolean,
   IsEmail,
   IsEnum,
   IsString,
+  IsOptional,
+  MaxLength,
   MinLength,
 } from "class-validator";
+import { Transform } from "class-transformer";
 import { Role } from "../../common/role.enum";
 
 export class RegisterDto {
@@ -14,6 +17,13 @@ export class RegisterDto {
   @IsString()
   @MinLength(2)
   fullName: string;
+
+  @ApiPropertyOptional({ example: "06 12 34 56 78", maxLength: 30 })
+  @IsOptional()
+  @Transform(({ value }) => (typeof value === "string" ? value.trim() || undefined : value))
+  @IsString()
+  @MaxLength(30)
+  phone?: string;
 
   @ApiProperty({ example: "jeanne@example.com" })
   @IsEmail()

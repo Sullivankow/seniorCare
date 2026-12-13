@@ -14,6 +14,7 @@ import { useAppearance } from '../../../src/context/AppearanceContext';
 import { useAuth } from '../../../src/context/AuthContext';
 import { radius, spacing } from '../../../src/theme';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { toTelUrl } from '../../../src/utils/phone';
 
 /**
  * Alertes graduées : urgent (SOS, rouge) → préoccupant (orange doux, appeler)
@@ -99,7 +100,10 @@ export default function FamilyAlerts() {
                                 <Pressable
                                     accessibilityRole="button"
                                     accessibilityLabel={`Appeler ${summary.senior.fullName}`}
-                                    onPress={() => { void Linking.openURL(`tel:${summary.senior.phone}`).catch(() => undefined); }}
+                                    onPress={() => {
+                                        const url = toTelUrl(summary.senior.phone);
+                                        if (url) void Linking.openURL(url).catch(() => undefined);
+                                    }}
                                     style={({ pressed }) => [styles.callButton, { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.72 : 1 }]}
                                 >
                                     <Phone size={17} color={colors.primary} />
