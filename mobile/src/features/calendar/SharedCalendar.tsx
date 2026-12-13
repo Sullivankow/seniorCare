@@ -9,7 +9,7 @@ import { useAppearance } from '../../context/AppearanceContext';
 import { useRealtime } from '../../hooks/useRealtime';
 import { RealtimeEvents } from '../../api/events';
 import { getErrorMessage } from '../../utils/errorMessage';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 import { CalendarEventCard } from './CalendarEventCard';
 import { CalendarEventForm } from './CalendarEventForm';
 import { formatFrenchDate, getCalendarDayKey, isSameCalendarDay } from './calendarDate';
@@ -90,6 +90,23 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
     return grouped;
   }, [items]);
   const selectedItems = itemsByDay.get(getCalendarDayKey(selectedDate)) ?? [];
+
+  // Côté senior : bandeau semaine plutôt que grille mensuelle, plus facile à lire et à toucher.
+  const weekDays = useMemo(() => {
+    const monday = new Date(selectedDate);
+    monday.setDate(selectedDate.getDate() - ((selectedDate.getDay() + 6) % 7));
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(monday);
+      date.setDate(monday.getDate() + index);
+      return date;
+    });
+  }, [selectedDate]);
+
+  const changeWeek = (offset: number) => {
+    const next = new Date(selectedDate);
+    next.setDate(selectedDate.getDate() + offset * 7);
+    selectDate(next);
+  };
 
   const changeMonth = (offset: number) => {
     const nextMonth = new Date(visibleMonth.getFullYear(), visibleMonth.getMonth() + offset, 1);
@@ -201,7 +218,7 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
         void load().finally(() => setRefreshing(false));
       }} /> : undefined}
     >
-      {actor === 'senior' ? <AppText variant="small" color={colors.seniorOk} style={styles.eyebrow}>AGENDA PARTAGÉ</AppText> : null}
+      {actor === 'senior' ? <AppText variant="small" color={colors.primary} style={styles.eyebrow}>AGENDA PARTAGÉ</AppText> : null}
       <AppText variant={actor === 'senior' ? 'huge' : 'title'}>{actor === 'senior' ? 'Mon agenda' : `Planning${seniorName ? ` de ${seniorName}` : ''}`}</AppText>
       <AppText color={colors.inkSoft}>{actor === 'senior'
         ? 'Vos rendez-vous et tâches, partagés avec vos proches.'
@@ -214,6 +231,42 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
       )}
 
       <ErrorText message={error} />
+      {actor === 'senior' ? (
+        <Card style={styles.weekCard}>
+          <View style={styles.monthHeader}>
+            <Pressable accessibilityRole="button" accessibilityLabel="Semaine précédente" onPress={() => changeWeek(-1)} style={styles.monthArrow}><ChevronLeft size={26} color={colors.primary} /></Pressable>
+            <AppText variant="title" style={styles.monthTitle}>{selectedDate.toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}</AppText>
+            <Pressable accessibilityRole="button" accessibilityLabel="Semaine suivante" onPress={() => changeWeek(1)} style={styles.monthArrow}><ChevronRight size={26} color={colors.primary} /></Pressable>
+          </View>
+          <View style={styles.weekStrip}>
+            {weekDays.map((date) => {
+              const selected = isSameCalendarDay(date, selectedDate);
+              const isToday = isSameCalendarDay(date, new Date());
+              const dayItems = itemsByDay.get(getCalendarDayKey(date)) ?? [];
+              const weekday = date.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+              return (
+                <Pressable
+                  key={date.toISOString()}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}, ${dayItems.length} élément(s)`}
+                  accessibilityState={{ selected }}
+                  onPress={() => selectDate(date)}
+                  style={[
+                    styles.weekDay,
+                    selected && { backgroundColor: colors.primary },
+                    isToday && !selected && { borderColor: colors.primary, borderWidth: 1.5 },
+                  ]}
+                >
+                  <AppText variant="small" color={selected ? colors.white : colors.inkSoft} style={styles.weekdayLabel}>{weekday}</AppText>
+                  <AppText color={selected ? colors.white : colors.ink} style={styles.weekDayNumber}>{date.getDate()}</AppText>
+                  <View style={styles.dots}>{dayItems.slice(0, 3).map((item) => <View key={item.id} style={[styles.dot, { backgroundColor: selected ? colors.white : item.type === 'TASK' ? colors.ok : colors.primary }]} />)}</View>
+                </Pressable>
+              );
+            })}
+          </View>
+          <View style={styles.calendarLegend}><View style={[styles.dot, { backgroundColor: colors.primary }]} /><AppText variant="small" color={colors.inkSoft}>Rendez-vous</AppText><View style={[styles.dot, { backgroundColor: colors.ok }]} /><AppText variant="small" color={colors.inkSoft}>Tâche</AppText></View>
+        </Card>
+      ) : (
       <Card style={styles.monthCard}>
         <View style={styles.monthHeader}>
           <Pressable accessibilityRole="button" accessibilityLabel="Mois précédent" onPress={() => changeMonth(-1)} style={styles.monthArrow}><ChevronLeft size={23} color={colors.primary} /></Pressable>
@@ -235,6 +288,7 @@ export function SharedCalendar({ seniorId, seniorName, actor }: Props) {
         </View>
         <View style={styles.calendarLegend}><View style={[styles.dot, { backgroundColor: colors.primary }]} /><AppText variant="small" color={colors.inkSoft}>Rendez-vous</AppText><View style={[styles.dot, { backgroundColor: colors.ok }]} /><AppText variant="small" color={colors.inkSoft}>Tâche</AppText></View>
       </Card>
+      )}
 
       <View style={styles.selectedDayHeading}><AppText variant="title" style={styles.heading}>{selectedDate.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })}</AppText><Pressable accessibilityRole="button" accessibilityLabel="Ajouter un élément à cette date" onPress={() => { setEditingItem(null); setFormVisible(true); }} style={[styles.addButton, { backgroundColor: colors.primary }]}><Plus size={21} color={colors.white} /></Pressable></View>
       {selectedItems.length > 0 ? selectedItems.map(renderItem) : (
@@ -253,18 +307,23 @@ const styles = StyleSheet.create({
   monthCard: { gap: spacing.md },
   monthHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   monthTitle: { textTransform: 'capitalize' },
-  monthArrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  monthArrow: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
   weekRow: { flexDirection: 'row' },
   weekday: { width: `${100 / 7}%`, textAlign: 'center', fontWeight: '700' },
   daysGrid: { flexDirection: 'row', flexWrap: 'wrap' },
-  dayCell: { width: `${100 / 7}%`, minHeight: 48, alignItems: 'center', justifyContent: 'center', borderRadius: 8, gap: 3 },
+  dayCell: { width: `${100 / 7}%`, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, gap: 3 },
   dayNumber: { fontWeight: '600' },
   outsideMonth: { opacity: 0.55 },
   dots: { flexDirection: 'row', minHeight: 6, gap: 3 },
   dot: { width: 5, height: 5, borderRadius: 3 },
   calendarLegend: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs },
   selectedDayHeading: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  addButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
+  addButton: { width: 52, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  weekCard: { gap: spacing.md },
+  weekStrip: { flexDirection: 'row', gap: 6 },
+  weekDay: { flex: 1, minHeight: 78, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, gap: 2, paddingVertical: 6 },
+  weekdayLabel: { fontWeight: '700', textTransform: 'capitalize' },
+  weekDayNumber: { fontWeight: '800' },
   footer: { marginTop: spacing.sm },
   bottomPad: { height: spacing.lg },
 });

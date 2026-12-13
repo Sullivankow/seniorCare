@@ -3,7 +3,7 @@ import { StyleSheet, View } from 'react-native';
 import { CircleCheck } from 'lucide-react-native';
 import { AppText, Button, Card } from '../../components/ui';
 import { useAppearance } from '../../context/AppearanceContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 
 export type SeniorConfirmationKind = 'OK' | 'NOT_GREAT' | 'SOS';
 
@@ -32,13 +32,11 @@ export function SeniorActionConfirmation({ kind, onDismiss, onCancel, cancelLoad
         >
             <Card tone={content.tone}>
                 <View style={styles.heading}>
-                    <CircleCheck
-                        size={28}
-                        color={accentColor}
-                    />
+                    <View style={[styles.iconCircle, { backgroundColor: colors.surface }]}>
+                        <CircleCheck size={28} color={accentColor} />
+                    </View>
                     <AppText
                         variant="title"
-                        color={accentColor}
                         style={styles.title}
                     >
                         {content.title}
@@ -96,6 +94,13 @@ const styles = StyleSheet.create({
         flexDirection: 'row',
         alignItems: 'center',
         gap: spacing.sm,
+    },
+    iconCircle: {
+        width: 52,
+        height: 52,
+        borderRadius: radius.pill,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     title: { flex: 1 },
 });

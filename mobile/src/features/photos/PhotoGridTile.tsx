@@ -2,6 +2,7 @@ import React from 'react';
 import { Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
 import { Check, Circle, Heart } from 'lucide-react-native';
 import { useAppearance } from '../../context/AppearanceContext';
+import { radius } from '../../theme';
 import { FamilyPhoto } from '../../types';
 import { PhotoImage } from './PhotoImage';
 
@@ -95,13 +96,13 @@ export function PhotoLikeButton({ liked, disabled, onPress, style }: PhotoLikeBu
 }
 
 const styles = StyleSheet.create({
-    tile: { position: 'relative', overflow: 'hidden', borderRadius: 3 },
-    familyTile: { borderRadius: 8, borderWidth: 2 },
+    tile: { position: 'relative', overflow: 'hidden', borderRadius: radius.md },
+    familyTile: { borderRadius: radius.sm, borderWidth: 2 },
     selectionMark: { position: 'absolute', top: 8, right: 8, width: 28, height: 28, alignItems: 'center', justifyContent: 'center', borderRadius: 14 },
     likeButton: {
-        width: 44,
-        height: 44,
-        borderRadius: 22,
+        width: 48,
+        height: 48,
+        borderRadius: radius.pill,
         alignItems: 'center',
         justifyContent: 'center',
         backgroundColor: 'rgba(255, 255, 255, 0.94)',

@@ -158,7 +158,7 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
         <Screen fixed>
           <View style={styles.header}>
             <View style={styles.heading}>
-              <AppText variant="small" color={colors.seniorOk}>MESSAGE À VOTRE FAMILLE</AppText>
+              <AppText variant="small" color={colors.ok}>MESSAGE À VOTRE FAMILLE</AppText>
               <AppText variant="title">Message vocal</AppText>
             </View>
             <Button label="Fermer" variant="ghost" onPress={() => { void close(); }} disabled={saving} />
@@ -167,7 +167,7 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
           <View style={styles.body}>
             {recorderState.isRecording && (
               <>
-                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <View style={[styles.micIcon, { backgroundColor: colors.accentRose }]}><Mic size={40} color={colors.white} /></View>
                 <AppText variant="huge" center>{formatDuration(durationSeconds)}</AppText>
                 <AppText center>Enregistrement en cours</AppText>
                 <Button label="Arrêter l’enregistrement" variant="danger" onPress={() => { void stopRecording(); }} />
@@ -191,7 +191,7 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
             )}
             {!recorderState.isRecording && !recordingUri && microphonePermission === 'blocked' && (
               <>
-                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <View style={[styles.micIcon, { backgroundColor: colors.accentRose }]}><Mic size={40} color={colors.white} /></View>
                 <AppText center>Le microphone est bloqué pour SeniorCare.</AppText>
                 <AppText center>Ouvrez les réglages, puis autorisez « Microphone ».</AppText>
                 <Button
@@ -208,14 +208,14 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
             )}
             {!recorderState.isRecording && !recordingUri && microphonePermission === 'denied' && (
               <>
-                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <View style={[styles.micIcon, { backgroundColor: colors.accentRose }]}><Mic size={40} color={colors.white} /></View>
                 <AppText center>L’autorisation du microphone est nécessaire pour enregistrer un message vocal.</AppText>
                 <Button label="Autoriser le microphone" variant="success" onPress={() => { void startRecording(); }} />
               </>
             )}
             {!recorderState.isRecording && !recordingUri && ['unknown', 'granted'].includes(microphonePermission) && (
               <>
-                <View style={[styles.micIcon, { backgroundColor: colors.seniorPurple }]}><Mic size={40} color={colors.white} /></View>
+                <View style={[styles.micIcon, { backgroundColor: colors.accentRose }]}><Mic size={40} color={colors.white} /></View>
                 <AppText center>Appuyez pour enregistrer un message de 60 secondes maximum.</AppText>
                 <Button label="Commencer l’enregistrement" variant="success" onPress={() => { void startRecording(); }} />
               </>

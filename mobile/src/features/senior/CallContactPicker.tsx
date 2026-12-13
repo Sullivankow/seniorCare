@@ -54,7 +54,7 @@ export function CallContactPicker({ visible, onClose }: Props) {
             <Screen>
                 <View style={styles.header}>
                     <View style={styles.title}>
-                        <AppText variant="small" color={colors.seniorOk}>VOS CONTACTS</AppText>
+                        <AppText variant="small" color={colors.primary} style={styles.eyebrow}>VOS CONTACTS</AppText>
                         <AppText variant="title">Qui voulez-vous appeler ?</AppText>
                     </View>
                     <Button label="Fermer" variant="ghost" onPress={onClose} />
@@ -94,5 +94,6 @@ export function CallContactPicker({ visible, onClose }: Props) {
 const styles = StyleSheet.create({
     header: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     title: { flex: 1, gap: spacing.xs },
+    eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
     contactDetails: { gap: spacing.xs },
 });

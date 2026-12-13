@@ -5,9 +5,11 @@ import { CalendarDays, ContactRound, House, Images } from 'lucide-react-native';
 import { useAuth } from '../../src/context/AuthContext';
 import { PhotoNotificationProvider, usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
 import { FloatingTabs } from '../../src/components/navigation/FloatingTabs';
+import { useAppearance } from '../../src/context/AppearanceContext';
 
 function SeniorTabs() {
   const { hasUnreadPhotos } = usePhotoNotifications();
+  const { colors } = useAppearance();
   return (
     <FloatingTabs>
       <Tabs.Screen name="index" options={{ title: 'Accueil', tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }} />
@@ -16,7 +18,7 @@ function SeniorTabs() {
         title: 'Photos', tabBarIcon: ({ color, size }) => (
           <View style={styles.photoIcon}>
             <Images color={color} size={size} />
-            {hasUnreadPhotos && <View style={styles.unreadDot} />}
+            {hasUnreadPhotos && <View style={[styles.unreadDot, { backgroundColor: colors.danger, borderColor: colors.surface }]} />}
           </View>
         )
       }} />
@@ -50,8 +52,6 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: 5,
-    backgroundColor: '#D92D3A',
     borderWidth: 1.5,
-    borderColor: '#FFFFFF',
   },
 });

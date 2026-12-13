@@ -2,7 +2,7 @@ import React from 'react';
 import { StyleSheet, View, ViewStyle, StyleProp } from 'react-native';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useInterfaceDensity } from '../../context/InterfaceDensityContext';
-import { radius, spacing } from '../../theme';
+import { radius, shadow } from '../../theme';
 
 interface Props {
   readonly children: React.ReactNode;
@@ -22,6 +22,6 @@ export function Card({ children, tone, style }: Readonly<Props>) {
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: radius.lg, padding: spacing.lg, gap: spacing.sm, borderWidth: 1 },
-  familyCard: { padding: 16, gap: 8 },
+  card: { borderRadius: radius.card, padding: 20, gap: 10, borderWidth: 1, ...shadow.card },
+  familyCard: { borderRadius: radius.md, padding: 16, gap: 8, shadowOpacity: 0, elevation: 0 },
 });

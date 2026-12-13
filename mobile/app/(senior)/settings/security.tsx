@@ -5,7 +5,7 @@ import { router } from 'expo-router';
 import { Smartphone } from 'lucide-react-native';
 import { AppText, Button, Card, Screen } from '../../../src/components/ui';
 import { useAppearance } from '../../../src/context/AppearanceContext';
-import { spacing } from '../../../src/theme';
+import { radius, spacing } from '../../../src/theme';
 
 /**
  * Page minimale des appareils : elle décrit uniquement la session locale.
@@ -63,9 +63,9 @@ export default function SecuritySettingsScreen() {
 }
 
 const styles = StyleSheet.create({
-    sectionTitle: { fontWeight: '700' },
+    sectionTitle: { fontWeight: '700', letterSpacing: 0.8 },
     deviceRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-    deviceIcon: { width: 52, height: 52, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
+    deviceIcon: { width: 56, height: 56, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     deviceDetails: { flex: 1, gap: spacing.xs },
     deviceTitle: { fontWeight: '700' },
     details: { borderTopWidth: 1, paddingTop: spacing.md, gap: spacing.sm },

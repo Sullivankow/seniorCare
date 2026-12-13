@@ -5,7 +5,7 @@ import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { userApi } from '../../api/endpoints';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAuth } from '../../context/AuthContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 import { getErrorMessage } from '../../utils/errorMessage';
 
 export function AccountDeletionForm() {
@@ -56,5 +56,5 @@ export function AccountDeletionForm() {
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-  dialog: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: 8 },
+  dialog: { width: '100%', maxWidth: 480, alignSelf: 'center', gap: spacing.md, padding: spacing.lg, borderRadius: radius.card },
 });

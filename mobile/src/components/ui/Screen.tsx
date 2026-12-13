@@ -40,7 +40,7 @@ export function Screen({ children, refreshControl, fixed, backgroundColor, reser
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: spacing.lg, gap: spacing.md, flexGrow: 1 },
+  content: { padding: spacing.page, gap: 14, flexGrow: 1 },
   familyContent: { padding: 20, gap: 14 },
   tabBarContent: { paddingBottom: 104 },
   familyTabBarContent: { paddingBottom: 96 },

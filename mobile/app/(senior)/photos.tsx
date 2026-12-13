@@ -13,7 +13,7 @@ import { useRealtime } from '../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../src/api/events';
 import { getErrorMessage } from '../../src/utils/errorMessage';
 import { useAppearance } from '../../src/context/AppearanceContext';
-import { spacing } from '../../src/theme';
+import { radius, spacing } from '../../src/theme';
 import { usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
 
 type AlbumView = 'today' | 'all' | 'memories';
@@ -59,7 +59,7 @@ export default function SeniorPhotosScreen() {
   useEffect(() => () => { void Speech.stop(); }, []);
 
   const columns = getGridColumns(width);
-  const tileSize = Math.floor((width - spacing.lg * 2 - spacing.xs * (columns - 1)) / columns);
+  const tileSize = Math.floor((width - spacing.page * 2 - spacing.sm * (columns - 1)) / columns);
   const visiblePhotos = photos.filter((photo) => {
     if (view === 'today') return photo.surpriseDate === today();
     if (view === 'memories') return photo.memoryDate !== null;
@@ -167,7 +167,7 @@ export default function SeniorPhotosScreen() {
               <PhotoImage
                 photoId={selectedPhoto.id}
                 label={selectedPhoto.caption || 'Photo de famille'}
-                height={Math.min(width - spacing.lg * 2, 480)}
+                height={Math.min(width - spacing.page * 2, 480)}
                 resizeMode="contain"
               />
               <View style={styles.detailHeading}>
@@ -214,17 +214,17 @@ function GridRowSeparator() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  content: { padding: spacing.lg, paddingBottom: 104, flexGrow: 1 },
+  content: { padding: spacing.page, paddingBottom: 104, flexGrow: 1 },
   header: { gap: spacing.md, paddingBottom: spacing.md },
   tabs: { flexDirection: 'row', gap: spacing.sm },
-  tab: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
+  tab: { flex: 1, minHeight: 56, borderWidth: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
   tabLabel: { fontWeight: '700', textAlign: 'center' },
-  gridRow: { gap: spacing.xs },
-  rowSeparator: { height: spacing.xs },
+  gridRow: { gap: spacing.sm },
+  rowSeparator: { height: spacing.sm },
   modal: { flex: 1 },
-  modalHeader: { minHeight: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.lg },
-  closeButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
-  detailContent: { padding: spacing.lg, gap: spacing.md },
+  modalHeader: { minHeight: 72, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.page },
+  closeButton: { width: 52, height: 52, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
+  detailContent: { padding: spacing.page, gap: spacing.md },
   detailHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   detailCopy: { flex: 1, gap: spacing.xs },
 });

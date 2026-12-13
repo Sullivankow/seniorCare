@@ -16,7 +16,7 @@ import {
 } from '../../../src/services/checkInReminder';
 import { usePushNotifications } from '../../../src/hooks/usePushNotifications';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
-import { spacing } from '../../../src/theme';
+import { radius, spacing } from '../../../src/theme';
 import { SettingsNavigationSection } from '../../../src/features/settings/SettingsNavigationSection';
 
 const informationPages = [
@@ -176,7 +176,7 @@ export default function SettingsScreen() {
                                         pressed && styles.pressed,
                                     ]}
                                 >
-                                    <AppText variant="small" color={colors.ink} center>{label}</AppText>
+                                    <AppText variant="small" color={selected ? colors.white : colors.ink} center style={styles.textSizeLabel}>{label}</AppText>
                                 </Pressable>
                             );
                         })}
@@ -312,18 +312,19 @@ export default function SettingsScreen() {
 
 const styles = StyleSheet.create({
     section: { gap: spacing.sm },
-    sectionTitle: { fontWeight: '700' },
+    sectionTitle: { fontWeight: '700', letterSpacing: 0.8 },
     card: { paddingVertical: spacing.xs, paddingHorizontal: spacing.md },
-    settingRow: { minHeight: 64, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+    settingRow: { minHeight: 68, flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     textSizeOptions: { flexDirection: 'row', gap: spacing.xs, paddingVertical: spacing.sm },
-    textSizeOption: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 8, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
+    textSizeOption: { flex: 1, minHeight: 56, borderWidth: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
+    textSizeLabel: { fontWeight: '700' },
     modeSwitch: { alignSelf: 'center', transform: [{ translateY: 4 }] },
-    iconBox: { width: 40, height: 40, borderRadius: 8, alignItems: 'center', justifyContent: 'center' },
+    iconBox: { width: 48, height: 48, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     settingLabel: { flex: 1, fontWeight: '600' },
     linkCopy: { flex: 1, gap: spacing.xs },
     dividedRow: { borderTopWidth: 1, paddingTop: spacing.sm, marginTop: spacing.xs },
     pressed: { opacity: 0.7 },
     modalOverlay: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: 'rgba(0, 0, 0, 0.45)' },
-    timePickerDialog: { borderRadius: 8, padding: spacing.md, gap: spacing.sm },
+    timePickerDialog: { borderRadius: radius.card, padding: spacing.md, gap: spacing.sm },
     pickerActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
 });

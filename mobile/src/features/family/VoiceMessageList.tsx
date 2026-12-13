@@ -137,7 +137,7 @@ export function VoiceMessageList({ messages, onMessageDeleted }: Props) {
   return (
     <View style={styles.section}>
       <View style={styles.heading}>
-        <Mic size={22} color={colors.seniorOk} />
+        <Mic size={22} color={colors.ok} />
         <AppText variant="title">Messages vocaux</AppText>
       </View>
 

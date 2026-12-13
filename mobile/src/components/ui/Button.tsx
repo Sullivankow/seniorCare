@@ -57,13 +57,13 @@ export function Button({ label, onPress, variant = 'primary', loading, disabled,
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 56,
-    borderRadius: radius.md,
-    borderWidth: 2,
+    minHeight: 58,
+    borderRadius: radius.button,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 20,
   },
-  familyBase: { minHeight: 48, borderWidth: 1, paddingHorizontal: 16 },
-  compactBase: { minHeight: 48, borderRadius: 14, borderWidth: 1, paddingHorizontal: 16 },
+  familyBase: { minHeight: 48, borderWidth: 1, borderRadius: radius.sm, paddingHorizontal: 16 },
+  compactBase: { minHeight: 52, borderRadius: radius.sm, borderWidth: 1, paddingHorizontal: 16 },
 });

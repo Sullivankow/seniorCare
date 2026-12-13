@@ -6,7 +6,7 @@ import { AppText, Button, Card, ErrorText, Input } from '../../components/ui';
 import { DailyItem, DailyItemType } from '../../types';
 import { DailyItemInput } from '../../api/endpoints';
 import { useAppearance } from '../../context/AppearanceContext';
-import { spacing } from '../../theme';
+import { radius, spacing } from '../../theme';
 import { formatFrenchDate, formatFrenchTime, parseFrenchDateTime } from './calendarDate';
 
 type PickerMode = 'date' | 'time';
@@ -138,13 +138,13 @@ export function CalendarEventForm({ initialItem, initialDate, saving, onSave, on
 
 const styles = StyleSheet.create({
   form: { gap: spacing.md },
-  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: 8, padding: 3 },
-  segmentOption: { flex: 1, minHeight: 44, justifyContent: 'center', borderRadius: 6 },
+  segment: { flexDirection: 'row', borderWidth: 1, borderRadius: radius.md, padding: 4 },
+  segmentOption: { flex: 1, minHeight: 52, justifyContent: 'center', borderRadius: radius.sm },
   segmentText: { textAlign: 'center', fontWeight: '700' },
   dateFields: { flexDirection: 'row', gap: spacing.sm },
   half: { flex: 1 },
-  dateButton: { flex: 1, minHeight: 52, borderWidth: 1, borderRadius: 8, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
+  dateButton: { flex: 1, minHeight: 58, borderWidth: 1, borderRadius: radius.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs },
   disabled: { opacity: 0.6 },
   modalOverlay: { flex: 1, justifyContent: 'center', padding: spacing.lg, backgroundColor: 'rgba(0,0,0,0.45)' },
-  pickerDialog: { borderRadius: 12, padding: spacing.md, gap: spacing.md },
+  pickerDialog: { borderRadius: radius.card, padding: spacing.md, gap: spacing.md },
 });

@@ -1,108 +1,106 @@
 import React from 'react';
-import { ActivityIndicator, Pressable, StyleProp, StyleSheet, View, ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { Check, CircleCheck } from 'lucide-react-native';
 import { AppText } from '../../components/ui';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAccessibility } from '../../context/AccessibilityContext';
-import { font, spacing } from '../../theme';
+import { font, radius, shadow, spacing } from '../../theme';
 
 interface Props {
-    readonly title: string;
-    readonly subtitle: string;
-    readonly icon: React.ReactNode;
-    readonly color: string;
+    /** État du jour dit en mots, jamais porté par la couleur seule. */
+    readonly statusText: string;
+    readonly doneToday: boolean;
     readonly onPress: () => void;
     readonly loading?: boolean;
-    readonly trailing?: React.ReactNode;
-    readonly accessibilityLabel?: string;
-    readonly hasNotification?: boolean;
-    readonly notificationCount?: number;
-    readonly style?: StyleProp<ViewStyle>;
 }
 
-export function SeniorActionButton({ title, subtitle, icon, color, onPress, loading, trailing, accessibilityLabel, hasNotification, notificationCount = 0, style }: Props) {
+/**
+ * Carte principale « Je vais bien » : verte et rassurante dans tous les états.
+ * Le rouge est réservé au SOS ; ne pas avoir encore pointé n'est pas une alerte.
+ */
+export function SeniorActionButton({ statusText, doneToday, onPress, loading }: Props) {
     const { colors } = useAppearance();
     const { textScale } = useAccessibility();
-    let trailingContent: React.ReactNode = null;
-    if (loading) trailingContent = <ActivityIndicator color={colors.white} />;
-    else if (trailing) trailingContent = trailing;
-    let notificationDescription = '';
-    if (notificationCount > 0) {
-        const plural = notificationCount === 1 ? '' : 's';
-        notificationDescription = `${notificationCount} photo${plural} non lue${plural}.`;
-    } else if (hasNotification) {
-        notificationDescription = 'Nouvelle photo reçue.';
-    }
-    const defaultAccessibilityLabel = [title, subtitle, notificationDescription]
-        .filter(Boolean)
-        .join('. ');
+    const buttonLabel = doneToday ? 'Envoyer un nouveau signe' : 'Envoyer à ma famille';
 
     return (
-        <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={accessibilityLabel ?? defaultAccessibilityLabel}
-            disabled={loading}
-            onPress={onPress}
-            style={({ pressed }) => [styles.button, { backgroundColor: color }, style, pressed && styles.pressed]}
-        >
-            {hasNotification && (
-                <View pointerEvents="none" style={[styles.notificationBadge, { borderColor: colors.white }]}>
-                    {notificationCount > 0 && (
-                        <AppText color={colors.white} style={styles.notificationCount}>
-                            {notificationCount > 99 ? '99+' : notificationCount}
-                        </AppText>
-                    )}
-                </View>
-            )}
-            <View style={styles.topRow}>
+        <View style={[styles.card, { backgroundColor: colors.checkIn }]}>
+            <View style={styles.heading}>
                 <View style={styles.iconBox}>
-                    {icon}
+                    <CircleCheck size={30} color={colors.white} strokeWidth={2.2} />
                 </View>
-                {trailingContent}
+                <View style={styles.copy}>
+                    <AppText
+                        color={colors.white}
+                        style={[styles.title, { fontSize: font.action * textScale, lineHeight: font.action * textScale * 1.2 }]}
+                    >
+                        Je vais bien
+                    </AppText>
+                    <AppText color={colors.white} style={styles.subtitle}>
+                        Prévenez vos proches en un toucher.
+                    </AppText>
+                </View>
             </View>
-            <View style={styles.copy}>
-                <AppText color={colors.white} style={[styles.title, { fontSize: (font.action - 2) * textScale, lineHeight: (font.action - 2) * textScale * 1.2 }]}>{title}</AppText>
-                <AppText color={colors.white} style={[styles.subtitle, { fontSize: font.small * textScale, lineHeight: font.small * textScale * 1.3 }]}>{subtitle}</AppText>
-            </View>
-        </Pressable>
+            <AppText color={colors.white} variant="small" style={styles.status}>
+                {statusText}
+            </AppText>
+            <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Je vais bien. ${buttonLabel}. ${statusText}`}
+                disabled={loading}
+                onPress={onPress}
+                style={({ pressed }) => [
+                    styles.sendButton,
+                    { backgroundColor: colors.white },
+                    pressed && styles.pressed,
+                    loading && styles.disabled,
+                ]}
+            >
+                {loading ? (
+                    <ActivityIndicator color={colors.checkInDeep} />
+                ) : (
+                    <>
+                        <Check size={24} color={colors.checkInDeep} strokeWidth={2.8} />
+                        <AppText color={colors.checkInDeep} style={styles.sendLabel}>
+                            {buttonLabel}
+                        </AppText>
+                    </>
+                )}
+            </Pressable>
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
-    button: {
-        position: 'relative',
-        minHeight: 160,
-        borderRadius: 22,
-        padding: spacing.lg,
-        justifyContent: 'space-between',
-        gap: spacing.sm,
+    card: {
+        borderRadius: radius.card,
+        padding: 22,
+        gap: spacing.md,
+        ...shadow.raised,
     },
-    pressed: { opacity: 0.85, transform: [{ scale: 0.99 }] },
-    topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+    heading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
     iconBox: {
-        position: 'relative',
-        width: 54,
-        height: 54,
-        borderRadius: 18,
-        backgroundColor: 'rgba(0, 0, 0, 0.16)',
+        width: 56,
+        height: 56,
+        borderRadius: radius.icon,
+        backgroundColor: 'rgba(255, 255, 255, 0.18)',
         alignItems: 'center',
         justifyContent: 'center',
     },
-    notificationBadge: {
-        position: 'absolute',
-        top: spacing.xs,
-        right: spacing.xs,
-        minWidth: 22,
-        height: 22,
-        paddingHorizontal: 5,
-        borderRadius: 11,
-        borderWidth: 2,
-        backgroundColor: '#D92D3A',
-        zIndex: 2,
+    copy: { flex: 1, gap: 2 },
+    title: { fontWeight: '800' },
+    subtitle: { opacity: 0.92 },
+    status: { opacity: 0.92, fontWeight: '600' },
+    sendButton: {
+        minHeight: 58,
+        borderRadius: radius.button,
+        flexDirection: 'row',
         alignItems: 'center',
         justifyContent: 'center',
+        gap: spacing.sm,
+        paddingHorizontal: spacing.md,
     },
-    notificationCount: { fontSize: 11, lineHeight: 13, fontWeight: '700' },
-    copy: { gap: spacing.xs },
-    title: { fontWeight: '700' },
-    subtitle: { opacity: 0.9 },
+    sendLabel: { fontWeight: '800' },
+    pressed: { opacity: 0.88, transform: [{ scale: 0.99 }] },
+    disabled: { opacity: 0.7 },
 });

@@ -7,7 +7,7 @@ import { directoryApi, familyApi } from '../../src/api/endpoints';
 import { DirectoryContact } from '../../src/types';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { useAccessibility } from '../../src/context/AccessibilityContext';
-import { font, spacing } from '../../src/theme';
+import { font, radius, spacing } from '../../src/theme';
 import { getErrorMessage } from '../../src/utils/errorMessage';
 
 export default function SeniorDirectory(): React.JSX.Element {
@@ -135,9 +135,9 @@ export default function SeniorDirectory(): React.JSX.Element {
             reserveTabBarSpace
             refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => { void refresh(); }} />}
         >
-            <AppText variant="small" color={colors.seniorOk}>POUR JOINDRE QUELQU’UN</AppText>
-            <AppText variant="title">Mes contacts</AppText>
-            <AppText>Vos proches et les personnes que vous souhaitez joindre.</AppText>
+            <AppText variant="small" color={colors.primary} style={styles.eyebrow}>POUR JOINDRE QUELQU’UN</AppText>
+            <AppText variant="huge">Mes contacts</AppText>
+            <AppText color={colors.inkSoft}>Vos proches et les personnes que vous souhaitez joindre.</AppText>
             <ErrorText message={error} />
 
             <DirectoryToolbar
@@ -433,38 +433,39 @@ function IconAction({ icon, label, onPress, destructive, disabled }: { readonly 
 }
 
 const styles = StyleSheet.create({
-    searchField: { minHeight: 54, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: 14, paddingHorizontal: spacing.md },
+    eyebrow: { fontWeight: '700', letterSpacing: 0.8 },
+    searchField: { minHeight: 58, flexDirection: 'row', alignItems: 'center', gap: spacing.sm, borderWidth: 1, borderRadius: radius.button, paddingHorizontal: spacing.md },
     searchInput: { flex: 1, minWidth: 0, minHeight: 50 },
-    clearSearch: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+    clearSearch: { width: 48, height: 48, alignItems: 'center', justifyContent: 'center' },
     toolbarFooter: { alignItems: 'stretch', gap: spacing.sm },
-    addButton: { minHeight: 48, borderWidth: 1, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.md },
+    addButton: { minHeight: 56, borderWidth: 1, borderRadius: radius.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.xs, paddingHorizontal: spacing.md },
     addButtonLabel: { fontWeight: '700' },
     group: { gap: spacing.sm, marginTop: spacing.xs },
     groupHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, marginBottom: spacing.xs },
-    groupIcon: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    groupIcon: { width: 48, height: 48, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     groupCopy: { flex: 1, gap: 1 },
     groupTitle: { fontWeight: '700' },
-    countBadge: { minWidth: 30, height: 30, borderRadius: 15, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+    countBadge: { minWidth: 32, height: 32, borderRadius: radius.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
     countText: { fontWeight: '700' },
-    formCard: { borderRadius: 16, padding: spacing.md, gap: spacing.sm },
+    formCard: { padding: spacing.md, gap: spacing.sm },
     formHeading: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, marginBottom: spacing.xs },
-    formIcon: { width: 42, height: 42, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    formIcon: { width: 52, height: 52, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     formHeadingCopy: { flex: 1, gap: 2 },
     formTitle: { fontWeight: '700' },
-    contactCard: { borderRadius: 16, padding: spacing.md, gap: spacing.sm },
+    contactCard: { padding: spacing.md, gap: spacing.sm },
     contactName: { flex: 1, fontWeight: '700' },
     contactHeader: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-    avatar: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+    avatar: { width: 56, height: 56, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     avatarText: { fontWeight: '700' },
     contactDetails: { flex: 1, gap: spacing.xs },
-    relationshipBadge: { alignSelf: 'flex-start', borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
+    relationshipBadge: { alignSelf: 'flex-start', borderRadius: radius.pill, paddingHorizontal: 10, paddingVertical: 3 },
     relationshipText: { fontWeight: '700' },
-    contactInfo: { marginLeft: 60 },
+    contactInfo: { marginLeft: 68 },
     contactActions: { flexDirection: 'row', gap: spacing.sm, marginTop: spacing.xs },
-    contactAction: { flex: 1, minHeight: 48, borderWidth: 1, borderRadius: 13, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
+    contactAction: { flex: 1, minHeight: 56, borderWidth: 1, borderRadius: radius.button, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.sm, paddingHorizontal: spacing.sm },
     actionLabel: { fontWeight: '700' },
     manageActions: { flexDirection: 'row', justifyContent: 'flex-end', gap: spacing.sm },
-    iconAction: { width: 38, height: 38, borderRadius: 13, alignItems: 'center', justifyContent: 'center' },
+    iconAction: { width: 48, height: 48, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
     pressed: { opacity: 0.75 },
     disabled: { opacity: 0.5 },
 });
