@@ -61,11 +61,12 @@ export class CheckinsService {
     });
   }
 
-  findHistory(seniorId: string, limit = 50) {
+  findHistory(seniorId: string, limit = 50, offset = 0) {
     return this.repo.find({
       where: { seniorId },
       order: { createdAt: "DESC" },
       take: limit,
+      skip: offset,
     });
   }
 
@@ -78,5 +79,25 @@ export class CheckinsService {
       checkInId,
       seniorId,
     });
+  }
+
+  /** Supprime un lot de pointages en une requête et diffuse les suppressions réelles. */
+  async deleteMany(seniorId: string, checkInIds: string[]) {
+    const result = await this.repo
+      .createQueryBuilder()
+      .delete()
+      .from(CheckIn)
+      .where('"seniorId" = :seniorId', { seniorId })
+      .andWhere('"id" IN (:...checkInIds)', { checkInIds })
+      .returning(["id"])
+      .execute();
+    const deletedIds = (result.raw as Array<{ id: string }>).map(({ id }) => id);
+    if (deletedIds.length > 0) {
+      this.realtime.emitToSenior(seniorId, RealtimeEvents.CHECKIN_DELETED, {
+        checkInIds: deletedIds,
+        seniorId,
+      });
+    }
+    return { deletedCount: deletedIds.length };
   }
 }

@@ -1,11 +1,14 @@
 import {
   Body,
   Controller,
+  DefaultValuePipe,
   Delete,
   Get,
   Param,
   ParseUUIDPipe,
   Post,
+  ParseIntPipe,
+  Query,
   StreamableFile,
   UseGuards,
 } from "@nestjs/common";
@@ -19,6 +22,7 @@ import { Role } from "../common/role.enum";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { RateLimit } from "../common/rate-limit.decorator";
 import { RateLimitGuard } from "../common/rate-limit.guard";
+import { DeleteCheckInsDto } from "./dto/delete-checkins.dto";
 
 /** Routes utilisées par l'app FAMILLE. */
 @ApiTags("Famille")
@@ -83,8 +87,20 @@ export class FamilyController {
   checkins(
     @CurrentUser() user: AuthUser,
     @Param("seniorId", ParseUUIDPipe) seniorId: string,
+    @Query("offset", new DefaultValuePipe(0), ParseIntPipe) offset: number,
+    @Query("limit", new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
-    return this.family.getCheckins(user.id, seniorId);
+    return this.family.getCheckins(user.id, seniorId, offset, limit);
+  }
+
+  @Delete("seniors/:seniorId/checkins")
+  @ApiOperation({ summary: "Supprime plusieurs pointages de l'historique d'un proche" })
+  deleteCheckIns(
+    @CurrentUser() user: AuthUser,
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+    @Body() dto: DeleteCheckInsDto,
+  ) {
+    return this.family.deleteCheckIns(user.id, seniorId, dto.ids);
   }
 
   @Delete("seniors/:seniorId/checkins/:checkInId")

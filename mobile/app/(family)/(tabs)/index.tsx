@@ -1,7 +1,7 @@
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert as NativeAlert, Linking, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Alert as NativeAlert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { CalendarDays, Camera, Check, Mic, Phone, Plus } from 'lucide-react-native';
+import { CalendarDays, Camera, Check, History, Mic, Phone, Plus } from 'lucide-react-native';
 import { Screen, AppText, Card } from '../../../src/components/ui';
 import { SeniorCard } from '../../../src/features/family/SeniorCard';
 import { EmergencyPanel } from '../../../src/features/family/EmergencyPanel';
@@ -181,7 +181,10 @@ function StatusCard({ summary, onOpen }: { readonly summary: SeniorSummary; read
 
 function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
     const { colors } = useAppearance();
+    const { width } = useWindowDimensions();
     const name = firstName(summary.senior.fullName);
+    // Preserve the former four-card width; the fifth action is reached by swiping.
+    const tileWidth = (width - spacing.page * 2 - spacing.sm * 3) / 4;
     const actions = [
         {
             label: 'Appeler',
@@ -215,9 +218,21 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             hint: `Voir l'agenda de ${name}`,
             onPress: () => router.push({ pathname: '/senior/[id]/day-plan', params: { id: summary.senior.id, name: summary.senior.fullName } }),
         },
+        {
+            label: 'Historique',
+            icon: <History size={20} color={colors.primary} />,
+            bg: colors.primarySoft,
+            hint: `Consulter l'historique des pointages de ${name}`,
+            onPress: () => router.push({ pathname: '/senior/[id]/history', params: { id: summary.senior.id, name: summary.senior.fullName } }),
+        },
     ];
     return (
-        <View style={styles.actions}>
+        <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.actions}
+            accessibilityLabel="Actions rapides pour ce proche"
+        >
             {actions.map((action) => (
                 <Pressable
                     key={action.label}
@@ -228,14 +243,14 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
                     onPress={action.onPress}
                     style={({ pressed }) => [
                         styles.actionTile,
-                        { backgroundColor: colors.surface, borderColor: colors.line, opacity: action.disabled ? 0.45 : pressed ? 0.72 : 1 },
+                        { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.line, opacity: action.disabled ? 0.45 : pressed ? 0.72 : 1 },
                     ]}
                 >
                     <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>{action.icon}</View>
                     <AppText variant="small" style={styles.actionLabel}>{action.label}</AppText>
                 </Pressable>
             ))}
-        </View>
+        </ScrollView>
     );
 }
 
@@ -304,7 +319,7 @@ const styles = StyleSheet.create({
     progressLabel: { fontSize: 12.5, fontWeight: '600' },
     actions: { flexDirection: 'row', gap: spacing.sm },
     actionTile: {
-        flex: 1, minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 8,
+        minHeight: 82, alignItems: 'center', justifyContent: 'center', gap: 8,
         borderWidth: 1, borderRadius: radius.card, paddingVertical: 12,
     },
     actionIcon: { width: 44, height: 44, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },

@@ -32,6 +32,7 @@ export default function FamilyLayout() {
         <Stack.Screen name="settings-pages" options={{ headerShown: false, headerRight: () => null }} />
         <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]" options={{ title: 'Fiche du proche' }} />
+        <Stack.Screen name="senior/[id]/history" options={{ title: 'Historique des pointages', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]/services" options={{ title: 'Services', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]/day-plan" options={{ title: 'Agenda partagé', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]/photos" options={{ title: 'Album photo', headerRight: () => null }} />

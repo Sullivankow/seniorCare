@@ -242,12 +242,18 @@ export const familyApi = {
     }),
   removeFamilyMember: (familyId: string) =>
     request<{ unlinked: boolean }>("DELETE", `/family/me/members/${familyId}`),
-  checkins: (seniorId: string) =>
-    request<CheckIn[]>("GET", `/family/seniors/${seniorId}/checkins`),
+  checkins: (seniorId: string, offset = 0, limit = 50) =>
+    request<CheckIn[]>("GET", `/family/seniors/${seniorId}/checkins?offset=${offset}&limit=${limit}`),
   deleteCheckIn: (seniorId: string, checkInId: string) =>
     request<void>(
       "DELETE",
       `/family/seniors/${seniorId}/checkins/${checkInId}`,
+    ),
+  deleteCheckIns: (seniorId: string, checkInIds: string[]) =>
+    request<{ deletedCount: number }>(
+      "DELETE",
+      `/family/seniors/${seniorId}/checkins`,
+      { ids: checkInIds },
     ),
   alerts: (seniorId: string) =>
     request<Alert[]>("GET", `/family/seniors/${seniorId}/alerts`),

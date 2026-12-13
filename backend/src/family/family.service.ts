@@ -100,15 +100,24 @@ export class FamilyService {
     });
   }
 
-  async getCheckins(familyId: string, seniorId: string) {
+  async getCheckins(familyId: string, seniorId: string, offset = 0, limit = 50) {
     await this.links.assertLinked(familyId, seniorId);
-    return this.checkins.findHistory(seniorId);
+    return this.checkins.findHistory(
+      seniorId,
+      Math.min(Math.max(limit, 1), 100),
+      Math.max(offset, 0),
+    );
   }
 
   /** Vérifie le lien familial avant de déléguer la suppression du pointage. */
   async deleteCheckIn(familyId: string, seniorId: string, checkInId: string) {
     await this.links.assertLinked(familyId, seniorId);
     await this.checkins.delete(seniorId, checkInId);
+  }
+
+  async deleteCheckIns(familyId: string, seniorId: string, checkInIds: string[]) {
+    await this.links.assertLinked(familyId, seniorId);
+    return this.checkins.deleteMany(seniorId, checkInIds);
   }
 
   async getAlerts(familyId: string, seniorId: string) {
