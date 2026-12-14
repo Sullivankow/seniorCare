@@ -8,12 +8,14 @@ import { Initials, MetricCard, PageTitle, StatusBadge } from "../components/ui";
 export function DashboardPage({ users, tickets, alerts, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; setScreen: (screen: Screen) => void; selectTicket: (id: number) => void }>) {
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status !== "Résolu"), [tickets]);
   const seniors = users.filter((user) => user.role === "Senior").length;
+  const familyMembers = users.length - seniors;
   const recentTickets = openTickets.slice(0, 4);
+  const currentDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   return (
     <>
-      <PageTitle eyebrow="Dimanche 13 décembre 2026" title="Bonjour Sullivan" description="Voici l’activité de SeniorCare aujourd’hui. Les alertes prioritaires et les nouveaux signalements sont réunis ici." action={<button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Rechercher un utilisateur</button>} />
+      <PageTitle eyebrow={currentDate} title="Bonjour Sullivan" description="Voici l’activité de SeniorCare aujourd’hui. Les alertes prioritaires et les nouveaux signalements sont réunis ici." action={<button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Rechercher un utilisateur</button>} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Comptes utilisateurs" value="1 248" note="486 seniors · 762 proches" trend="up" icon={<Users size={18} />} tone="icon-teal" />
+        <MetricCard label="Comptes utilisateurs" value={users.length.toLocaleString("fr-FR")} note={`${seniors} seniors · ${familyMembers} proches dans l’extrait`} icon={<Users size={18} />} tone="icon-teal" />
         <MetricCard label="Inscriptions aujourd'hui" value="18" note="7 seniors · 11 proches" trend="up" icon={<Activity size={18} />} tone="icon-blue" />
         <MetricCard label="Check-ins du jour" value="312" note="64 % des seniors avant 10 h" icon={<Check size={18} />} tone="icon-green" />
         <MetricCard label="SOS · 7 jours" value="4" note="Prise en charge moyenne : 6 min" icon={<BellRing size={18} />} tone="icon-amber" />
@@ -56,7 +58,7 @@ export function DashboardPage({ users, tickets, alerts, setScreen, selectTicket 
         <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><Activity size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Base de données</strong><small>Sauvegarde réussie · 3 h 00</small></span><StatusBadge tone="good">Opérationnelle</StatusBadge></button>
         <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-warn"><BellRing size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Notifications push</strong><small>2,1 % d'échecs sur 7 jours</small></span><StatusBadge tone="warning">À surveiller</StatusBadge></button>
       </section>
-      <p className="mt-5 text-xs text-muted">Vue synthétique · {seniors || 486} comptes seniors dans l’extrait local</p>
+      <p className="mt-5 text-xs text-muted">Vue synthétique · {seniors} comptes seniors dans l’extrait local</p>
     </>
   );
 }

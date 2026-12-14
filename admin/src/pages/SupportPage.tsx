@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import type { AdminUser, SupportTicket, TicketStatus } from "../types";
 import { Initials, PageTitle, StatusBadge } from "../components/ui";
@@ -13,6 +13,10 @@ export function SupportPage({ tickets, users, onReply, initialTicketId, onCloseT
   const activeTicket = tickets.find((ticket) => ticket.id === activeId);
   const person = users.find((user) => user.id === activeTicket?.userId);
   const filters = ["Tous", "Ouvert", "En cours", "En attente de l'utilisateur", "Résolu", "Prioritaire"];
+
+  useEffect(() => {
+    setActiveId(initialTicketId);
+  }, [initialTicketId]);
 
   if (activeTicket) return <>
     <button className="back-link" onClick={() => { setActiveId(null); onCloseTicket(); }}><ArrowLeft size={16} /> Retour aux tickets</button>
