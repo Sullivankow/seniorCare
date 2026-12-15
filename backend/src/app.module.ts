@@ -16,6 +16,7 @@ import { PrescriptionsModule } from "./prescriptions/prescriptions.module";
 import { MedicationsModule } from "./medications/medications.module";
 import { SpecialistsModule } from "./specialists/specialists.module";
 import { HealthProfileModule } from "./health-profile/health-profile.module";
+import { AdminModule } from "./admin/admin.module";
 
 /**
  * Module racine : connexion PostgreSQL + assemblage des modules métier.
@@ -52,6 +53,7 @@ import { HealthProfileModule } from "./health-profile/health-profile.module";
     MedicationsModule,
     SpecialistsModule,
     HealthProfileModule,
+    AdminModule,
   ],
 })
 export class AppModule {}

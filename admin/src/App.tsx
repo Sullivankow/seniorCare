@@ -34,20 +34,30 @@ export default function App() {
 
   const signIn = async (formData: FormData) => {
     setError("");
-    if (!adminApi.isApiMode) { setAuthenticated(true); return; }
     setLoading(true);
     try {
       const email = formData.get("email");
       const password = formData.get("password");
       if (typeof email !== "string" || typeof password !== "string") throw new Error("Adresse e-mail ou mot de passe manquant.");
-      await adminApi.login(email, password);
+      if (formData.get("intent") === "register") {
+        const fullName = formData.get("fullName");
+        const registrationKey = formData.get("registrationKey");
+        if (typeof fullName !== "string" || typeof registrationKey !== "string") throw new Error("Nom et clé de création requis.");
+        await adminApi.register(fullName, email, password, registrationKey);
+      } else {
+        await adminApi.login(email, password);
+      }
       setAuthenticated(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Connexion impossible.");
     } finally { setLoading(false); }
   };
 
-  const signOut = () => { adminApi.logout(); setAuthenticated(false); setData(emptyData); setScreen("overview"); };
+  const signOut = async () => {
+    const serverRevoked = await adminApi.signOut();
+    if (!serverRevoked) setNotice("Session effacée sur cet appareil. La révocation serveur sera à vérifier à la prochaine connexion.");
+    setAuthenticated(false); setData(emptyData); setScreen("overview");
+  };
   const replyToTicket = (ticketId: number, message: string, status: TicketStatus) => {
     setData((current) => ({
       ...current,
@@ -63,7 +73,7 @@ export default function App() {
 
   if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} />;
 
-  return <AdminShell screen={screen} setScreen={setScreen} openTickets={data.tickets.filter((ticket) => ticket.status !== "Résolu").length} onLogout={signOut}>
+  return <AdminShell screen={screen} setScreen={setScreen} openTickets={data.tickets.filter((ticket) => ticket.status !== "Résolu").length} adminName={adminApi.getAdminName()} onLogout={signOut}>
     {error && <div className="mb-5 rounded-xl border border-coral/20 bg-coral/5 px-4 py-3 text-sm text-coral">{error}</div>}
     {notice && <div role="status" className="mb-5 rounded-xl border border-amber/20 bg-amber/5 px-4 py-3 text-sm text-amber">{notice}</div>}
     {loading ? <div className="panel py-16 text-center text-sm text-muted">Chargement des données…</div> : <Suspense fallback={<div className="panel py-16 text-center text-sm text-muted">Chargement de l’écran…</div>}>

@@ -15,7 +15,7 @@ describe('AuthService', () => {
   beforeEach(async () => {
     users = { findByEmailWithPassword: jest.fn() };
     jwt = { sign: jest.fn().mockReturnValue('signed-session-token') };
-    service = new AuthService(users as unknown as UsersService, jwt as never);
+    service = new AuthService(users as unknown as UsersService, jwt as never, { get: jest.fn() } as never);
   });
 
   it('issues a session containing the current revocation version after valid credentials', async () => {

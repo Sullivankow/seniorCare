@@ -14,7 +14,7 @@ const navigation: { id: Screen; label: string; icon: typeof LayoutDashboard }[] 
   { id: "settings", label: "Réglages", icon: Settings },
 ];
 
-export function AdminShell({ screen, setScreen, openTickets, onLogout, children }: Readonly<{ screen: Screen; setScreen: (screen: Screen) => void; openTickets: number; onLogout: () => void; children: ReactNode }>) {
+export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout, children }: Readonly<{ screen: Screen; setScreen: (screen: Screen) => void; openTickets: number; adminName: string; onLogout: () => void; children: ReactNode }>) {
   const [menuOpen, setMenuOpen] = useState(false);
   const active = navigation.find((item) => item.id === screen);
   const changeScreen = (next: Screen) => { setScreen(next); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
@@ -43,8 +43,8 @@ export function AdminShell({ screen, setScreen, openTickets, onLogout, children 
             <div><p className="text-xs font-semibold text-white">Session protégée</p><p className="mt-0.5 text-[11px] text-white/50">Double authentification</p></div>
           </div>
           <button className="mt-3 flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-white/[0.07]" onClick={onLogout}>
-            <Initials name="Sullivan Kowalski" className="admin-avatar" />
-            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-white">Sullivan Kowalski</span><span className="mt-0.5 block text-[11px] text-white/50">Administrateur</span></span>
+            <Initials name={adminName} className="admin-avatar" />
+            <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-white">{adminName}</span><span className="mt-0.5 block text-[11px] text-white/50">Administrateur</span></span>
             <LogOut size={15} className="text-white/50" />
           </button>
         </div>
@@ -57,7 +57,7 @@ export function AdminShell({ screen, setScreen, openTickets, onLogout, children 
           <div className="ml-auto flex items-center gap-2 sm:gap-4">
             <button className="top-search hidden sm:flex" onClick={() => changeScreen("users")}><Search size={15} /><span>Rechercher un utilisateur</span><kbd>⌘ K</kbd></button>
             <button className="icon-button relative" aria-label="Voir les alertes" onClick={() => changeScreen("alerts")}><Bell size={18} /><span className="absolute right-2 top-2 size-2 rounded-full bg-coral ring-2 ring-white" /></button>
-            <button className="hidden items-center gap-2 border-l border-line pl-4 sm:flex" onClick={() => changeScreen("settings")}><Initials name="Sullivan Kowalski" className="admin-avatar light-avatar" /><span className="text-xs font-semibold">Sullivan</span><ChevronDown size={14} className="text-muted" /></button>
+            <button className="hidden items-center gap-2 border-l border-line pl-4 sm:flex" onClick={() => changeScreen("settings")}><Initials name={adminName} className="admin-avatar light-avatar" /><span className="max-w-28 truncate text-xs font-semibold">{adminName.split(" ")[0]}</span><ChevronDown size={14} className="text-muted" /></button>
           </div>
         </header>
         <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9">{children}</main>

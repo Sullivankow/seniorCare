@@ -1,11 +1,10 @@
-import { demoData } from "../data/demo-data";
 import type { DashboardData } from "../types";
 
-const apiMode = import.meta.env.VITE_ADMIN_API_MODE === "api";
 const baseUrl = (
   import.meta.env.VITE_API_URL ?? "http://localhost:3000/api"
 ).replace(/\/$/, "");
 let accessToken: string | null = null;
+let adminName = "Administrateur";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
@@ -16,22 +15,34 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
       ...init?.headers,
     },
   });
-  if (!response.ok) throw new Error(`Erreur API (${response.status})`);
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
+    const message = Array.isArray(body?.message) ? body.message.join(" ") : body?.message;
+    throw new Error(message || `Erreur API (${response.status})`);
+  }
   return response.json() as Promise<T>;
 }
 
 export const adminApi = {
-  isApiMode: apiMode,
   async login(email: string, password: string): Promise<void> {
-    if (!apiMode) return;
-    const result = await request<{ accessToken: string }>("/admin/auth/login", {
+    const result = await request<{ accessToken: string; user: { fullName: string } }>("/admin/auth/login", {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
     accessToken = result.accessToken;
+    adminName = result.user.fullName;
   },
+  async register(fullName: string, email: string, password: string, registrationKey: string): Promise<void> {
+    const result = await request<{ accessToken: string; user: { fullName: string } }>("/admin/auth/register", {
+      method: "POST",
+      headers: { "x-admin-registration-key": registrationKey },
+      body: JSON.stringify({ fullName, email, password }),
+    });
+    accessToken = result.accessToken;
+    adminName = result.user.fullName;
+  },
+  getAdminName(): string { return adminName; },
   async getDashboard(): Promise<DashboardData> {
-    if (!apiMode) return structuredClone(demoData);
     return request<DashboardData>("/admin/dashboard");
   },
   async getHealth(): Promise<{
@@ -39,15 +50,21 @@ export const adminApi = {
     database: string;
     push: string;
   }> {
-    if (!apiMode)
-      return {
-        backend: "En ligne",
-        database: "Opérationnelle",
-        push: "À surveiller",
-      };
     return request("/admin/health");
   },
   logout(): void {
     accessToken = null;
+    adminName = "Administrateur";
+  },
+  async signOut(): Promise<boolean> {
+    try {
+      if (accessToken) await request<{ loggedOut: boolean }>("/admin/auth/logout", { method: "POST" });
+      return true;
+    } catch {
+      // Always clear the browser session even if the API is temporarily unreachable.
+      return false;
+    } finally {
+      this.logout();
+    }
   },
 };

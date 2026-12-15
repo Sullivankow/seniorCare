@@ -1,5 +1,5 @@
+import { useState } from "react";
 import { ArrowRight, HeartPulse, ShieldCheck } from "lucide-react";
-import { adminApi } from "../services/admin-api";
 
 interface LoginScreenProps {
   onSubmit: (data: FormData) => void;
@@ -8,6 +8,7 @@ interface LoginScreenProps {
 }
 
 export function LoginScreen({ onSubmit, loading, error }: Readonly<LoginScreenProps>) {
+  const [creating, setCreating] = useState(false);
   return (
     <main className="login-screen">
       <section className="login-panel">
@@ -18,31 +19,29 @@ export function LoginScreen({ onSubmit, loading, error }: Readonly<LoginScreenPr
 
         <div className="mt-10">
           <p className="eyebrow">Espace sécurisé</p>
-          <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.035em]">Bonjour Sullivan</h1>
-          <p className="mt-3 text-sm leading-6 text-muted">Connectez-vous au poste de contrôle de SeniorCare.</p>
+          <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.035em]">{creating ? "Créer le compte admin" : "Connexion administrateur"}</h1>
+          <p className="mt-3 text-sm leading-6 text-muted">{creating ? "La création nécessite la clé de bootstrap fournie par le responsable technique." : "Connectez-vous au poste de contrôle de SeniorCare."}</p>
         </div>
 
-        {adminApi.isApiMode ? (
-          <form action={onSubmit} className="mt-7 space-y-4">
-            <label className="form-label">Adresse e-mail administrateur<input name="email" type="email" autoComplete="username" required placeholder="admin@seniorcare.fr" /></label>
-            <label className="form-label">Mot de passe<input name="password" type="password" autoComplete="current-password" required /></label>
-            <button className="button-primary w-full" type="submit" disabled={loading}>
-              {loading ? "Connexion…" : "Se connecter"}<ArrowRight size={16} />
-            </button>
-          </form>
-        ) : (
-          <button className="button-primary mt-7 w-full" onClick={() => onSubmit(new FormData())}>
-            Entrer dans la démo <ArrowRight size={16} />
+        <form action={onSubmit} className="mt-7 space-y-4">
+          <input type="hidden" name="intent" value={creating ? "register" : "login"} />
+          {creating && <label className="form-label">Nom complet<input name="fullName" autoComplete="name" minLength={2} required /></label>}
+          <label className="form-label">Adresse e-mail administrateur<input name="email" type="email" autoComplete="username" required placeholder="admin@seniorcare.fr" /></label>
+          <label className="form-label">Mot de passe<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} minLength={creating ? 12 : undefined} required /></label>
+          {creating && <label className="form-label">Clé de création<input name="registrationKey" type="password" autoComplete="off" required /></label>}
+          <button className="button-primary w-full" type="submit" disabled={loading}>
+            {loading ? "Veuillez patienter…" : creating ? "Créer le compte" : "Se connecter"}<ArrowRight size={16} />
           </button>
-        )}
+        </form>
+        <button type="button" className="mt-4 w-full text-center text-xs font-semibold text-green hover:underline" onClick={() => setCreating((value) => !value)}>
+          {creating ? "J’ai déjà un compte : me connecter" : "Créer un compte administrateur"}
+        </button>
 
         {error && <p role="alert" className="mt-4 rounded-lg bg-coral/10 p-3 text-sm text-coral">{error}</p>}
         <div className="mt-6 flex gap-3 rounded-xl bg-green/8 p-4">
           <ShieldCheck size={19} className="mt-0.5 shrink-0 text-green" />
           <p className="text-xs leading-5 text-muted">
-            {adminApi.isApiMode
-              ? "Authentification via l’API administrateur. Les accès doivent être réservés aux rôles autorisés."
-              : "Maquette interactive · données fictives · aucune action n’est envoyée au serveur."}
+            "Connexion sécurisée par l’API. La clé de création est vérifiée côté serveur et n’est jamais enregistrée dans le navigateur."
           </p>
         </div>
         <p className="mt-6 text-center text-[11px] text-muted">Console d’administration · SeniorCare</p>

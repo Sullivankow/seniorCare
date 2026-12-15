@@ -43,6 +43,14 @@ export class UsersService {
     return this.repo.findOne({ where: { id } });
   }
 
+  /** Révoque immédiatement tous les JWT existants lors de la déconnexion admin. */
+  async revokeSessions(id: string) {
+    const user = await this.requireUser(id);
+    user.sessionVersion += 1;
+    await this.repo.save(user);
+    this.realtime.disconnectUser(id);
+  }
+
   async updateProfile(id: string, dto: UpdateProfileDto) {
     const user = await this.requireUser(id);
     if (dto.email) {
