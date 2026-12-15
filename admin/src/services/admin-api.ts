@@ -6,6 +6,13 @@ const baseUrl = (
 let accessToken: string | null = null;
 let adminName = "Administrateur";
 
+export class AdminApiError extends Error {
+  constructor(message: string, readonly status: number, readonly retryAfterSeconds: number | null) {
+    super(message);
+    this.name = "AdminApiError";
+  }
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`${baseUrl}${path}`, {
     ...init,
@@ -18,7 +25,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!response.ok) {
     const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
     const message = Array.isArray(body?.message) ? body.message.join(" ") : body?.message;
-    throw new Error(message || `Erreur API (${response.status})`);
+    const retryHeader = response.headers.get("Retry-After");
+    const retryAfterSeconds = retryHeader && Number.isFinite(Number(retryHeader))
+      ? Math.max(0, Number(retryHeader))
+      : null;
+    throw new AdminApiError(message || `Erreur API (${response.status})`, response.status, retryAfterSeconds);
   }
   return response.json() as Promise<T>;
 }

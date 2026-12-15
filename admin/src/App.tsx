@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { LoginScreen } from "./components/LoginScreen";
 import { AdminShell } from "./components/AdminShell";
-import { adminApi } from "./services/admin-api";
+import { AdminApiError, adminApi } from "./services/admin-api";
 import type { DashboardData, Screen, TicketStatus } from "./types";
 
 const emptyData: DashboardData = { users: [], tickets: [], alerts: [], audit: [] };
@@ -17,6 +17,7 @@ export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [loginRetryUntil, setLoginRetryUntil] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [screen, setScreen] = useState<Screen>("overview");
   const [focusedTicketId, setFocusedTicketId] = useState<number | null>(null);
@@ -34,6 +35,7 @@ export default function App() {
 
   const signIn = async (formData: FormData) => {
     setError("");
+    setLoginRetryUntil(null);
     setLoading(true);
     try {
       const email = formData.get("email");
@@ -50,6 +52,9 @@ export default function App() {
       setAuthenticated(true);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Connexion impossible.");
+      if (reason instanceof AdminApiError && reason.status === 429 && reason.retryAfterSeconds !== null) {
+        setLoginRetryUntil(Date.now() + reason.retryAfterSeconds * 1000);
+      }
     } finally { setLoading(false); }
   };
 
@@ -71,7 +76,7 @@ export default function App() {
   };
   const updateUserStatus = (id: string, status: DashboardData["users"][number]["status"]) => setData((current) => ({ ...current, users: current.users.map((user) => user.id === id ? { ...user, status } : user) }));
 
-  if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} />;
+  if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} retryUntil={loginRetryUntil} />;
 
   return <AdminShell screen={screen} setScreen={setScreen} openTickets={data.tickets.filter((ticket) => ticket.status !== "Résolu").length} adminName={adminApi.getAdminName()} onLogout={signOut}>
     {error && <div className="mb-5 rounded-xl border border-coral/20 bg-coral/5 px-4 py-3 text-sm text-coral">{error}</div>}
