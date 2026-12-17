@@ -31,18 +31,23 @@ export interface SupportMessage {
   author: string;
   body: string;
   fromAdmin?: boolean;
+  createdAt?: string;
 }
 
 export interface SupportTicket {
-  id: number;
+  id: string;
   userId: string;
   subject: string;
   category: string;
   priority: "Prioritaire" | "À traiter" | "Question";
   status: TicketStatus;
   createdAt: string;
-  context: string;
+  context?: string;
   messages: SupportMessage[];
+  creatorName?: string;
+  creatorRole?: string;
+  creatorEmail?: string;
+  updatedAt?: string;
 }
 
 export interface AdminAlert {

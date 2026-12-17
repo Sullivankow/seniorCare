@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import type { AdminAlert, AdminUser, Screen, SupportTicket } from "../types";
 import { Initials, MetricCard, PageTitle, StatusBadge } from "../components/ui";
 
-export function DashboardPage({ users, tickets, alerts, activity, metrics, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: number) => void }>) {
+export function DashboardPage({ users, tickets, alerts, activity, metrics, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: string) => void }>) {
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status !== "Résolu"), [tickets]);
   const seniors = metrics.seniors;
   const familyMembers = metrics.family;

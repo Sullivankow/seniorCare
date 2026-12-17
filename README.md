@@ -20,6 +20,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Réglages** : le senior peut configurer le mode sombre, la taille du texte et le rappel quotidien de pointage. La famille peut configurer le mode sombre, la taille du texte et les notifications push de nouvelles photos. Les deux rôles ont accès aux sections Sécurité et Informations, avec les pages À propos, confidentialité et mentions légales. Côté famille, les conditions d'utilisation et de vente sont des pages provisoires à compléter. Les coordonnées de l'éditeur, l'hébergement, les durées de conservation et les modalités d'exercice des droits restent à renseigner avant publication.
 - **Profil et répertoire du senior** : modification du nom et de l'e-mail, changement du mot de passe avec vérification de l'ancien, récupération par e-mail avec lien temporaire, ajout/remplacement/suppression d'une photo privée et suppression du compte avec confirmation. Le senior peut aussi retirer à tout moment l'accès d'un proche déjà rattaché, gérer ses contacts personnels et contacter ses proches depuis le répertoire.
 - **Rôle famille** : rattachement à un senior avec son code, tableau de bord des proches suivis, état du jour et dernière nouvelle. Les actions rapides donnent accès à l'appel, aux vocaux, aux photos, à l'agenda et à l'historique des pointages. L'historique est paginé, permet la suppression individuelle et la suppression groupée des pointages sélectionnés. Les alertes affichent les urgences actives et les signaux à surveiller; l'archive, accessible depuis **Plus → Urgences passées**, regroupe les SOS clôturés et permet leur suppression après confirmation. Depuis la fiche d'un senior, la famille peut conserver ses ordonnances et gérer ses traitements avec une dose, plusieurs horaires de prise et une consigne facultative.
+- **Support utilisateurs** : les seniors peuvent envoyer une demande depuis **Réglages → Aide et contact**, les proches depuis **Plus → Aide et contact**. Chaque compte suit sa conversation et peut répondre; l'administrateur traite les tickets dans la console, change leur statut et répond. Les deux interfaces actualisent les tickets toutes les 30 secondes.
 - **Agenda partagé** : calendrier mensuel commun au senior et à ses proches liés, avec navigation par mois, repères pour les tâches et rendez-vous, création depuis un jour sélectionné, modification selon les droits du compte et mise à jour en temps réel.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures, suppressions, changements d'agenda, messages vocaux et mises à jour photo sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
@@ -30,7 +31,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Application mobile** : React Native avec Expo et Expo Router; interfaces distinctes selon le rôle; session conservée dans le stockage sécurisé du téléphone (`SecureStore`). Le choix clair/sombre est centralisé dans `AppearanceContext` et persisté localement (`SecureStore` sur mobile, `localStorage` sur le web).
 - **API** : NestJS avec routes REST sous `/api`, validation des entrées et documentation interactive Swagger sous `/docs`.
-- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`.
+- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
 - **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
@@ -217,7 +218,8 @@ src/
 ├── medications/            Dossier partagé des traitements et horaires de prise
 ├── prescriptions/          Documents d'ordonnance privés
 ├── specialists/            Répertoire privé des spécialistes par senior
-└── health-profile/         Fiche santé privée partagée avec les proches liés
+├── health-profile/         Fiche santé privée partagée avec les proches liés
+└── support/                Tickets, échanges privés et traitement par l'administration
 ```
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
@@ -232,6 +234,14 @@ src/
 | POST    | `/api/auth/forgot-password`                              | public           | Demander un lien de réinitialisation                        |
 | POST    | `/api/auth/reset-password`                               | public           | Réinitialiser avec un jeton temporaire                      |
 | GET     | `/api/users/me`                                          | connecté         | Profil du compte connecté                                   |
+| POST    | `/api/support/tickets`                                   | senior / famille | Créer une demande de support                                 |
+| GET     | `/api/support/tickets/me`                                | senior / famille | Lister ses tickets et leur dernier échange                   |
+| GET     | `/api/support/tickets/me/:id`                            | senior / famille | Lire un ticket appartenant au compte                         |
+| POST    | `/api/support/tickets/me/:id/replies`                    | senior / famille | Répondre à un ticket non résolu                              |
+| GET     | `/api/admin/support/tickets?status=ALL`                  | admin            | Lister jusqu'à 200 tickets                                   |
+| GET     | `/api/admin/support/tickets/:id`                         | admin            | Lire le ticket et son auteur                                 |
+| POST    | `/api/admin/support/tickets/:id/replies`                 | admin            | Répondre à l'utilisateur                                    |
+| PATCH   | `/api/admin/support/tickets/:id/status`                  | admin            | Changer le statut du ticket                                  |
 | PUT     | `/api/users/me`                                          | senior           | Modifier son nom et son e-mail                              |
 | POST    | `/api/users/me/password`                                 | senior           | Changer le mot de passe                                     |
 | POST    | `/api/users/me/photo` · `GET/DELETE /api/users/me/photo` | senior           | Gérer et lire sa photo privée                               |

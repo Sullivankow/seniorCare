@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useState } from "react";
 import { LoginScreen } from "./components/LoginScreen";
 import { AdminShell } from "./components/AdminShell";
 import { AdminApiError, adminApi } from "./services/admin-api";
-import type { DashboardData, Screen } from "./types";
+import type { DashboardData, Screen, TicketStatus } from "./types";
 
 const emptyData: DashboardData = { users: [], tickets: [], alerts: [], audit: [], activity: [], metrics: { seniors: 0, family: 0, signupsToday: 0, checkinsToday: 0, alertsToday: 0, alertsWeek: 0 } };
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -20,7 +20,7 @@ export default function App() {
   const [loginRetryUntil, setLoginRetryUntil] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   const [screen, setScreen] = useState<Screen>("overview");
-  const [focusedTicketId, setFocusedTicketId] = useState<number | null>(null);
+  const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
   const [data, setData] = useState(emptyData);
   const [health, setHealth] = useState<{ backend: string; database: string; push: string } | null>(null);
 
@@ -28,10 +28,18 @@ export default function App() {
     if (!authenticated) return;
     let active = true;
     setLoading(true);
-    Promise.all([adminApi.getDashboard(), adminApi.getHealth()]).then(([result, serviceHealth]) => { if (active) { setData(result); setHealth(serviceHealth); } }).catch((reason: unknown) => {
+    Promise.all([adminApi.getDashboard(), adminApi.getHealth(), adminApi.getSupportTickets()]).then(([result, serviceHealth, tickets]) => { if (active) { setData({ ...result, tickets }); setHealth(serviceHealth); } }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : "Impossible de charger les données administrateur.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
+  }, [authenticated]);
+
+  useEffect(() => {
+    if (!authenticated) return;
+    const timer = window.setInterval(() => {
+      void adminApi.getSupportTickets().then((tickets) => setData((current) => ({ ...current, tickets }))).catch(() => undefined);
+    }, 30_000);
+    return () => window.clearInterval(timer);
   }, [authenticated]);
 
   const signIn = async (formData: FormData) => {
@@ -64,6 +72,16 @@ export default function App() {
     if (!serverRevoked) setNotice("Session effacée sur cet appareil. La révocation serveur sera à vérifier à la prochaine connexion.");
     setAuthenticated(false); setData(emptyData); setScreen("overview");
   };
+  const replyToTicket = async (id: string, message: string) => {
+    await adminApi.replyToTicket(id, message);
+    const tickets = await adminApi.getSupportTickets();
+    setData((current) => ({ ...current, tickets }));
+  };
+  const updateTicketStatus = async (id: string, status: TicketStatus) => {
+    await adminApi.updateTicketStatus(id, status);
+    const tickets = await adminApi.getSupportTickets();
+    setData((current) => ({ ...current, tickets }));
+  };
   if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} retryUntil={loginRetryUntil} />;
 
   return <AdminShell screen={screen} setScreen={setScreen} openTickets={data.tickets.filter((ticket) => ticket.status !== "Résolu").length} adminName={adminApi.getAdminName()} onLogout={signOut}>
@@ -72,7 +90,7 @@ export default function App() {
     {loading ? <div className="panel py-16 text-center text-sm text-muted">Chargement des données…</div> : <Suspense fallback={<div className="panel py-16 text-center text-sm text-muted">Chargement de l’écran…</div>}>
       {screen === "overview" && <DashboardPage users={data.users} tickets={data.tickets} alerts={data.alerts} activity={data.activity} metrics={data.metrics} adminName={adminApi.getAdminName()} setScreen={setScreen} selectTicket={(id) => { setFocusedTicketId(id); setScreen("support"); }} />}
       {screen === "users" && <UsersPage users={data.users} />}
-      {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onReply={() => undefined} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
+      {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
       {screen === "health" && <HealthPage health={health} onRefresh={async () => { try { setHealth(await adminApi.getHealth()); } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de vérifier les services."); } }} />}
       {screen === "audit" && <AuditPage events={data.audit} />}

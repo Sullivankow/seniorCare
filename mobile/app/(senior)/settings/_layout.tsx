@@ -2,5 +2,5 @@ import React from 'react';
 import { Stack } from 'expo-router';
 
 export default function SettingsLayout() {
-    return <Stack screenOptions={{ headerShown: false }} />;
+    return <Stack screenOptions={{ headerShown: false }}><Stack.Screen name="support" options={{ headerShown: true, title: "Aide et contact" }} /></Stack>;
 }

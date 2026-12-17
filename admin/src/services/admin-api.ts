@@ -56,6 +56,33 @@ export const adminApi = {
   async getDashboard(): Promise<DashboardData> {
     return request<DashboardData>("/admin/dashboard");
   },
+  async getSupportTickets(): Promise<DashboardData["tickets"]> {
+    const rows = await request<Array<{
+      id: string; creatorId: string; subject: string; category: string; priority: string; status: string;
+      createdAt: string; updatedAt: string; messages: Array<{ authorName: string; authorRole: string; body: string; createdAt: string }>;
+      creator: { id: string; name: string; email: string; role: string } | null;
+    }>>("/admin/support/tickets");
+    const statusLabels: Record<string, DashboardData["tickets"][number]["status"]> = {
+      OPEN: "Ouvert", IN_PROGRESS: "En cours", WAITING_USER: "En attente de l'utilisateur", RESOLVED: "Résolu",
+    };
+    return rows.map((ticket) => ({
+      id: ticket.id, userId: ticket.creatorId, subject: ticket.subject,
+      category: ({ BUG: "Problème technique", ACCOUNT: "Compte", QUESTION: "Question", OTHER: "Autre" } as Record<string, string>)[ticket.category] ?? ticket.category, priority: ticket.priority === "PRIORITY" ? "Prioritaire" : "À traiter",
+      status: statusLabels[ticket.status] ?? "Ouvert", createdAt: ticket.createdAt,
+      messages: ticket.messages.map((message) => ({ author: message.authorName, body: message.body, fromAdmin: message.authorRole === "ADMIN", createdAt: message.createdAt })),
+      context: "Aucun diagnostic technique n’est joint à cette demande.",
+      creatorName: ticket.creator?.name ?? "Compte supprimé", creatorRole: ticket.creator?.role === "SENIOR" ? "Senior" : "Famille",
+      creatorEmail: ticket.creator?.email,
+      updatedAt: ticket.updatedAt,
+    } as DashboardData["tickets"][number]));
+  },
+  replyToTicket(id: string, body: string) {
+    return request(`/admin/support/tickets/${id}/replies`, { method: "POST", body: JSON.stringify({ body }) });
+  },
+  updateTicketStatus(id: string, status: DashboardData["tickets"][number]["status"]) {
+    const statusValues = { "Ouvert": "OPEN", "En cours": "IN_PROGRESS", "En attente de l'utilisateur": "WAITING_USER", "Résolu": "RESOLVED" };
+    return request(`/admin/support/tickets/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: statusValues[status] }) });
+  },
   async getHealth(): Promise<{
     backend: string;
     database: string;

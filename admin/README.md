@@ -1,6 +1,6 @@
 # SeniorCare Admin
 
-Interface d’administration web séparée de l’application mobile et du backend, construite avec React, TypeScript, Vite et Tailwind CSS. Elle reprend les principaux parcours de la maquette : tableau de bord, utilisateurs, support, alertes, santé du service, journal d’audit et réglages.
+Interface d’administration web séparée de l’application mobile et du backend, construite avec React, TypeScript, Vite et Tailwind CSS. Elle propose un tableau de bord connecté, la consultation des utilisateurs, le traitement des tickets, les alertes et la santé du service.
 
 ## Démarrage
 
@@ -22,7 +22,13 @@ Copiez `.env.example` vers `.env.local`, puis définissez :
 VITE_API_URL=http://localhost:3000/api
 ```
 
-L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante.
+L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql`.
+
+## Traitement des demandes
+
+Les tickets des seniors et des proches apparaissent sous **Support & bugs**. La console recharge cette liste toutes les 30 secondes et offre aussi une actualisation manuelle. Ouvrir un ticket permet de lire la conversation, répondre et choisir parmi les statuts **Ouvert**, **En cours**, **En attente de l'utilisateur** et **Résolu**. Une réponse de l'équipe est consultable dans l'espace **Aide et contact** du compte qui a créé le ticket.
+
+L'API limite la création à 5 demandes par compte et par heure, ainsi que les réponses utilisateur à 20 par heure. Les tickets sont privés à leur auteur et aux administrateurs.
 
 Les routes documentées dans Swagger (`/docs`) sont :
 
@@ -31,7 +37,11 @@ Les routes documentées dans Swagger (`/docs`) sont :
 | `POST`  | `/admin/auth/register` | `{ fullName, email, password }` + en-tête `X-Admin-Registration-Key` → `{ accessToken, user }` |
 | `POST`  | `/admin/auth/login` | `{ email, password }` → `{ accessToken, user }` |
 | `POST`  | `/admin/auth/logout` | JWT admin requis → révocation de la session |
-| `GET`   | `/admin/dashboard`  | `DashboardData` : utilisateurs, tickets, alertes et audit |
+| `GET`   | `/admin/dashboard`  | `DashboardData` : utilisateurs, métriques, activité, alertes et audit |
+| `GET`   | `/admin/support/tickets?status=ALL` | Les 200 tickets les plus récemment mis à jour |
+| `GET`   | `/admin/support/tickets/:id` | Conversation complète et auteur |
+| `POST`  | `/admin/support/tickets/:id/replies` | `{ body }` : répondre à l'utilisateur |
+| `PATCH` | `/admin/support/tickets/:id/status` | `{ status }` : `OPEN`, `IN_PROGRESS`, `WAITING_USER` ou `RESOLVED` |
 | `GET`   | `/admin/health`     | État du backend, de la base et des notifications push     |
 
 Le jeton est gardé uniquement en mémoire et envoyé comme `Authorization: Bearer …`; la déconnexion incrémente la version de session et invalide ce jeton côté serveur. Les tentatives d’inscription et de connexion sont limitées par IP. La console utilise l’API pour l’authentification et les données de synthèse.
@@ -42,9 +52,8 @@ Le jeton est gardé uniquement en mémoire et envoyé comme `Authorization: Bear
 admin/
 ├── src/
 │   ├── components/   Navigation et éléments d’interface partagés
-│   ├── data/         Jeu de données fictif de démonstration
 │   ├── pages/        Écrans par domaine fonctionnel
-│   ├── services/     Client API et sélection du mode démo/API
+│   ├── services/     Client API administrateur et tickets
 │   ├── App.tsx       État racine et orchestration des écrans
 │   └── types.ts      Contrats TypeScript front
 ├── .env.example

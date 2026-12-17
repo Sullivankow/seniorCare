@@ -1,5 +1,23 @@
 /** Types partagés : miroir des réponses de l'API NestJS. */
 export type Role = "SENIOR" | "FAMILY";
+export type SupportTicketStatus = "OPEN" | "IN_PROGRESS" | "WAITING_USER" | "RESOLVED";
+export interface SupportTicketMessage {
+  authorId: string;
+  authorName: string;
+  authorRole: "ADMIN" | Role;
+  body: string;
+  createdAt: string;
+}
+export interface SupportTicket {
+  id: string;
+  subject: string;
+  category: "BUG" | "ACCOUNT" | "QUESTION" | "OTHER";
+  priority: "NORMAL" | "PRIORITY";
+  status: SupportTicketStatus;
+  messages: SupportTicketMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
 export type CheckInStatus = "OK" | "NOT_GREAT";
 export type AlertStatus = "ACTIVE" | "RESOLVED";
 export type DailyItemType = "TASK" | "APPOINTMENT";

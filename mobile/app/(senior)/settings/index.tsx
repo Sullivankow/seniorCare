@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Modal, Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { Bell, BellRing, ChevronRight, Clock3, Info, Moon, Scale, ShieldCheck, Type, UserRound } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, Clock3, Headset, Info, Moon, Scale, ShieldCheck, Type, UserRound } from 'lucide-react-native';
 import { AppText, Button, Card, ErrorText, Screen } from '../../../src/components/ui';
 import { checkinsApi } from '../../../src/api/endpoints';
 import { useAuth } from '../../../src/context/AuthContext';
@@ -125,6 +125,11 @@ export default function SettingsScreen() {
                     subtitle: 'Coordonnées, photo et sécurité du compte',
                     Icon: UserRound,
                     onPress: () => router.navigate('/(senior)/profile'),
+                }, {
+                    title: 'Aide et contact',
+                    subtitle: 'Poser une question ou signaler un problème',
+                    Icon: Headset,
+                    onPress: () => router.push('/(senior)/settings/support'),
                 }]}
             />
 

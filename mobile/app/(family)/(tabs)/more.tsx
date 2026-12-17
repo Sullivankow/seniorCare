@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert as NativeAlert, Pressable, StyleSheet, View } from 'react-native';
 import { Href, router, useFocusEffect } from 'expo-router';
 import {
-    Archive, Bell, ChevronRight, CircleUserRound, HeartPulse, Images,
+    Archive, Bell, ChevronRight, CircleUserRound, Headset, HeartPulse, Images,
     LogOut, Settings2, Siren, UserPlus,
 } from 'lucide-react-native';
 import { AppText, Card, Screen } from '../../../src/components/ui';
@@ -126,6 +126,13 @@ export default function FamilyMoreTab() {
 
             <AppText variant="title" style={styles.sectionTitle}>Mon compte</AppText>
             <Card style={styles.menuCard}>
+                <MenuRow
+                    icon={<Headset size={20} color={colors.accentTeal} />}
+                    iconBg={colors.accentTealSoft}
+                    title="Aide et contact"
+                    detail="Contacter l’équipe SeniorCare et suivre vos demandes"
+                    onPress={() => router.push('/(family)/support')}
+                />
                 <MenuRow
                     icon={<CircleUserRound size={20} color={colors.accentTeal} />}
                     iconBg={colors.accentTealSoft}

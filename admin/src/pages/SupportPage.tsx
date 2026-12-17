@@ -1,14 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, ArrowRight, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, RefreshCw, Send } from "lucide-react";
 import type { AdminUser, SupportTicket, TicketStatus } from "../types";
 import { EmptyState, Initials, PageTitle, StatusBadge } from "../components/ui";
 
 const ticketTone = { Prioritaire: "danger", "À traiter": "warning", Question: "neutral" } as const;
 
-export function SupportPage({ tickets, users, onReply, initialTicketId, onCloseTicket }: Readonly<{ tickets: SupportTicket[]; users: AdminUser[]; onReply: (ticketId: number, message: string, status: TicketStatus) => void; initialTicketId: number | null; onCloseTicket: () => void }>) {
+export function SupportPage({ tickets, users, onRefresh, onReply, onStatusChange, initialTicketId, onCloseTicket }: Readonly<{ tickets: SupportTicket[]; users: AdminUser[]; onRefresh: () => Promise<void>; onReply: (ticketId: string, message: string) => Promise<void>; onStatusChange: (ticketId: string, status: TicketStatus) => Promise<void>; initialTicketId: string | null; onCloseTicket: () => void }>) {
   const [filter, setFilter] = useState("Tous");
-  const [activeId, setActiveId] = useState<number | null>(initialTicketId);
+  const [activeId, setActiveId] = useState<string | null>(initialTicketId);
   const [reply, setReply] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [actionError, setActionError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const filtered = useMemo(() => tickets.filter((ticket) => filter === "Tous" || ticket.status === filter || ticket.priority === filter), [tickets, filter]);
   const activeTicket = tickets.find((ticket) => ticket.id === activeId);
   const person = users.find((user) => user.id === activeTicket?.userId);
@@ -19,8 +22,9 @@ export function SupportPage({ tickets, users, onReply, initialTicketId, onCloseT
   }, [initialTicketId]);
 
   if (tickets.length === 0) return <>
-    <PageTitle eyebrow="Aide aux utilisateurs" title="Support & bugs" description="Le backend ne gère pas encore les demandes de support." />
-    <section className="panel"><EmptyState>Aucun ticket disponible : aucun module de support n’est configuré dans l’API.</EmptyState></section>
+    <PageTitle eyebrow="Aide aux utilisateurs" title="Support & bugs" description="Les demandes des seniors et des proches apparaissent ici dès leur envoi." action={<button className="button-secondary" disabled={refreshing} onClick={() => { setRefreshing(true); void onRefresh().catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Actualisation impossible.")).finally(() => setRefreshing(false)); }}><RefreshCw size={15} /> Actualiser</button>} />
+    <section className="panel"><EmptyState>Aucun ticket reçu pour le moment.</EmptyState></section>
+    {actionError && <p role="alert" className="mt-3 text-sm text-coral">{actionError}</p>}
   </>;
 
   if (activeTicket) return <>
@@ -31,17 +35,17 @@ export function SupportPage({ tickets, users, onReply, initialTicketId, onCloseT
         <form onSubmit={(event) => {
           event.preventDefault();
           if (!reply.trim()) return;
-          onReply(activeTicket.id, reply.trim(), activeTicket.status);
-          setReply("");
-        }}><label className="mb-2 block text-sm font-semibold" htmlFor="reply">Votre réponse</label><textarea id="reply" className="text-area" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={`Écrire une réponse à ${person?.name.split(" ")[0] ?? "l'utilisateur"}…`} /><div className="mt-3 flex flex-wrap justify-between gap-3"><select className="filter-select" aria-label="Statut après réponse" value={activeTicket.status} onChange={(event) => onReply(activeTicket.id, "", event.target.value as TicketStatus)}>{["Ouvert", "En cours", "En attente de l'utilisateur", "Résolu"].map((status) => <option key={status}>{status}</option>)}</select><button className="button-primary" type="submit"><Send size={15} /> Envoyer la réponse</button></div><p className="mt-3 text-xs text-muted">En mode démo, le message reste dans ce navigateur et n’est pas envoyé.</p></form>
+          setSaving(true); setActionError("");
+          void onReply(activeTicket.id, reply.trim()).then(() => setReply("")).catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "La réponse n’a pas pu être envoyée.")).finally(() => setSaving(false));
+        }}><label className="mb-2 block text-sm font-semibold" htmlFor="reply">Votre réponse</label><textarea id="reply" className="text-area" value={reply} onChange={(event) => setReply(event.target.value)} placeholder={`Écrire une réponse à ${activeTicket.creatorName?.split(" ")[0] ?? person?.name.split(" ")[0] ?? "l'utilisateur"}…`} /><div className="mt-3 flex flex-wrap justify-between gap-3"><select className="filter-select" aria-label="Statut du ticket" value={activeTicket.status} onChange={(event) => { setActionError(""); void onStatusChange(activeTicket.id, event.target.value as TicketStatus).catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Le statut n’a pas pu être modifié.")); }}>{["Ouvert", "En cours", "En attente de l'utilisateur", "Résolu"].map((status) => <option key={status}>{status}</option>)}</select><button className="button-primary" type="submit" disabled={saving || !reply.trim()}><Send size={15} /> {saving ? "Envoi…" : "Envoyer la réponse"}</button></div>{actionError && <p role="alert" className="mt-2 text-sm text-coral">{actionError}</p>}</form>
       </section>
-      <aside className="panel"><h2 className="font-semibold">Contexte technique</h2><p className="mt-1 text-xs text-muted">Joint automatiquement au signalement</p><p className="mt-5 rounded-xl bg-canvas p-4 text-sm leading-6">{activeTicket.context}</p><p className="mt-3 text-xs text-muted">Aucune donnée de santé ni localisation n’est affichée.</p>{person && <div className="mt-6 border-t border-line pt-5"><h3 className="text-sm font-semibold">Compte concerné</h3><div className="mt-3 flex items-center gap-3"><Initials name={person.name} className="person-avatar" /><div><strong className="block text-sm">{person.name}</strong><span className="text-xs text-muted">{person.role} · {person.city}</span></div></div></div>}</aside>
+      <aside className="panel"><h2 className="font-semibold">Compte concerné</h2><div className="mt-3 flex items-center gap-3"><Initials name={activeTicket.creatorName ?? person?.name ?? "SC"} className="person-avatar" /><div><strong className="block text-sm">{activeTicket.creatorName ?? person?.name ?? "Compte indisponible"}</strong><span className="text-xs text-muted">{activeTicket.creatorRole ?? person?.role}</span>{activeTicket.creatorEmail && <span className="mt-1 block text-xs text-muted">{activeTicket.creatorEmail}</span>}</div></div><p className="mt-5 text-xs text-muted">Mis à jour : {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(activeTicket.updatedAt ?? activeTicket.createdAt))}</p></aside>
     </div>
   </>;
 
   return <>
-    <PageTitle eyebrow="Aide aux utilisateurs" title="Support & bugs" description={`${tickets.filter((ticket) => ticket.status !== "Résolu").length} signalements attendent une réponse. Le contexte technique est associé à chaque ticket.`} />
+    <PageTitle eyebrow="Aide aux utilisateurs" title="Support & bugs" description={`${tickets.filter((ticket) => ticket.status !== "Résolu").length} tickets restent à traiter. Les nouveaux tickets sont actualisés automatiquement toutes les 30 secondes.`} action={<button className="button-secondary" disabled={refreshing} onClick={() => { setRefreshing(true); void onRefresh().catch((reason: unknown) => setActionError(reason instanceof Error ? reason.message : "Actualisation impossible.")).finally(() => setRefreshing(false)); }}><RefreshCw size={15} /> Actualiser</button>} />
     <div className="mb-4 flex gap-2 overflow-x-auto pb-2">{filters.map((item) => <button key={item} className={`filter-chip ${filter === item ? "filter-chip-active" : ""}`} onClick={() => setFilter(item)}>{item}</button>)}</div>
-    <section className="panel divide-y divide-line p-2 sm:px-5">{filtered.map((ticket) => { const user = users.find((item) => item.id === ticket.userId); return <button key={ticket.id} className="ticket-row" onClick={() => setActiveId(ticket.id)}><Initials name={user?.name ?? "SC"} className="person-avatar" /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-semibold">N° {ticket.id} · {ticket.subject}</span><span className="mt-1 block truncate text-xs text-muted">{user?.name} ({user?.role}) · {ticket.createdAt} · {ticket.category}</span></span><span className="hidden gap-2 sm:flex"><StatusBadge tone={ticketTone[ticket.priority]}>{ticket.priority}</StatusBadge><StatusBadge tone={ticket.status === "Résolu" ? "good" : "warning"}>{ticket.status}</StatusBadge></span><ArrowRight size={14} className="text-muted sm:hidden" /></button>; })}</section>
+    <section className="panel divide-y divide-line p-2 sm:px-5">{filtered.map((ticket) => { const user = users.find((item) => item.id === ticket.userId); const name = ticket.creatorName ?? user?.name ?? "Compte supprimé"; return <button key={ticket.id} className="ticket-row" onClick={() => setActiveId(ticket.id)}><Initials name={name} className="person-avatar" /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-sm font-semibold">{ticket.subject}</span><span className="mt-1 block truncate text-xs text-muted">{name} ({ticket.creatorRole ?? user?.role}) · {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(ticket.createdAt))} · {ticket.category}</span></span><span className="hidden gap-2 sm:flex"><StatusBadge tone={ticketTone[ticket.priority]}>{ticket.priority}</StatusBadge><StatusBadge tone={ticket.status === "Résolu" ? "good" : "warning"}>{ticket.status}</StatusBadge></span><ArrowRight size={14} className="text-muted sm:hidden" /></button>; })}{filtered.length === 0 && <EmptyState>Aucun ticket pour ce filtre.</EmptyState>}</section>
   </>;
 }

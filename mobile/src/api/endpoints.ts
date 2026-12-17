@@ -19,6 +19,7 @@ import {
   SeniorSummary,
   User,
   VoiceMessage,
+  SupportTicket,
 } from "../types";
 
 /** Un objet par domaine : facile à retrouver, facile à étendre. */
@@ -49,6 +50,15 @@ export const pushNotificationsApi = {
     request<{ registered: boolean }>("POST", "/push-tokens/me", { token }),
   unregisterToken: (token: string) =>
     request<{ unregistered: boolean }>("DELETE", "/push-tokens/me", { token }),
+};
+
+/** Demandes d’assistance privées au compte connecté (senior ou famille). */
+export const supportApi = {
+  listMine: () => request<SupportTicket[]>("GET", "/support/tickets/me"),
+  create: (data: { subject: string; category: SupportTicket["category"]; priority: SupportTicket["priority"]; message: string }) =>
+    request<SupportTicket>("POST", "/support/tickets", data),
+  getMine: (id: string) => request<SupportTicket>("GET", `/support/tickets/me/${id}`),
+  reply: (id: string, body: string) => request<SupportTicket>("POST", `/support/tickets/me/${id}/replies`, { body }),
 };
 
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */
