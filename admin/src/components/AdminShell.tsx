@@ -61,7 +61,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
           </div>
         </header>
         <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9">{children}</main>
-        <footer className="px-4 pb-6 text-center text-[11px] text-muted sm:px-7 lg:px-9">SeniorCare Admin · Console de démonstration · Données fictives</footer>
+        <footer className="px-4 pb-6 text-center text-[11px] text-muted sm:px-7 lg:px-9">SeniorCare Admin · Console de gestion</footer>
       </div>
     </div>
   );

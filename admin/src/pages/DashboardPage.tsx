@@ -2,23 +2,22 @@ import { useMemo } from "react";
 import { Activity, ArrowRight, BellRing, Check, CircleAlert, HeartPulse, Users } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { AdminAlert, AdminUser, Screen, SupportTicket } from "../types";
-import { signupSeries } from "../data/demo-data";
 import { Initials, MetricCard, PageTitle, StatusBadge } from "../components/ui";
 
-export function DashboardPage({ users, tickets, alerts, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; setScreen: (screen: Screen) => void; selectTicket: (id: number) => void }>) {
+export function DashboardPage({ users, tickets, alerts, activity, metrics, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: number) => void }>) {
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status !== "Résolu"), [tickets]);
-  const seniors = users.filter((user) => user.role === "Senior").length;
-  const familyMembers = users.length - seniors;
+  const seniors = metrics.seniors;
+  const familyMembers = metrics.family;
   const recentTickets = openTickets.slice(0, 4);
   const currentDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
   return (
     <>
-      <PageTitle eyebrow={currentDate} title="Bonjour Sullivan" description="Voici l’activité de SeniorCare aujourd’hui. Les alertes prioritaires et les nouveaux signalements sont réunis ici." action={<button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Rechercher un utilisateur</button>} />
+      <PageTitle eyebrow={currentDate} title={`Bonjour ${adminName.split(" ")[0]}`} description="Activité réelle des comptes, pointages et alertes enregistrés dans SeniorCare." action={<button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Rechercher un utilisateur</button>} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Comptes utilisateurs" value={users.length.toLocaleString("fr-FR")} note={`${seniors} seniors · ${familyMembers} proches dans l’extrait`} icon={<Users size={18} />} tone="icon-teal" />
-        <MetricCard label="Inscriptions aujourd'hui" value="18" note="7 seniors · 11 proches" trend="up" icon={<Activity size={18} />} tone="icon-blue" />
-        <MetricCard label="Check-ins du jour" value="312" note="64 % des seniors avant 10 h" icon={<Check size={18} />} tone="icon-green" />
-        <MetricCard label="SOS · 7 jours" value="4" note="Prise en charge moyenne : 6 min" icon={<BellRing size={18} />} tone="icon-amber" />
+        <MetricCard label="Inscriptions aujourd'hui" value={metrics.signupsToday.toLocaleString("fr-FR")} note="Comptes créés aujourd’hui" icon={<Activity size={18} />} tone="icon-blue" />
+        <MetricCard label="Check-ins du jour" value={metrics.checkinsToday.toLocaleString("fr-FR")} note="Pointages enregistrés aujourd’hui" icon={<Check size={18} />} tone="icon-green" />
+        <MetricCard label="SOS · 7 jours" value={metrics.alertsWeek.toLocaleString("fr-FR")} note={`${metrics.alertsToday} aujourd’hui`} icon={<BellRing size={18} />} tone="icon-amber" />
       </div>
 
       <section className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,0.9fr)]">
@@ -26,7 +25,7 @@ export function DashboardPage({ users, tickets, alerts, setScreen, selectTicket 
           <div className="panel-heading"><div><h2>Activité de la plateforme</h2><p>Inscriptions et check-ins · 30 derniers jours</p></div><span className="period-select">30 derniers jours</span></div>
           <div className="h-[270px] w-full pt-4">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={signupSeries} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
+              <AreaChart data={activity} margin={{ top: 8, right: 6, left: -18, bottom: 0 }}>
                 <defs><linearGradient id="checkinFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#2c826b" stopOpacity={0.18} /><stop offset="100%" stopColor="#2c826b" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="#e9eeea" strokeDasharray="3 4" />
                 <XAxis dataKey="day" axisLine={false} tickLine={false} tick={{ fill: "#87938d", fontSize: 11 }} dy={10} />
@@ -58,7 +57,7 @@ export function DashboardPage({ users, tickets, alerts, setScreen, selectTicket 
         <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><Activity size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Base de données</strong><small>Sauvegarde réussie · 3 h 00</small></span><StatusBadge tone="good">Opérationnelle</StatusBadge></button>
         <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-warn"><BellRing size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Notifications push</strong><small>2,1 % d'échecs sur 7 jours</small></span><StatusBadge tone="warning">À surveiller</StatusBadge></button>
       </section>
-      <p className="mt-5 text-xs text-muted">Vue synthétique · {seniors} comptes seniors dans l’extrait local</p>
+      <p className="mt-5 text-xs text-muted">Vue synthétique · données chargées depuis l’API SeniorCare</p>
     </>
   );
 }

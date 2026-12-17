@@ -69,4 +69,6 @@ export interface DashboardData {
   tickets: SupportTicket[];
   alerts: AdminAlert[];
   audit: AuditEvent[];
+  activity: { day: string; users: number; checkins: number }[];
+  metrics: { seniors: number; family: number; signupsToday: number; checkinsToday: number; alertsToday: number; alertsWeek: number };
 }

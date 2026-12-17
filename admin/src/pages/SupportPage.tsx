@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowLeft, ArrowRight, Send } from "lucide-react";
 import type { AdminUser, SupportTicket, TicketStatus } from "../types";
-import { Initials, PageTitle, StatusBadge } from "../components/ui";
+import { EmptyState, Initials, PageTitle, StatusBadge } from "../components/ui";
 
 const ticketTone = { Prioritaire: "danger", "À traiter": "warning", Question: "neutral" } as const;
 
@@ -17,6 +17,11 @@ export function SupportPage({ tickets, users, onReply, initialTicketId, onCloseT
   useEffect(() => {
     setActiveId(initialTicketId);
   }, [initialTicketId]);
+
+  if (tickets.length === 0) return <>
+    <PageTitle eyebrow="Aide aux utilisateurs" title="Support & bugs" description="Le backend ne gère pas encore les demandes de support." />
+    <section className="panel"><EmptyState>Aucun ticket disponible : aucun module de support n’est configuré dans l’API.</EmptyState></section>
+  </>;
 
   if (activeTicket) return <>
     <button className="back-link" onClick={() => { setActiveId(null); onCloseTicket(); }}><ArrowLeft size={16} /> Retour aux tickets</button>
