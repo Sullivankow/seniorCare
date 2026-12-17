@@ -1,4 +1,4 @@
-import type { DashboardData } from "../types";
+import type { AdminUser, AdminUserPage, DashboardData, UserRole } from "../types";
 
 const baseUrl = (
   import.meta.env.VITE_API_URL ?? "http://localhost:3000/api"
@@ -36,6 +36,29 @@ export class AdminApiError extends Error {
     super(message);
     this.name = "AdminApiError";
   }
+}
+
+interface ApiAdminUser {
+  id: string; name: string; fullName?: string; email: string; phone: string | null;
+  role: "SENIOR" | "FAMILY" | "Senior" | "Famille"; isActive: boolean; createdAt: string;
+  profilePhotoUpdatedAt?: string | null; termsAcceptedAt?: string | null; termsVersion?: string | null;
+  privacyPolicyAcceptedAt?: string | null; privacyPolicyVersion?: string | null; inviteCodeExpiresAt?: string | null;
+  lastCheckinAt?: string | null; linkedUsers: string[];
+}
+
+function mapAdminUser(user: ApiAdminUser): AdminUser {
+  const role = user.role === "SENIOR" || user.role === "Senior" ? "Senior" : "Famille";
+  const last = user.lastCheckinAt ? new Date(user.lastCheckinAt) : null;
+  const noNews = role === "Senior" && (!last || Date.now() - last.getTime() > 48 * 60 * 60 * 1000);
+  return {
+    id: user.id, name: user.name ?? user.fullName ?? "Compte sans nom", email: user.email, phone: user.phone,
+    role, isActive: user.isActive, status: !user.isActive ? "Désactivé" : noNews ? "Sans nouvelles" : "Actif",
+    city: "Non renseignée", lastActivity: user.lastCheckinAt ?? user.createdAt, checkin: user.lastCheckinAt ?? "—",
+    appVersion: "Non renseignée", linkedUsers: user.linkedUsers ?? [], createdAt: user.createdAt,
+    profilePhotoUpdatedAt: user.profilePhotoUpdatedAt, termsAcceptedAt: user.termsAcceptedAt,
+    termsVersion: user.termsVersion, privacyPolicyAcceptedAt: user.privacyPolicyAcceptedAt,
+    privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
+  };
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -94,6 +117,29 @@ export const adminApi = {
   getAdminName(): string { return adminName; },
   async getDashboard(): Promise<DashboardData> {
     return request<DashboardData>("/admin/dashboard");
+  },
+  async getUsers(filters: { page: number; search: string; role: string; status: string }): Promise<AdminUserPage> {
+    const query = new URLSearchParams({ page: String(filters.page), limit: "20" });
+    if (filters.search.trim()) query.set("search", filters.search.trim());
+    if (filters.role !== "ALL") query.set("role", filters.role);
+    if (filters.status !== "ALL") query.set("status", filters.status);
+    const result = await request<{ items: ApiAdminUser[]; total: number; page: number; limit: number; totalPages: number }>(`/admin/users?${query}`);
+    return { ...result, items: result.items.map(mapAdminUser) };
+  },
+  async getUser(id: string): Promise<AdminUser> {
+    return mapAdminUser(await request<ApiAdminUser>(`/admin/users/${encodeURIComponent(id)}`));
+  },
+  updateUser(id: string, data: { fullName: string; email: string; phone: string | null }) {
+    return request(`/admin/users/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) });
+  },
+  setUserActive(id: string, isActive: boolean) {
+    return request(`/admin/users/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ isActive }) });
+  },
+  setUserRole(id: string, role: UserRole) {
+    return request(`/admin/users/${encodeURIComponent(id)}/role`, { method: "PATCH", body: JSON.stringify({ role: role === "Senior" ? "SENIOR" : "FAMILY" }) });
+  },
+  deleteUser(id: string) {
+    return request(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });
   },
   async getSupportTickets(): Promise<DashboardData["tickets"]> {
     const rows = await request<Array<{

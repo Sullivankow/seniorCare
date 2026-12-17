@@ -1,10 +1,13 @@
-import { Controller, Get, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DataSource } from "typeorm";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { RolesGuard } from "../common/roles.guard";
 import { Roles } from "../common/roles.decorator";
 import { Role } from "../common/role.enum";
+import { AuthUser, CurrentUser } from "../common/current-user.decorator";
+import { UsersService } from "../users/users.service";
+import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } from "./dto/update-admin-user.dto";
 
 /** Endpoints de la console, isolés derrière le rôle ADMIN. */
 @ApiTags("Administration")
@@ -13,7 +16,89 @@ import { Role } from "../common/role.enum";
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class AdminController {
-  constructor(private readonly dataSource: DataSource) {}
+  constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService) {}
+
+  @Get("users")
+  @ApiOperation({ summary: "Lister les comptes senior et famille avec pagination" })
+  async listUsers(
+    @Query("page") pageValue = "1", @Query("limit") limitValue = "20",
+    @Query("search") search = "", @Query("role") role?: string, @Query("status") status?: string,
+  ) {
+    const page = Math.max(1, Number.parseInt(pageValue, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(limitValue, 10) || 20));
+    if (role && ![Role.SENIOR, Role.FAMILY].includes(role as Role)) throw new BadRequestException("Rôle de filtre invalide.");
+    if (status && !["ACTIVE", "DISABLED", "NO_NEWS"].includes(status)) throw new BadRequestException("Statut de filtre invalide.");
+    const filters: string[] = ["u.role IN ('SENIOR', 'FAMILY')"];
+    const parameters: unknown[] = [];
+    if (role) { parameters.push(role); filters.push(`u.role = $${parameters.length}`); }
+    if (status === "ACTIVE" || status === "DISABLED") { parameters.push(status === "ACTIVE"); filters.push(`u."isActive" = $${parameters.length}`); }
+    if (status === "NO_NEWS") filters.push(`u.role = 'SENIOR' AND u."isActive" = true AND NOT EXISTS (SELECT 1 FROM checkins recent WHERE recent."seniorId" = u.id AND recent."createdAt" >= now() - interval '48 hours')`);
+    if (search.trim()) {
+      parameters.push(`%${search.trim().slice(0, 100)}%`);
+      filters.push(`(u."fullName" ILIKE $${parameters.length} OR u.email ILIKE $${parameters.length} OR COALESCE(u.phone, '') ILIKE $${parameters.length})`);
+    }
+    const where = filters.join(" AND ");
+    const countRows = await this.dataSource.query(`SELECT count(*)::int AS total FROM users u WHERE ${where}`, parameters);
+    const total = Number(countRows[0]?.total ?? 0);
+    const pageParameters = [...parameters, limit, (page - 1) * limit];
+    const items = await this.dataSource.query(`
+      SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt",
+        u."profilePhotoUpdatedAt", last_checkin.created_at AS "lastCheckinAt",
+        COALESCE(links.names, ARRAY[]::text[]) AS "linkedUsers"
+      FROM users u
+      LEFT JOIN LATERAL (SELECT c."createdAt" AS created_at FROM checkins c WHERE c."seniorId" = u.id ORDER BY c."createdAt" DESC LIMIT 1) last_checkin ON true
+      LEFT JOIN LATERAL (
+        SELECT array_agg(linked."fullName" ORDER BY linked."fullName") AS names
+        FROM senior_links sl
+        JOIN users linked ON linked.id = CASE WHEN u.role = 'SENIOR' THEN sl."familyId" ELSE sl."seniorId" END
+        WHERE CASE WHEN u.role = 'SENIOR' THEN sl."seniorId" ELSE sl."familyId" END = u.id
+      ) links ON true
+      WHERE ${where} ORDER BY u."createdAt" DESC LIMIT $${parameters.length + 1} OFFSET $${parameters.length + 2}
+    `, pageParameters);
+    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+  }
+
+  @Get("users/:id")
+  @ApiOperation({ summary: "Consulter les informations de profil non médicales d'un compte" })
+  async getUser(@Param("id") id: string) {
+    const rows = await this.dataSource.query(`
+      SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt",
+        u."profilePhotoUpdatedAt", u."termsAcceptedAt", u."termsVersion", u."privacyPolicyAcceptedAt", u."privacyPolicyVersion",
+        u."inviteCodeExpiresAt", last_checkin.created_at AS "lastCheckinAt",
+        COALESCE(links.names, ARRAY[]::text[]) AS "linkedUsers"
+      FROM users u
+      LEFT JOIN LATERAL (SELECT c."createdAt" AS created_at FROM checkins c WHERE c."seniorId" = u.id ORDER BY c."createdAt" DESC LIMIT 1) last_checkin ON true
+      LEFT JOIN LATERAL (
+        SELECT array_agg(linked."fullName" ORDER BY linked."fullName") AS names
+        FROM senior_links sl
+        JOIN users linked ON linked.id = CASE WHEN u.role = 'SENIOR' THEN sl."familyId" ELSE sl."seniorId" END
+        WHERE CASE WHEN u.role = 'SENIOR' THEN sl."seniorId" ELSE sl."familyId" END = u.id
+      ) links ON true
+      WHERE u.id = $1 AND u.role IN ('SENIOR', 'FAMILY') LIMIT 1
+    `, [id]);
+    if (!rows[0]) throw new NotFoundException("Compte utilisateur introuvable.");
+    return rows[0];
+  }
+
+  @Put("users/:id")
+  updateUser(@Param("id") id: string, @Body() dto: UpdateAdminUserDto) {
+    return this.usersService.updateAdminProfile(id, dto);
+  }
+
+  @Patch("users/:id/status")
+  updateUserStatus(@Param("id") id: string, @Body() dto: UpdateAdminUserStatusDto, @CurrentUser() actor: AuthUser) {
+    return this.usersService.setAdminAccountActive(id, actor.id, dto.isActive);
+  }
+
+  @Patch("users/:id/role")
+  updateUserRole(@Param("id") id: string, @Body() dto: UpdateAdminUserRoleDto, @CurrentUser() actor: AuthUser) {
+    return this.usersService.changeAdminManagedRole(id, actor.id, dto.role);
+  }
+
+  @Delete("users/:id")
+  deleteUser(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
+    return this.usersService.deleteAdminManagedAccount(id, actor.id);
+  }
 
   @Get("dashboard")
   @ApiOperation({ summary: "Données de synthèse de la console admin" })
@@ -21,7 +106,7 @@ export class AdminController {
     // L'espace admin ne reçoit que les données utiles au suivi des comptes et des SOS.
     const [users, alerts, registrations, checkins, weeklyAlerts, totals] = await Promise.all([
       this.dataSource.query(`
-        SELECT u.id, u."fullName" AS name, u.email, u.role, u."createdAt",
+        SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt", u."profilePhotoUpdatedAt",
           last_checkin.created_at AS "lastCheckinAt",
           COALESCE(links.names, ARRAY[]::text[]) AS "linkedUsers"
         FROM users u
@@ -35,7 +120,7 @@ export class AdminController {
           JOIN users linked ON linked.id = CASE WHEN u.role = 'SENIOR' THEN sl."familyId" ELSE sl."seniorId" END
           WHERE CASE WHEN u.role = 'SENIOR' THEN sl."seniorId" ELSE sl."familyId" END = u.id
         ) links ON true
-        WHERE u.role IN ('SENIOR', 'FAMILY') ORDER BY u."createdAt" DESC
+        WHERE u.role IN ('SENIOR', 'FAMILY') ORDER BY u."createdAt" DESC LIMIT 12
       `),
       this.dataSource.query(`
         SELECT a.id, a.status, a.message, a."createdAt", a."resolvedAt",
@@ -54,6 +139,7 @@ export class AdminController {
           count(*)::int AS total FROM alerts WHERE "createdAt" >= now() - interval '7 days'`),
       this.dataSource.query(`SELECT count(*) FILTER (WHERE role = 'SENIOR')::int AS seniors,
           count(*) FILTER (WHERE role = 'FAMILY')::int AS family,
+          count(*) FILTER (WHERE role IN ('SENIOR', 'FAMILY'))::int AS total_users,
           count(*) FILTER (WHERE role IN ('SENIOR', 'FAMILY') AND ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date)::int AS signups_today,
           (SELECT count(*)::int FROM checkins WHERE ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date) AS checkins_today
         FROM users`),
@@ -72,7 +158,7 @@ export class AdminController {
     for (const row of registrations) { const item = activityByDay.get(keyFor(row.day)); if (item) item.users = Number(row.count); }
     for (const row of checkins) { const item = activityByDay.get(keyFor(row.day)); if (item) item.checkins = Number(row.count); }
     const fmt = (date: string | Date | null) => date ? new Date(date).toISOString() : null;
-    type UserRow = { id: string; name: string; email: string; role: string; createdAt: string | Date; lastCheckinAt: string | Date | null; linkedUsers: string[] | null };
+    type UserRow = { id: string; name: string; email: string; phone: string | null; role: string; isActive: boolean; createdAt: string | Date; profilePhotoUpdatedAt: string | Date | null; lastCheckinAt: string | Date | null; linkedUsers: string[] | null };
     type AlertRow = { id: string; status: string; message: string | null; createdAt: string | Date; resolvedAt: string | Date | null; person: string; resolvedBy: string | null };
     const userRows = users as UserRow[];
     const alertRows = alerts as AlertRow[];
@@ -80,8 +166,9 @@ export class AdminController {
       users: userRows.map((user) => {
         const last = user.lastCheckinAt ? new Date(user.lastCheckinAt) : null;
         return { id: user.id, name: user.name, email: user.email,
-          role: user.role === 'SENIOR' ? 'Senior' : 'Famille',
-          status: user.role === 'FAMILY' ? 'Actif' : !last || Date.now() - last.getTime() > 48 * 3600000 ? 'Sans nouvelles' : 'Actif',
+          role: user.role === 'SENIOR' ? 'Senior' : 'Famille', isActive: user.isActive,
+          phone: user.phone ?? null, createdAt: user.createdAt, profilePhotoUpdatedAt: user.profilePhotoUpdatedAt ?? null,
+          status: !user.isActive ? 'Désactivé' : user.role === 'FAMILY' ? 'Actif' : !last || Date.now() - last.getTime() > 48 * 3600000 ? 'Sans nouvelles' : 'Actif',
           city: 'Non renseignée', lastActivity: fmt(last ?? user.createdAt), checkin: fmt(last),
           appVersion: 'Non renseignée', linkedUsers: user.linkedUsers ?? [] };
       }),
@@ -89,7 +176,7 @@ export class AdminController {
         type: 'SOS', person: alert.person, date: fmt(alert.createdAt), detail: alert.message || 'Aucun détail fourni.',
         outcome: alert.resolvedAt ? `Clôturée${alert.resolvedBy ? ` par ${alert.resolvedBy}` : ''}` : 'En cours' })),
       tickets: [], audit: [], activity: [...activityByDay.values()],
-      metrics: { seniors: Number(totals[0]?.seniors ?? 0), family: Number(totals[0]?.family ?? 0),
+      metrics: { seniors: Number(totals[0]?.seniors ?? 0), family: Number(totals[0]?.family ?? 0), totalUsers: Number(totals[0]?.total_users ?? 0),
         signupsToday: Number(totals[0]?.signups_today ?? 0), checkinsToday: Number(totals[0]?.checkins_today ?? 0),
         alertsToday: Number(weeklyAlerts[0]?.today ?? 0), alertsWeek: Number(weeklyAlerts[0]?.total ?? 0) },
     };

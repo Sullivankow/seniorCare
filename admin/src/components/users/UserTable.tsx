@@ -1,0 +1,24 @@
+import { Initials, StatusBadge } from "../ui";
+import type { AdminUser } from "../../types";
+
+const statusTone = { Actif: "good", "Sans nouvelles": "warning", Désactivé: "neutral" } as const;
+const roleTone = { Senior: "good", Famille: "rose" } as const;
+
+export function UserTable({ users, onSelect }: Readonly<{ users: AdminUser[]; onSelect: (user: AdminUser) => void }>) {
+  return <div className="overflow-x-auto">
+    <table className="data-table"><thead><tr><th>Utilisateur</th><th>Rôle</th><th>Statut</th><th>Dernier check-in</th><th>Compte créé</th></tr></thead>
+      <tbody>{users.map((user) => <tr key={user.id} role="button" aria-label={`Ouvrir la fiche de ${user.name}`} onClick={() => onSelect(user)} className="cursor-pointer" tabIndex={0} onKeyDown={(event) => { if (event.key === "Enter") onSelect(user); }}>
+        <td><div className="flex min-w-[230px] items-center gap-3"><Initials name={user.name} className={`person-avatar ${user.role === "Famille" ? "family-avatar" : ""}`} /><span className="min-w-0"><strong className="block truncate">{user.name}</strong><small className="mt-0.5 block truncate text-muted">{user.email}</small></span></div></td>
+        <td><StatusBadge tone={roleTone[user.role]}>{user.role}</StatusBadge></td>
+        <td><StatusBadge tone={statusTone[user.status]}>{user.status}</StatusBadge></td>
+        <td>{user.checkin === "—" ? "Aucun pointage" : formatDate(user.checkin)}</td>
+        <td>{formatDate(user.createdAt, false)}</td>
+      </tr>)}</tbody>
+    </table>
+  </div>;
+}
+
+function formatDate(value: string, withTime = true) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fr-FR", withTime ? { dateStyle: "medium", timeStyle: "short" } : { dateStyle: "medium" }).format(date);
+}

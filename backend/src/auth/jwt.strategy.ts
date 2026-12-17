@@ -18,7 +18,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
 
   async validate(payload: { sub: string; email: string; role: AuthUser['role']; sessionVersion?: number }): Promise<AuthUser> {
     const user = await this.users.findById(payload.sub);
-    if (!user || payload.sessionVersion !== user.sessionVersion) {
+    if (!user || !user.isActive || payload.sessionVersion !== user.sessionVersion) {
       throw new UnauthorizedException('Session révoquée ou compte introuvable.');
     }
     return { id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion };

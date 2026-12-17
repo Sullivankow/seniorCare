@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
@@ -24,6 +25,12 @@ import { FamilyPhoto } from "../photos/photo.entity";
 import { Prescription } from "../prescriptions/prescription.entity";
 import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
+import { DailyItem } from "../daily-planner/daily-item.entity";
+import { Medication } from "../medications/medication.entity";
+import { Specialist } from "../specialists/specialist.entity";
+import { HealthProfile } from "../health-profile/health-profile.entity";
+import { SupportTicket } from "../support/support-ticket.entity";
+import { PushToken } from "../push-notifications/push-token.entity";
 
 @Injectable()
 export class UsersService {
@@ -49,6 +56,127 @@ export class UsersService {
     user.sessionVersion += 1;
     await this.repo.save(user);
     this.realtime.disconnectUser(id);
+  }
+
+  /** Modifications de compte réservées à la console admin; toute identité modifiée révoque ses sessions. */
+  async updateAdminProfile(id: string, dto: UpdateProfileDto) {
+    const user = await this.requireManagedAccount(id);
+    if (dto.email) {
+      const email = dto.email.trim().toLowerCase();
+      const existing = await this.findByEmail(email);
+      if (existing && existing.id !== id) throw new ConflictException("Un compte existe déjà avec cet e-mail.");
+      user.email = email;
+    }
+    if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
+    if (dto.phone !== undefined) user.phone = dto.phone?.trim() || null;
+    user.sessionVersion += 1;
+    let saved: User;
+    try { saved = await this.repo.save(user); }
+    catch (error) {
+      if (this.isUniqueViolation(error)) throw new ConflictException("Un compte existe déjà avec cet e-mail.");
+      throw error;
+    }
+    this.realtime.disconnectUser(id);
+    return this.toAdminProfile(saved);
+  }
+
+  async setAdminAccountActive(id: string, actorId: string, isActive: boolean) {
+    if (id === actorId) throw new BadRequestException("Vous ne pouvez pas désactiver votre propre compte administrateur.");
+    const user = await this.requireManagedAccount(id);
+    user.isActive = isActive;
+    user.sessionVersion += 1;
+    await this.repo.save(user);
+    this.realtime.disconnectUser(id);
+    return { id, isActive };
+  }
+
+  async changeAdminManagedRole(id: string, actorId: string, role: Role) {
+    if (id === actorId) throw new BadRequestException("Vous ne pouvez pas modifier votre propre rôle administrateur.");
+    if (role === Role.ADMIN) throw new BadRequestException("La console ne peut pas attribuer le rôle administrateur.");
+    const user = await this.requireManagedAccount(id);
+    if (user.role === role) return this.toAdminProfile(user);
+
+    // Changer un senior déjà utilisé ferait perdre l'accès à ses données de suivi; bloquer plutôt que supprimer implicitement.
+    if (user.role === Role.SENIOR) {
+      const [{ count }] = await this.dataSource.query(`
+        SELECT (
+          (SELECT count(*) FROM senior_links WHERE "seniorId" = $1 OR "familyId" = $1) +
+          (SELECT count(*) FROM checkins WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM alerts WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM daily_items WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM family_photos WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM voice_messages WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM prescriptions WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM senior_contacts WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM health_profiles WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM medications WHERE "seniorId" = $1) +
+          (SELECT count(*) FROM specialists WHERE "seniorId" = $1) +
+          (SELECT CASE WHEN "profilePhotoKey" IS NULL THEN 0 ELSE 1 END FROM users WHERE id = $1)
+        )::int AS count`, [id]);
+      if (Number(count) > 0) throw new ConflictException("Ce compte senior possède déjà des données ou des proches liés. Il doit rester senior; désactivez-le si nécessaire.");
+      user.inviteCode = null;
+      user.inviteCodeExpiresAt = null;
+    } else {
+      const [{ count }] = await this.dataSource.query(`SELECT count(*)::int AS count FROM senior_links WHERE "familyId" = $1`, [id]);
+      if (Number(count) > 0) throw new ConflictException("Retirez d'abord les rattachements familiaux de ce compte dans l'application.");
+      user.inviteCode = await this.generateUniqueInviteCode();
+      user.inviteCodeExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    }
+    user.role = role;
+    user.sessionVersion += 1;
+    await this.repo.save(user);
+    this.realtime.disconnectUser(id);
+    return this.toAdminProfile(user);
+  }
+
+  /** Suppression atomique du compte et de ses données propres, puis nettoyage best-effort des fichiers média. */
+  async deleteAdminManagedAccount(id: string, actorId: string) {
+    if (id === actorId) throw new BadRequestException("Vous ne pouvez pas supprimer votre propre compte administrateur.");
+    const user = await this.requireManagedAccount(id);
+    const isSenior = user.role === Role.SENIOR;
+    const profile = await this.findByIdWithPhoto(id);
+    const files = await this.dataSource.transaction(async (manager) => {
+      const photoRepo = manager.getRepository(FamilyPhoto);
+      const prescriptionRepo = manager.getRepository(Prescription);
+      const photoWhere = isSenior ? { seniorId: id } : { uploadedByFamilyId: id };
+      const prescriptionWhere = isSenior ? { seniorId: id } : { uploadedByFamilyId: id };
+      const photos = await photoRepo.find({ where: photoWhere, select: { storageKey: true } });
+      const prescriptions = await prescriptionRepo.find({ where: prescriptionWhere, select: { storageKey: true } });
+      await photoRepo.delete(photoWhere);
+      await prescriptionRepo.delete(prescriptionWhere);
+      await manager.getRepository(SupportTicket).delete({ creatorId: id });
+      await manager.getRepository(PushToken).delete({ userId: id });
+
+      if (isSenior) {
+        const voiceMessages = await manager.getRepository(VoiceMessage).find({ where: { seniorId: id }, select: { storageKey: true } });
+        await manager.getRepository(VoiceMessage).delete({ seniorId: id });
+        await manager.getRepository(CheckIn).delete({ seniorId: id });
+        await manager.getRepository(Alert).delete({ seniorId: id });
+        await manager.getRepository(SeniorContact).delete({ seniorId: id });
+        await manager.getRepository(SeniorLink).delete([{ seniorId: id }, { familyId: id }]);
+        await manager.getRepository(DailyItem).delete({ seniorId: id });
+        await manager.getRepository(Medication).delete({ seniorId: id });
+        await manager.getRepository(Specialist).delete({ seniorId: id });
+        await manager.getRepository(HealthProfile).delete({ seniorId: id });
+        await manager.getRepository(User).delete({ id });
+        return { voiceKeys: voiceMessages.map(({ storageKey }) => storageKey), photoKeys: photos.map(({ storageKey }) => storageKey), prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey) };
+      }
+
+      // Garder les alertes et leur historique; supprimer seulement l'attribution au compte effacé.
+      await manager.getRepository(Alert).update({ resolvedById: id }, { resolvedById: null });
+      await manager.getRepository(Alert).update({ handledById: id }, { handledById: null });
+      await manager.getRepository(SeniorLink).delete({ familyId: id });
+      await manager.getRepository(User).delete({ id });
+      return { voiceKeys: [], photoKeys: photos.map(({ storageKey }) => storageKey), prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey) };
+    });
+    this.realtime.disconnectUser(id);
+    await Promise.all([
+      ...(profile.profilePhotoKey ? [this.removeStoredFile(this.profileStorage, profile.profilePhotoKey)] : []),
+      ...files.photoKeys.map((key) => this.removeStoredFile(this.photoStorage, key)),
+      ...files.voiceKeys.map((key) => this.removeStoredFile(this.voiceStorage, key)),
+      ...files.prescriptionKeys.map((key) => this.removeStoredFile(this.prescriptionStorage, key)),
+    ]);
+    return { deleted: true };
   }
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
@@ -272,6 +400,22 @@ export class UsersService {
     const user = await this.findById(id);
     if (!user) throw new NotFoundException("Compte introuvable.");
     return user;
+  }
+
+  private async requireManagedAccount(id: string) {
+    const user = await this.requireUser(id);
+    if (user.role === Role.ADMIN) throw new NotFoundException("Compte utilisateur introuvable.");
+    return user;
+  }
+
+  private toAdminProfile(user: User) {
+    return {
+      id: user.id, fullName: user.fullName, email: user.email, phone: user.phone,
+      role: user.role, isActive: user.isActive, createdAt: user.createdAt,
+      profilePhotoUpdatedAt: user.profilePhotoUpdatedAt, termsAcceptedAt: user.termsAcceptedAt,
+      termsVersion: user.termsVersion, privacyPolicyAcceptedAt: user.privacyPolicyAcceptedAt,
+      privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
+    };
   }
 
   private toPublicProfile(user: User) {

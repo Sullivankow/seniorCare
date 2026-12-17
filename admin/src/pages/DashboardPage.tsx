@@ -4,7 +4,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import type { AdminAlert, AdminUser, Screen, SupportTicket } from "../types";
 import { Initials, MetricCard, PageTitle, StatusBadge } from "../components/ui";
 
-export function DashboardPage({ users, tickets, alerts, activity, metrics, health, refreshing, refresh, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; health: { backend: string; database: string; push: string } | null; refreshing: boolean; refresh: () => void; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: string) => void }>) {
+export function DashboardPage({ users, tickets, alerts, activity, metrics, health, refreshing, refresh, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; totalUsers:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; health: { backend: string; database: string; push: string } | null; refreshing: boolean; refresh: () => void; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: string) => void }>) {
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status !== "Résolu"), [tickets]);
   const seniors = metrics.seniors;
   const familyMembers = metrics.family;
@@ -14,7 +14,7 @@ export function DashboardPage({ users, tickets, alerts, activity, metrics, healt
     <>
       <PageTitle eyebrow={currentDate} title={`Bonjour ${adminName.split(" ")[0]}`} description="Activité réelle des comptes, pointages et alertes enregistrés dans SeniorCare. Actualisation automatique toutes les 30 secondes." action={<div className="flex gap-2"><button className="button-secondary" onClick={refresh} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} /> Actualiser</button><button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Utilisateurs</button></div>} />
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard label="Comptes utilisateurs" value={users.length.toLocaleString("fr-FR")} note={`${seniors} seniors · ${familyMembers} proches dans l’extrait`} icon={<Users size={18} />} tone="icon-teal" />
+        <MetricCard label="Comptes utilisateurs" value={metrics.totalUsers.toLocaleString("fr-FR")} note={`${seniors} seniors · ${familyMembers} proches`} icon={<Users size={18} />} tone="icon-teal" />
         <MetricCard label="Inscriptions aujourd'hui" value={metrics.signupsToday.toLocaleString("fr-FR")} note="Comptes créés aujourd’hui" icon={<Activity size={18} />} tone="icon-blue" />
         <MetricCard label="Check-ins du jour" value={metrics.checkinsToday.toLocaleString("fr-FR")} note="Pointages enregistrés aujourd’hui" icon={<Check size={18} />} tone="icon-green" />
         <MetricCard label="SOS · 7 jours" value={metrics.alertsWeek.toLocaleString("fr-FR")} note={`${metrics.alertsToday} aujourd’hui`} icon={<BellRing size={18} />} tone="icon-amber" />
@@ -44,7 +44,7 @@ export function DashboardPage({ users, tickets, alerts, activity, metrics, healt
           <div className="divide-y divide-line">
             {recentTickets.slice(0, 3).map((ticket) => {
               const user = users.find((item) => item.id === ticket.userId);
-              return <button key={ticket.id} className="activity-row" onClick={() => selectTicket(ticket.id)}><Initials name={user?.name ?? "SC"} className="person-avatar" /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-[13px] font-semibold">{ticket.subject}</span><span className="mt-1 block text-xs text-muted">{user?.name} · {ticket.createdAt}</span></span><StatusBadge tone={ticket.priority === "Prioritaire" ? "danger" : "warning"}>{ticket.priority}</StatusBadge></button>;
+              return <button key={ticket.id} className="activity-row" onClick={() => selectTicket(ticket.id)}><Initials name={ticket.creatorName ?? user?.name ?? "SC"} className="person-avatar" /><span className="min-w-0 flex-1 text-left"><span className="block truncate text-[13px] font-semibold">{ticket.subject}</span><span className="mt-1 block text-xs text-muted">{ticket.creatorName ?? user?.name} · {ticket.createdAt}</span></span><StatusBadge tone={ticket.priority === "Prioritaire" ? "danger" : "warning"}>{ticket.priority}</StatusBadge></button>;
             })}
             {alerts.filter((alert) => alert.severity === "Préoccupant").slice(0, 1).map((alert) => <button key={alert.id} className="activity-row" onClick={() => setScreen("alerts")}><span className="grid size-9 place-items-center rounded-full bg-amber/10 text-amber"><CircleAlert size={17} /></span><span className="min-w-0 flex-1 text-left"><span className="block text-[13px] font-semibold">{alert.type} · {alert.person}</span><span className="mt-1 block text-xs text-muted">{alert.date}</span></span><StatusBadge tone="warning">À vérifier</StatusBadge></button>)}
           </div>

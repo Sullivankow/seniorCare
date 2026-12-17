@@ -31,7 +31,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Application mobile** : React Native avec Expo et Expo Router; interfaces distinctes selon le rôle; session conservée dans le stockage sécurisé du téléphone (`SecureStore`). Le choix clair/sombre est centralisé dans `AppearanceContext` et persisté localement (`SecureStore` sur mobile, `localStorage` sur le web).
 - **API** : NestJS avec routes REST sous `/api`, validation des entrées et documentation interactive Swagger sous `/docs`.
-- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support.
+- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support et `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
 - **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
@@ -234,6 +234,12 @@ src/
 | POST    | `/api/auth/forgot-password`                              | public           | Demander un lien de réinitialisation                        |
 | POST    | `/api/auth/reset-password`                               | public           | Réinitialiser avec un jeton temporaire                      |
 | GET     | `/api/users/me`                                          | connecté         | Profil du compte connecté                                   |
+| GET     | `/api/admin/users?page=1&limit=20`                      | admin            | Rechercher et paginer les comptes Senior/Famille            |
+| GET     | `/api/admin/users/:id`                                   | admin            | Voir le profil non médical et les rattachements             |
+| PUT     | `/api/admin/users/:id`                                   | admin            | Modifier nom, e-mail et téléphone                           |
+| PATCH   | `/api/admin/users/:id/status`                            | admin            | Désactiver/réactiver et révoquer les sessions               |
+| PATCH   | `/api/admin/users/:id/role`                              | admin            | Changer entre Senior et Famille avec contrôles métier        |
+| DELETE  | `/api/admin/users/:id`                                   | admin            | Supprimer le compte et ses données associées                 |
 | POST    | `/api/support/tickets`                                   | senior / famille | Créer une demande de support                                 |
 | GET     | `/api/support/tickets/me`                                | senior / famille | Lister ses tickets et leur dernier échange                   |
 | GET     | `/api/support/tickets/me/:id`                            | senior / famille | Lire un ticket appartenant au compte                         |

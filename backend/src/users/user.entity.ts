@@ -42,6 +42,10 @@ export class User {
   @Column({ type: "integer", default: 0 })
   sessionVersion: number;
 
+  /** Désactivation administrative ; vérifiée à la connexion et à chaque requête JWT. */
+  @Column({ type: "boolean", default: true })
+  isActive: boolean;
+
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   profilePhotoKey: string | null;
 

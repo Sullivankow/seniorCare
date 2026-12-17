@@ -22,7 +22,13 @@ Copiez `.env.example` vers `.env.local`, puis définissez :
 VITE_API_URL=http://localhost:3000/api
 ```
 
-L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql`.
+L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql` et `backend/sql/add-user-active-status.sql`.
+
+## Gestion des utilisateurs
+
+La liste est paginée côté serveur (20 comptes par page) et peut être filtrée par nom, e-mail, téléphone, rôle et statut. La fiche admin affiche les coordonnées, le téléphone, le rôle, l'état du compte, les rattachements, la date de création, le dernier pointage et l'état des consentements. Les informations médicales ne sont pas exposées dans cette console.
+
+Les modifications de nom, e-mail et téléphone sont persistées par l'API. Désactiver un compte bloque les connexions et invalide immédiatement ses JWT actifs; le réactiver permet une nouvelle connexion. Le changement de rôle ne peut pas attribuer ADMIN. Il est refusé si des données ou des rattachements seniors rendraient le dossier inaccessible. La suppression est définitive et nettoie les données du dossier senior ou les rattachements et médias propres au proche; une confirmation explicite est demandée dans l'interface.
 
 ## Traitement des demandes
 
@@ -38,6 +44,12 @@ Les routes documentées dans Swagger (`/docs`) sont :
 | `POST`  | `/admin/auth/login` | `{ email, password }` → `{ accessToken, user }` |
 | `POST`  | `/admin/auth/logout` | JWT admin requis → révocation de la session |
 | `GET`   | `/admin/dashboard`  | `DashboardData` : utilisateurs, métriques, activité, alertes et audit |
+| `GET`   | `/admin/users?page=1&limit=20&search=…&role=SENIOR&status=ACTIVE` | Liste paginée; statuts `ACTIVE`, `DISABLED`, `NO_NEWS` |
+| `GET`   | `/admin/users/:id` | Profil non médical et noms des comptes liés |
+| `PUT`   | `/admin/users/:id` | `{ fullName, email, phone }` |
+| `PATCH` | `/admin/users/:id/status` | `{ isActive }` : désactivation ou réactivation avec révocation des JWT |
+| `PATCH` | `/admin/users/:id/role` | `{ role: "SENIOR" | "FAMILY" }` |
+| `DELETE` | `/admin/users/:id` | Suppression définitive des données associées |
 | `GET`   | `/admin/support/tickets?status=ALL` | Les 200 tickets les plus récemment mis à jour |
 | `GET`   | `/admin/support/tickets/:id` | Conversation complète et auteur |
 | `POST`  | `/admin/support/tickets/:id/replies` | `{ body }` : répondre à l'utilisateur |

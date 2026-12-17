@@ -25,6 +25,23 @@ export interface AdminUser {
   checkin: string;
   appVersion: string;
   linkedUsers: string[];
+  isActive: boolean;
+  phone: string | null;
+  createdAt: string;
+  profilePhotoUpdatedAt?: string | null;
+  termsAcceptedAt?: string | null;
+  termsVersion?: string | null;
+  privacyPolicyAcceptedAt?: string | null;
+  privacyPolicyVersion?: string | null;
+  inviteCodeExpiresAt?: string | null;
+}
+
+export interface AdminUserPage {
+  items: AdminUser[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
 }
 
 export interface SupportMessage {
@@ -75,5 +92,5 @@ export interface DashboardData {
   alerts: AdminAlert[];
   audit: AuditEvent[];
   activity: { day: string; users: number; checkins: number }[];
-  metrics: { seniors: number; family: number; signupsToday: number; checkinsToday: number; alertsToday: number; alertsWeek: number };
+  metrics: { seniors: number; family: number; totalUsers: number; signupsToday: number; checkinsToday: number; alertsToday: number; alertsWeek: number };
 }
