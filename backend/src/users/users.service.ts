@@ -189,6 +189,7 @@ export class UsersService {
 
   async updateProfile(id: string, dto: UpdateProfileDto) {
     const user = await this.requireUser(id);
+    const before = { fullName: user.fullName, email: user.email, phone: user.phone };
     if (dto.email) {
       const email = dto.email.trim().toLowerCase();
       const existing = await this.findByEmail(email);
@@ -201,7 +202,20 @@ export class UsersService {
     if (dto.phone !== undefined) user.phone = dto.phone?.trim() || null;
 
     try {
-      return this.toPublicProfile(await this.repo.save(user));
+      const saved = await this.repo.save(user);
+      const after = { fullName: saved.fullName, email: saved.email, phone: saved.phone };
+      if (before.fullName !== after.fullName || before.email !== after.email || before.phone !== after.phone) {
+        await this.audit.record({
+          actorId: id,
+          action: "PROFILE_UPDATED",
+          category: "Comptes",
+          description: `Le profil de ${saved.fullName} a été modifié.`,
+          targetType: "user",
+          targetId: id,
+          details: { before, after },
+        });
+      }
+      return this.toPublicProfile(saved);
     } catch (error) {
       if (this.isUniqueViolation(error)) {
         throw new ConflictException("Un compte existe déjà avec cet e-mail.");

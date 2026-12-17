@@ -1,5 +1,5 @@
 import { Body, Controller, Post, UseGuards } from "@nestjs/common";
-import { ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthService } from "./auth.service";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
@@ -8,6 +8,11 @@ import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { PasswordResetService } from "./password-reset.service";
 import { RateLimit } from "../common/rate-limit.decorator";
 import { RateLimitGuard } from "../common/rate-limit.guard";
+import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { RolesGuard } from "../common/roles.guard";
+import { Roles } from "../common/roles.decorator";
+import { Role } from "../common/role.enum";
+import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 
 @ApiTags("Authentification")
 @Controller("auth")
@@ -32,6 +37,15 @@ export class AuthController {
   @ApiBody({ type: LoginDto })
   login(@Body() dto: LoginDto) {
     return this.auth.login(dto);
+  }
+
+  @Post("logout")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.SENIOR, Role.FAMILY)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Enregistrer la déconnexion explicite du compte" })
+  logout(@CurrentUser() user: AuthUser) {
+    return this.auth.logoutMember(user.id, user.role);
   }
 
   @Post("forgot-password")

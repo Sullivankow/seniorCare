@@ -184,6 +184,14 @@ export class AdminController {
     };
   }
 
+  @Get("audit")
+  @ApiOperation({ summary: "Rechercher les événements d’audit par utilisateur ou action" })
+  searchAudit(@Query("search") search = "", @Query("page") pageValue = "1", @Query("limit") limitValue = "100") {
+    const page = Math.max(1, Number.parseInt(pageValue, 10) || 1);
+    const limit = Math.min(100, Math.max(1, Number.parseInt(limitValue, 10) || 100));
+    return this.audit.search(search, page, limit);
+  }
+
   @Get("health")
   @ApiOperation({ summary: "État de disponibilité de l'API et de PostgreSQL" })
   async health() {

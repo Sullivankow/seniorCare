@@ -36,6 +36,7 @@ export const authApi = {
   }) => request<AuthResponse>("POST", "/auth/register", data),
   login: (data: { email: string; password: string }) =>
     request<AuthResponse>("POST", "/auth/login", data),
+  logout: () => request<{ loggedOut: boolean }>("POST", "/auth/logout"),
   forgotPassword: (email: string) =>
     request<{ sent: true }>("POST", "/auth/forgot-password", { email }),
   resetPassword: (token: string, newPassword: string) =>

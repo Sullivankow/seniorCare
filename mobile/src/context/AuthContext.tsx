@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { AuthResponse, User } from '../types';
 import { setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
+import { authApi } from '../api/endpoints';
 
 const STORAGE_KEY = 'seniorcare.session';
 
@@ -70,6 +71,9 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, []);
 
   const signOut = useCallback(async () => {
+    if (user) {
+      await authApi.logout().catch(() => undefined);
+    }
     if (user) {
       await unregisterPushToken(user.id).catch(() => undefined);
     }

@@ -44,6 +44,7 @@ export class AuthService {
       privacyPolicyAcceptedAt: consentedAt,
       privacyPolicyVersion: PRIVACY_POLICY_VERSION,
     });
+    await this.audit.record({ actorId: user.id, action: "ACCOUNT_REGISTERED", category: "Comptes", description: `Création du compte ${user.role === Role.SENIOR ? "senior" : "famille"}.`, targetType: "user", targetId: user.id, details: { role: user.role } });
     return this.buildResponse(user);
   }
 
@@ -52,6 +53,10 @@ export class AuthService {
     // Message volontairement identique dans les 2 cas (ne pas révéler si l'e-mail existe)
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash)) || !user.isActive) {
       throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
+    }
+    if (user.role !== Role.ADMIN) {
+      const roleLabel = user.role === Role.SENIOR ? "senior" : "famille";
+      await this.audit.record({ actorId: user.id, action: "LOGIN", category: "Accès", description: `Connexion ${roleLabel} réussie.`, targetType: "user", targetId: user.id, details: { role: user.role } });
     }
     return this.buildResponse(user);
   }
@@ -75,19 +80,25 @@ export class AuthService {
       termsAcceptedAt: acceptedAt, termsVersion: TERMS_VERSION,
       privacyPolicyAcceptedAt: acceptedAt, privacyPolicyVersion: PRIVACY_POLICY_VERSION,
     });
+    await this.audit.record({ actorId: user.id, action: "ACCOUNT_REGISTERED", category: "Comptes", description: "Création d’un compte administrateur.", targetType: "user", targetId: user.id, details: { role: Role.ADMIN } });
     return this.buildResponse(user);
   }
 
   async loginAdmin(dto: LoginDto) {
     const result = await this.login(dto);
     if (result.user.role !== Role.ADMIN) throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
-    await this.audit.record({ actorId: result.user.id, action: "ADMIN_LOGIN", category: "Accès", description: "Connexion administrateur réussie." });
+    await this.audit.record({ actorId: result.user.id, action: "LOGIN", category: "Accès", description: "Connexion administrateur réussie.", targetType: "user", targetId: result.user.id, details: { role: Role.ADMIN } });
     return result;
   }
 
   async logoutAdmin(userId: string) {
-    await this.audit.record({ actorId: userId, action: "ADMIN_LOGOUT", category: "Accès", description: "Déconnexion administrateur." });
+    await this.audit.record({ actorId: userId, action: "LOGOUT", category: "Accès", description: "Déconnexion administrateur.", targetType: "user", targetId: userId, details: { role: Role.ADMIN } });
     await this.users.revokeSessions(userId);
+    return { loggedOut: true };
+  }
+
+  async logoutMember(userId: string, role: Role) {
+    await this.audit.record({ actorId: userId, action: "LOGOUT", category: "Accès", description: `Déconnexion ${role === Role.SENIOR ? "senior" : "famille"}.`, targetType: "user", targetId: userId, details: { role } });
     return { loggedOut: true };
   }
 

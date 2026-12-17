@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { LoginScreen } from "./components/LoginScreen";
 import { AdminShell } from "./components/AdminShell";
 import { AdminApiError, adminApi } from "./services/admin-api";
@@ -114,6 +114,11 @@ export default function App() {
       setError(reason instanceof Error ? reason.message : "Impossible d’actualiser le tableau de bord.");
     } finally { setRefreshingDashboard(false); }
   };
+  const searchAudit = useCallback(async (search: string, page: number) => {
+    const result = await adminApi.searchAudit(search, page);
+    setData((current) => ({ ...current, audit: result.items }));
+    return result;
+  }, []);
   if (!sessionReady) return <div className="panel m-8 py-16 text-center text-sm text-muted">Vérification de la session…</div>;
   if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} retryUntil={loginRetryUntil} />;
 
@@ -126,7 +131,7 @@ export default function App() {
       {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
       {screen === "health" && <HealthPage health={health} onRefresh={async () => { try { setHealth(await adminApi.getHealth()); } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de vérifier les services."); } }} />}
-      {screen === "audit" && <AuditPage events={data.audit} />}
+      {screen === "audit" && <AuditPage events={data.audit} onSearch={searchAudit} />}
       {screen === "settings" && <SettingsPage />}
     </Suspense>}
   </AdminShell>;

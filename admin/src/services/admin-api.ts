@@ -118,6 +118,10 @@ export const adminApi = {
   async getDashboard(): Promise<DashboardData> {
     return request<DashboardData>("/admin/dashboard");
   },
+  async searchAudit(search = "", page = 1): Promise<{ items: DashboardData["audit"]; total: number }> {
+    const query = new URLSearchParams({ search, page: String(page), limit: "100" });
+    return request(`/admin/audit?${query}`);
+  },
   async getUsers(filters: { page: number; search: string; role: string; status: string }): Promise<AdminUserPage> {
     const query = new URLSearchParams({ page: String(filters.page), limit: "20" });
     if (filters.search.trim()) query.set("search", filters.search.trim());

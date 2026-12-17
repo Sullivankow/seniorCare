@@ -28,9 +28,46 @@ export class AuditService {
   async list(limit = 100) {
     return this.dataSource.query(
       `SELECT e.id, e."createdAt" AS date, e.action, e.category, e.description,
-        e."targetType", e."targetId", e.details, COALESCE(u."fullName", 'Compte supprimé') AS actor
-       FROM audit_events e LEFT JOIN users u ON u.id = e."actorId"
+        e."targetType", e."targetId", e.details, e."actorId" AS "actorId",
+        COALESCE(actor."fullName", 'Compte supprimé') AS actor, actor.email AS "actorEmail",
+        COALESCE(target_user."fullName", actor."fullName") AS "accountName",
+        COALESCE(target_user.email, actor.email) AS "accountEmail"
+       FROM audit_events e
+       LEFT JOIN users actor ON actor.id = e."actorId"
+       LEFT JOIN users target_user ON e."targetType" = 'user' AND e."targetId" = target_user.id::text
        ORDER BY e."createdAt" DESC LIMIT $1`, [limit],
     );
+  }
+
+  /** Search the recent history by actor or affected account without exposing credentials. */
+  async search(search = "", page = 1, limit = 100) {
+    const term = search.trim().slice(0, 120);
+    const parameters: unknown[] = [];
+    let where = "";
+    if (term) {
+      parameters.push(`%${term}%`);
+      where = `WHERE e.action ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1
+        OR actor."fullName" ILIKE $1 OR actor.email ILIKE $1
+        OR target_user."fullName" ILIKE $1 OR target_user.email ILIKE $1
+        OR e."targetId" ILIKE $1`;
+    }
+    const joins = `FROM audit_events e
+       LEFT JOIN users actor ON actor.id = e."actorId"
+       LEFT JOIN users target_user ON e."targetType" = 'user' AND e."targetId" = target_user.id::text`;
+    const totalRows = await this.dataSource.query(`SELECT count(*)::int AS total ${joins} ${where}`, parameters);
+    const total = Number(totalRows[0]?.total ?? 0);
+    const safeLimit = Math.min(100, Math.max(1, limit));
+    parameters.push(safeLimit, (Math.max(1, page) - 1) * safeLimit);
+    const items = await this.dataSource.query(
+      `SELECT e.id, e."createdAt" AS date, e.action, e.category, e.description,
+        e."targetType", e."targetId", e.details, e."actorId" AS "actorId",
+        COALESCE(actor."fullName", 'Compte supprimé') AS actor, actor.email AS "actorEmail",
+        COALESCE(target_user."fullName", actor."fullName") AS "accountName",
+        COALESCE(target_user.email, actor.email) AS "accountEmail"
+       ${joins} ${where}
+       ORDER BY e."createdAt" DESC LIMIT $${parameters.length - 1} OFFSET $${parameters.length}`,
+      parameters,
+    );
+    return { items, total, page: Math.max(1, page), limit: safeLimit };
   }
 }

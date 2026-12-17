@@ -44,6 +44,7 @@ Les routes documentées dans Swagger (`/docs`) sont :
 | `POST`  | `/admin/auth/login` | `{ email, password }` → `{ accessToken, user }` |
 | `POST`  | `/admin/auth/logout` | JWT admin requis → révocation de la session |
 | `GET`   | `/admin/dashboard`  | `DashboardData` : utilisateurs, métriques, activité, alertes et audit |
+| `GET`   | `/admin/audit?search=…&page=1&limit=100` | Journal filtrable par acteur, compte concerné, e-mail, identifiant ou action |
 | `GET`   | `/admin/users?page=1&limit=20&search=…&role=SENIOR&status=ACTIVE` | Liste paginée; statuts `ACTIVE`, `DISABLED`, `NO_NEWS` |
 | `GET`   | `/admin/users/:id` | Profil non médical et noms des comptes liés |
 | `PUT`   | `/admin/users/:id` | `{ fullName, email, phone }` |
