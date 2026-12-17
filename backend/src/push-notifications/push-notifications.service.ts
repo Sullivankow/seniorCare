@@ -23,6 +23,11 @@ interface ExpoPushMessage {
 @Injectable()
 export class PushNotificationsService {
   private readonly logger = new Logger(PushNotificationsService.name);
+  private readonly delivery = {
+    attempts: 0, delivered: 0, failed: 0,
+    lastAttemptAt: null as string | null, lastSuccessAt: null as string | null,
+    lastFailureAt: null as string | null, lastError: null as string | null,
+  };
 
   constructor(
     @InjectRepository(PushToken)
@@ -38,6 +43,21 @@ export class PushNotificationsService {
   async unregister(userId: string, token: string) {
     await this.repo.delete({ userId, token });
     return { unregistered: true };
+  }
+
+  async healthSnapshot() {
+    const [registeredDevices, latestToken] = await Promise.all([
+      this.repo.count(),
+      this.repo.findOne({ order: { createdAt: "DESC" } }),
+    ]);
+    const status = registeredDevices === 0 ? "no_devices"
+      : this.delivery.lastFailureAt && (!this.delivery.lastSuccessAt || this.delivery.lastFailureAt > this.delivery.lastSuccessAt)
+        ? "degraded"
+        : this.delivery.attempts > 0 ? "operational" : "not_tested";
+    return {
+      status, registeredDevices, lastRegisteredAt: latestToken?.createdAt?.toISOString() ?? null,
+      ...this.delivery,
+    };
   }
 
   /** L'échec du service push ne doit jamais annuler l'envoi d'une photo. */
@@ -98,6 +118,8 @@ export class PushNotificationsService {
       try {
         await this.sendBatch(registrations.slice(offset, offset + EXPO_BATCH_SIZE), makeMessage, context);
       } catch (error) {
+        this.recordFailure(registrations.slice(offset, offset + EXPO_BATCH_SIZE).length,
+          error instanceof Error ? error.message : "Erreur réseau inconnue");
         this.logger.warn(
           `Échec de l'envoi Expo pour ${context}.`,
           error instanceof Error ? error.message : undefined,
@@ -111,6 +133,8 @@ export class PushNotificationsService {
     makeMessage: (token: string) => ExpoPushMessage,
     context: string,
   ) {
+    this.delivery.attempts += registrations.length;
+    this.delivery.lastAttemptAt = new Date().toISOString();
     const response = await fetch(EXPO_PUSH_URL, {
       method: "POST",
       headers: {
@@ -120,6 +144,7 @@ export class PushNotificationsService {
       body: JSON.stringify(registrations.map(({ token }) => makeMessage(token))),
     });
     if (!response.ok) {
+      this.recordFailure(registrations.length, `HTTP ${response.status}`);
       this.logger.warn(
         `Expo Push a répondu avec le statut ${response.status} pour ${context}.`,
       );
@@ -128,15 +153,30 @@ export class PushNotificationsService {
 
     const result = (await response.json()) as { data?: ExpoPushTicket[] };
     const invalidTokens: string[] = [];
+    let delivered = 0;
+    let failed = 0;
     registrations.forEach(({ token }, index) => {
       const ticket = result.data?.[index];
-      if (ticket?.status !== "error") return;
+      if (ticket?.status === "ok") { delivered += 1; return; }
+      if (ticket?.status !== "error") { failed += 1; return; }
+      failed += 1;
       const error = ticket.details?.error ?? "ErreurExpoInconnue";
+      this.delivery.lastError = error;
       this.logger.warn(`Expo a refusé un envoi (${error}) pour ${context}.`);
       if (error === "DeviceNotRegistered") invalidTokens.push(token);
     });
+    this.delivery.delivered += delivered;
+    this.delivery.failed += failed;
+    if (delivered > 0) this.delivery.lastSuccessAt = new Date().toISOString();
+    if (failed > 0) this.delivery.lastFailureAt = new Date().toISOString();
     if (invalidTokens.length > 0) {
       await this.repo.delete({ token: In(invalidTokens) });
     }
+  }
+
+  private recordFailure(count: number, reason: string) {
+    this.delivery.failed += count;
+    this.delivery.lastFailureAt = new Date().toISOString();
+    this.delivery.lastError = reason.slice(0, 120);
   }
 }

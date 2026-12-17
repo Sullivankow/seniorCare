@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Database, RefreshCw, Search, Server, Smartphone, ToggleLeft } from "lucide-react";
-import type { AuditEvent } from "../types";
+import type { AuditEvent, SystemHealth } from "../types";
 import { PageTitle, StatusBadge } from "../components/ui";
 
 const auditFieldLabels: Record<string, string> = {
@@ -37,27 +37,47 @@ function getAuditDetailRows(details: Record<string, unknown>) {
   }));
 }
 
-export function HealthPage({ health, onRefresh }: Readonly<{ health: { backend: string; database: string; push: string } | null; onRefresh: () => void }>) {
-  const services: { icon: typeof Server; title: string; summary: string; detail: string; status: string; tone: "good" | "warning" }[] = [
-    { icon: Server, title: "Backend", summary: health?.backend ?? "État non vérifié", detail: "API SeniorCare", status: health?.backend ?? "Inconnu", tone: health?.backend === "En ligne" ? "good" : "warning" },
-    { icon: Database, title: "Base de données", summary: health?.database ?? "État non vérifié", detail: "Connexion PostgreSQL", status: health?.database ?? "Inconnu", tone: health?.database === "Opérationnelle" ? "good" : "warning" },
-    { icon: Smartphone, title: "Notifications push", summary: health?.push ?? "État non vérifié", detail: "Configuration du service push", status: health?.push ?? "Inconnu", tone: health?.push === "Opérationnel" ? "good" : "warning" },
-  ];
+const bytes = (value: number | null | undefined) => {
+  if (value === null || value === undefined) return "Non mesuré";
+  if (value < 1024) return `${value} o`;
+  const units = ["Kio", "Mio", "Gio", "Tio"];
+  let amount = value / 1024;
+  let unit = 0;
+  while (amount >= 1024 && unit < units.length - 1) { amount /= 1024; unit += 1; }
+  return `${amount.toFixed(1)} ${units[unit]}`;
+};
+
+const duration = (seconds: number) => {
+  const days = Math.floor(seconds / 86400);
+  const hours = Math.floor((seconds % 86400) / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  return [days ? `${days} j` : "", hours ? `${hours} h` : "", `${minutes} min`].filter(Boolean).join(" ");
+};
+
+const statusLabel: Record<string, string> = {
+  operational: "Opérationnel", degraded: "Dégradé", down: "Indisponible", no_devices: "Aucun appareil",
+  not_tested: "Aucun envoi testé", unavailable: "Indisponible", unknown: "Inconnu",
+};
+
+export function HealthPage({ health, onRefresh, refreshing = false }: Readonly<{ health: SystemHealth | null; onRefresh: () => void; refreshing?: boolean }>) {
+  const overall = health?.status === "operational" ? "Opérationnel" : health?.status === "degraded" ? "Dégradé" : health?.status === "down" ? "Incident" : "Non vérifié";
+  const overallTone = health?.status === "operational" ? "good" : "warning";
+  const formatDate = (value: string | null) => value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Aucun";
   return <>
-    <PageTitle eyebrow="Technique" title="Santé du service" description="État renvoyé par les contrôles de disponibilité de l’API." action={<button className="button-secondary" onClick={onRefresh}><RefreshCw size={15} /> Actualiser</button>} />
-    <section className="grid grid-cols-1 gap-3 md:grid-cols-3">
-      {services.map(({ icon: Icon, title, summary, detail, status, tone }) => (
-        <article key={title} className="panel">
-          <div className="flex items-start justify-between"><span className="service-icon service-good"><Icon size={18} /></span><StatusBadge tone={tone}>{status}</StatusBadge></div>
-          <h2 className="mt-5 font-semibold">{title}</h2>
-          <p className="mt-2 text-sm text-muted">{summary}</p>
-          <p className="mt-1 text-sm text-muted">{detail}</p>
-        </article>
-      ))}
-    </section>
-    <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
-      <section className="panel lg:col-span-2"><h2 className="font-semibold">Télémétrie complémentaire</h2><p className="mt-2 text-sm text-muted">Les versions installées, sauvegardes et journaux techniques ne sont pas collectés par l’API à ce jour.</p></section>
-    </div>
+    <PageTitle eyebrow="Technique" title="Santé du service" description="Disponibilité, versions, notifications, stockage et incidents techniques." action={<button className="button-secondary" disabled={refreshing} onClick={onRefresh}><RefreshCw size={15} /> {refreshing ? "Actualisation…" : "Actualiser"}</button>} />
+    <section className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line bg-white px-4 py-3"><div><strong>État global</strong><p className="mt-1 text-xs text-muted">{health ? `Contrôlé le ${formatDate(health.checkedAt)}` : "Aucun contrôle chargé."}</p></div><StatusBadge tone={overallTone}>{overall}</StatusBadge></section>
+    {!health ? <section className="panel py-12 text-center text-sm text-muted">Les données de santé ne sont pas disponibles.</section> : <>
+      <section className="grid grid-cols-1 gap-4 xl:grid-cols-3">
+        <article className="panel"><div className="flex items-start justify-between"><span className="service-icon service-good"><Server size={18} /></span><StatusBadge tone={health.backend.status === "operational" ? "good" : "warning"}>{statusLabel[health.backend.status] ?? health.backend.status}</StatusBadge></div><h2 className="mt-4 font-semibold">Backend</h2><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted">Version</dt><dd className="mt-1 font-medium">{health.backend.version}</dd></div><div><dt className="text-xs text-muted">Node.js</dt><dd className="mt-1 font-medium">{health.backend.nodeVersion}</dd></div><div><dt className="text-xs text-muted">Uptime depuis démarrage</dt><dd className="mt-1 font-medium">{duration(health.backend.uptimeSeconds)}</dd></div><div><dt className="text-xs text-muted">Mémoire processus</dt><dd className="mt-1 font-medium">{bytes(health.backend.memoryRssBytes)} RSS</dd></div><div><dt className="text-xs text-muted">Tas JavaScript</dt><dd className="mt-1 font-medium">{bytes(health.backend.heapUsedBytes)}</dd></div></dl></article>
+        <article className="panel"><div className="flex items-start justify-between"><span className="service-icon service-good"><Database size={18} /></span><StatusBadge tone={health.database.status === "operational" ? "good" : "warning"}>{statusLabel[health.database.status] ?? health.database.status}</StatusBadge></div><h2 className="mt-4 font-semibold">Base de données</h2><dl className="mt-3 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted">PostgreSQL</dt><dd className="mt-1 font-medium">{health.database.version ?? "Indisponible"}</dd></div><div><dt className="text-xs text-muted">Réponse</dt><dd className="mt-1 font-medium">{health.database.responseTimeMs === null ? "—" : `${health.database.responseTimeMs} ms`}</dd></div><div><dt className="text-xs text-muted">Base utilisée</dt><dd className="mt-1 font-medium">{bytes(health.database.sizeBytes)}</dd></div></dl>{health.database.error && <p className="mt-3 text-xs text-coral">{health.database.error}</p>}</article>
+        <article className="panel"><div className="flex items-start justify-between"><span className="service-icon service-warn"><Smartphone size={18} /></span><StatusBadge tone={health.mobile.configuredVersion ? "good" : "warning"}>{health.mobile.configuredVersion ? "Version de référence" : "À configurer"}</StatusBadge></div><h2 className="mt-4 font-semibold">Application mobile</h2><p className="mt-3 text-xs text-muted">Version déclarée · source : {health.mobile.source}</p><p className="mt-1 text-lg font-semibold">{health.mobile.configuredVersion ?? "Non renseignée"}</p><p className="mt-2 text-xs text-muted">MOBILE_APP_VERSION peut surcharger mobile/app.json au déploiement. L’API ne reçoit pas encore la version réellement installée sur chaque appareil.</p></article>
+      </section>
+      <section className="mt-4 grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <article className="panel"><div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Livraison</p><h2 className="mt-1 font-semibold">Notifications push</h2></div><StatusBadge tone={health.push.status === "operational" ? "good" : "warning"}>{statusLabel[health.push.status] ?? health.push.status}</StatusBadge></div><p className="mt-2 text-xs text-muted">Expo Push · compteurs depuis le démarrage de cette instance</p><dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4"><div><dt className="text-xs text-muted">Appareils inscrits</dt><dd className="mt-1 font-semibold">{health.push.registeredDevices}</dd></div><div><dt className="text-xs text-muted">Tentatives</dt><dd className="mt-1 font-semibold">{health.push.attempts}</dd></div><div><dt className="text-xs text-muted">Acceptées par Expo</dt><dd className="mt-1 font-semibold">{health.push.delivered}</dd></div><div><dt className="text-xs text-muted">Échecs</dt><dd className="mt-1 font-semibold">{health.push.failed}</dd></div></dl><div className="mt-4 space-y-1 text-xs text-muted"><p>Dernier jeton inscrit : {formatDate(health.push.lastRegisteredAt)}</p><p>Dernière tentative : {formatDate(health.push.lastAttemptAt)}</p><p>Dernier envoi accepté : {formatDate(health.push.lastSuccessAt)}</p><p>Dernier échec : {formatDate(health.push.lastFailureAt)}</p>{health.push.lastError && <p className="text-coral">Détail du dernier échec : {health.push.lastError}</p>}</div></article>
+        <article className="panel"><div className="flex items-center justify-between gap-3"><div><p className="eyebrow">Fichiers</p><h2 className="mt-1 font-semibold">Stockage</h2></div><StatusBadge tone="neutral">{health.storage.driver === "s3" ? "S3" : "Local"}</StatusBadge></div><dl className="mt-4 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted">Médias répertoriés</dt><dd className="mt-1 font-semibold">{health.storage.mediaObjects ?? "—"}</dd></div><div><dt className="text-xs text-muted">Taille connue des médias</dt><dd className="mt-1 font-semibold">{bytes(health.storage.trackedMediaBytes)}</dd></div><div><dt className="text-xs text-muted">Base PostgreSQL</dt><dd className="mt-1 font-semibold">{bytes(health.storage.databaseBytes)}</dd></div>{health.storage.filesystem && <><div><dt className="text-xs text-muted">Volume backend utilisé</dt><dd className="mt-1 font-semibold">{bytes(health.storage.filesystem.usedBytes)} / {bytes(health.storage.filesystem.totalBytes)} ({health.storage.filesystem.usedPercent} %)</dd></div><div><dt className="text-xs text-muted">Disponible</dt><dd className="mt-1 font-semibold">{bytes(health.storage.filesystem.availableBytes)}</dd></div></>}</dl><p className="mt-3 text-xs text-muted">La taille média provient des métadonnées en base; portraits non dimensionnés exclus. {health.storage.driver === "s3" ? "Pour S3, l’occupation réelle du bucket nécessite une métrique côté fournisseur." : "Le volume correspond au disque qui héberge le backend."}</p></article>
+      </section>
+      <section className="panel mt-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="eyebrow">Collecte locale</p><h2 className="mt-1 font-semibold">Logs techniques récents</h2></div><span className="text-xs text-muted">{health.logs.items.length} / {health.logs.limit} · {health.logs.source}</span></div><p className="mt-1 text-xs text-muted">Avertissements et erreurs depuis le démarrage du processus. Les e-mails et jetons sont masqués; les logs disparaissent au redémarrage.</p><div className="mt-4 divide-y divide-line">{health.logs.items.map((log, index) => <article key={`${log.timestamp}-${index}`} className="flex flex-wrap items-start gap-3 py-3"><StatusBadge tone={log.level === "error" ? "danger" : "warning"}>{log.level === "error" ? "Erreur" : "Avertissement"}</StatusBadge><time className="min-w-36 text-xs text-muted">{new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "medium" }).format(new Date(log.timestamp))}</time><p className="min-w-[220px] flex-1 break-words text-sm">{log.message}</p></article>)}{health.logs.items.length === 0 && <p className="py-8 text-center text-sm text-muted">Aucun avertissement ni erreur récent.</p>}</div></section>
+    </>}
   </>;
 }
 

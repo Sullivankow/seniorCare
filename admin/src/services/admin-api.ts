@@ -1,4 +1,4 @@
-import type { AdminUser, AdminUserPage, DashboardData, UserRole } from "../types";
+import type { AdminUser, AdminUserPage, DashboardData, SystemHealth, UserRole } from "../types";
 
 const baseUrl = (
   import.meta.env.VITE_API_URL ?? "http://localhost:3000/api"
@@ -172,12 +172,8 @@ export const adminApi = {
     const statusValues = { "Ouvert": "OPEN", "En cours": "IN_PROGRESS", "En attente de l'utilisateur": "WAITING_USER", "Résolu": "RESOLVED" };
     return request(`/admin/support/tickets/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: statusValues[status] }) });
   },
-  async getHealth(): Promise<{
-    backend: string;
-    database: string;
-    push: string;
-  }> {
-    return request("/admin/health");
+  async getHealth(): Promise<SystemHealth> {
+    return request<SystemHealth>("/admin/health");
   },
   logout(): void {
     accessToken = null;

@@ -55,7 +55,9 @@ Les routes documentées dans Swagger (`/docs`) sont :
 | `GET`   | `/admin/support/tickets/:id` | Conversation complète et auteur |
 | `POST`  | `/admin/support/tickets/:id/replies` | `{ body }` : répondre à l'utilisateur |
 | `PATCH` | `/admin/support/tickets/:id/status` | `{ status }` : `OPEN`, `IN_PROGRESS`, `WAITING_USER` ou `RESOLVED` |
-| `GET`   | `/admin/health`     | État du backend, de la base et des notifications push     |
+| `GET`   | `/admin/health`     | Disponibilité, versions, métriques push, stockage et logs récents |
+
+La page **Santé du service** mesure l’uptime du processus, la mémoire Node, le temps de réponse PostgreSQL et la taille de la base. Les compteurs de push sont ceux de l’instance en cours (acceptation par Expo, pas confirmation de réception sur le téléphone). `MOBILE_APP_VERSION` indique la version mobile de référence configurée au déploiement; l’API ne collecte pas encore la version installée appareil par appareil. Les logs affichés sont les 100 derniers avertissements et erreurs en mémoire, avec e-mails, numéros et jetons masqués; ils sont perdus au redémarrage. La taille des médias repose sur les métadonnées connues en base; pour S3, l’occupation réelle du bucket doit être mesurée auprès du fournisseur.
 
 Le JWT est conservé dans `sessionStorage` pour survivre aux rechargements de la page dans l'onglet courant. Il est supprimé à la fermeture de l'onglet, à la déconnexion, ou lorsqu'il expire; sa durée de validité est contrôlée par l'API (`JWT_EXPIRES_IN`, 7 jours par défaut). Le mot de passe n'est jamais conservé. Le jeton est envoyé comme `Authorization: Bearer …`; la déconnexion incrémente la version de session et le révoque côté serveur. Les tentatives d’inscription et de connexion sont limitées par IP.
 

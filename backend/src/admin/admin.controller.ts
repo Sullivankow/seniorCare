@@ -9,6 +9,7 @@ import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { UsersService } from "../users/users.service";
 import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } from "./dto/update-admin-user.dto";
 import { AuditService } from "../audit/audit.service";
+import { SystemHealthService } from "../health/system-health.service";
 
 /** Endpoints de la console, isolés derrière le rôle ADMIN. */
 @ApiTags("Administration")
@@ -17,7 +18,8 @@ import { AuditService } from "../audit/audit.service";
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class AdminController {
-  constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService, private readonly audit: AuditService) {}
+  constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService,
+    private readonly audit: AuditService, private readonly systemHealth: SystemHealthService) {}
 
   @Get("users")
   @ApiOperation({ summary: "Lister les comptes senior et famille avec pagination" })
@@ -195,7 +197,6 @@ export class AdminController {
   @Get("health")
   @ApiOperation({ summary: "État de disponibilité de l'API et de PostgreSQL" })
   async health() {
-    await this.dataSource.query("SELECT 1");
-    return { backend: "En ligne", database: "Opérationnelle", push: "Non configuré" };
+    return this.systemHealth.snapshot();
   }
 }

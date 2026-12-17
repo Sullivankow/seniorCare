@@ -2,7 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { LoginScreen } from "./components/LoginScreen";
 import { AdminShell } from "./components/AdminShell";
 import { AdminApiError, adminApi } from "./services/admin-api";
-import type { DashboardData, Screen, TicketStatus } from "./types";
+import type { DashboardData, Screen, SystemHealth, TicketStatus } from "./types";
 
 const emptyData: DashboardData = { users: [], tickets: [], alerts: [], audit: [], activity: [], metrics: { seniors: 0, family: 0, totalUsers: 0, signupsToday: 0, checkinsToday: 0, alertsToday: 0, alertsWeek: 0 } };
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -24,7 +24,8 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>("overview");
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
   const [data, setData] = useState(emptyData);
-  const [health, setHealth] = useState<{ backend: string; database: string; push: string } | null>(null);
+  const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [refreshingHealth, setRefreshingHealth] = useState(false);
 
   useEffect(() => {
     setAuthenticated(adminApi.restoreSession());
@@ -51,8 +52,8 @@ export default function App() {
   useEffect(() => {
     if (!authenticated) return;
     const timer = window.setInterval(() => {
-      void Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets()])
-        .then(([dashboard, tickets]) => setData({ ...dashboard, tickets }))
+      void Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets(), adminApi.getHealth()])
+        .then(([dashboard, tickets, serviceHealth]) => { setData({ ...dashboard, tickets }); setHealth(serviceHealth); })
         .catch((reason: unknown) => {
           if (reason instanceof AdminApiError && (reason.status === 401 || reason.status === 403)) {
             adminApi.logout();
@@ -108,11 +109,18 @@ export default function App() {
     setRefreshingDashboard(true);
     setError("");
     try {
-      const [dashboard, tickets] = await Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets()]);
+      const [dashboard, tickets, serviceHealth] = await Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets(), adminApi.getHealth()]);
       setData({ ...dashboard, tickets });
+      setHealth(serviceHealth);
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Impossible d’actualiser le tableau de bord.");
     } finally { setRefreshingDashboard(false); }
+  };
+  const refreshHealth = async () => {
+    setRefreshingHealth(true);
+    try { setHealth(await adminApi.getHealth()); }
+    catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de vérifier les services."); }
+    finally { setRefreshingHealth(false); }
   };
   const searchAudit = useCallback(async (search: string, page: number) => {
     const result = await adminApi.searchAudit(search, page);
@@ -130,7 +138,7 @@ export default function App() {
       {screen === "users" && <UsersPage />}
       {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
-      {screen === "health" && <HealthPage health={health} onRefresh={async () => { try { setHealth(await adminApi.getHealth()); } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de vérifier les services."); } }} />}
+      {screen === "health" && <HealthPage health={health} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}
       {screen === "audit" && <AuditPage events={data.audit} onSearch={searchAudit} />}
       {screen === "settings" && <SettingsPage />}
     </Suspense>}

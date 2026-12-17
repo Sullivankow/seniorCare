@@ -1,15 +1,16 @@
 import { useMemo } from "react";
 import { Activity, ArrowRight, BellRing, Check, CircleAlert, HeartPulse, RefreshCw, Users } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { AdminAlert, AdminUser, Screen, SupportTicket } from "../types";
+import type { AdminAlert, AdminUser, Screen, SupportTicket, SystemHealth } from "../types";
 import { Initials, MetricCard, PageTitle, StatusBadge } from "../components/ui";
 
-export function DashboardPage({ users, tickets, alerts, activity, metrics, health, refreshing, refresh, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; totalUsers:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; health: { backend: string; database: string; push: string } | null; refreshing: boolean; refresh: () => void; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: string) => void }>) {
+export function DashboardPage({ users, tickets, alerts, activity, metrics, health, refreshing, refresh, adminName, setScreen, selectTicket }: Readonly<{ users: AdminUser[]; tickets: SupportTicket[]; alerts: AdminAlert[]; activity: {day:string; users:number; checkins:number}[]; metrics: {seniors:number; family:number; totalUsers:number; signupsToday:number; checkinsToday:number; alertsToday:number; alertsWeek:number}; health: SystemHealth | null; refreshing: boolean; refresh: () => void; adminName: string; setScreen: (screen: Screen) => void; selectTicket: (id: string) => void }>) {
   const openTickets = useMemo(() => tickets.filter((ticket) => ticket.status !== "Résolu"), [tickets]);
   const seniors = metrics.seniors;
   const familyMembers = metrics.family;
   const recentTickets = openTickets.slice(0, 4);
   const currentDate = new Intl.DateTimeFormat("fr-FR", { weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(new Date());
+  const serviceLabel = (status?: string) => ({ operational: "Opérationnel", degraded: "Dégradé", down: "Indisponible", no_devices: "Aucun appareil", not_tested: "Pas encore testé", unavailable: "Indisponible" }[status ?? ""] ?? "Inconnu");
   return (
     <>
       <PageTitle eyebrow={currentDate} title={`Bonjour ${adminName.split(" ")[0]}`} description="Activité réelle des comptes, pointages et alertes enregistrés dans SeniorCare. Actualisation automatique toutes les 30 secondes." action={<div className="flex gap-2"><button className="button-secondary" onClick={refresh} disabled={refreshing}><RefreshCw size={16} className={refreshing ? "animate-spin" : ""} /> Actualiser</button><button className="button-secondary" onClick={() => setScreen("users")}><Users size={16} /> Utilisateurs</button></div>} />
@@ -53,9 +54,9 @@ export function DashboardPage({ users, tickets, alerts, activity, metrics, healt
       </section>
 
       <section className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
-        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><HeartPulse size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Backend</strong><small>Contrôle de disponibilité</small></span><StatusBadge tone={health?.backend === "En ligne" ? "good" : "warning"}>{health?.backend ?? "Inconnu"}</StatusBadge></button>
-        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><Activity size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Base de données</strong><small>Connexion PostgreSQL</small></span><StatusBadge tone={health?.database === "Opérationnelle" ? "good" : "warning"}>{health?.database ?? "Inconnue"}</StatusBadge></button>
-        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-warn"><BellRing size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Notifications push</strong><small>État renvoyé par l’API</small></span><StatusBadge tone={health?.push === "Opérationnel" ? "good" : "warning"}>{health?.push ?? "Inconnu"}</StatusBadge></button>
+        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><HeartPulse size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Backend</strong><small>Version {health?.backend.version ?? "inconnue"}</small></span><StatusBadge tone={health?.backend.status === "operational" ? "good" : "warning"}>{health ? serviceLabel(health.backend.status) : "Inconnu"}</StatusBadge></button>
+        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-good"><Activity size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Base de données</strong><small>{health?.database.responseTimeMs === null || health?.database.responseTimeMs === undefined ? "Connexion PostgreSQL" : `Réponse ${health.database.responseTimeMs} ms`}</small></span><StatusBadge tone={health?.database.status === "operational" ? "good" : "warning"}>{health ? serviceLabel(health.database.status) : "Inconnue"}</StatusBadge></button>
+        <button className="service-card" onClick={() => setScreen("health")}><span className="service-icon service-warn"><BellRing size={18} /></span><span className="min-w-0 flex-1 text-left"><strong>Notifications push</strong><small>{health ? `${health.push.registeredDevices} appareil(s) inscrit(s)` : "État renvoyé par l’API"}</small></span><StatusBadge tone={health?.push.status === "operational" ? "good" : "warning"}>{health ? serviceLabel(health.push.status) : "Inconnu"}</StatusBadge></button>
       </section>
       <p className="mt-5 text-xs text-muted">Vue synthétique · données chargées depuis l’API SeniorCare</p>
     </>

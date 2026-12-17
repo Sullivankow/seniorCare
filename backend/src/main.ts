@@ -2,6 +2,7 @@ import { NestFactory } from "@nestjs/core";
 import { ValidationPipe } from "@nestjs/common";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import { AppModule } from "./app.module";
+import { DiagnosticLogger } from "./diagnostics/diagnostic-logger";
 
 /**
  * Point d'entrée de l'API.
@@ -10,7 +11,8 @@ import { AppModule } from "./app.module";
  * - Documentation Swagger sur http://localhost:3000/docs
  */
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const logger = new DiagnosticLogger();
+  const app = await NestFactory.create(AppModule, { logger });
 
   app.setGlobalPrefix("api");
   const allowedOrigins = (process.env.CORS_ORIGINS ?? "")
@@ -51,10 +53,11 @@ async function bootstrap() {
   const port = Number(process.env.PORT) || 3000;
   // 0.0.0.0 : indispensable pour que le téléphone (Expo Go) puisse joindre l'API sur le réseau local
   await app.listen(port, "0.0.0.0");
-  console.log(`API prête      : http://localhost:${port}/api`);
-  console.log(`Swagger        : http://localhost:${port}/docs`);
+  logger.log(`API prête      : http://localhost:${port}/api`);
+  logger.log(`Swagger        : http://localhost:${port}/docs`);
 }
 void bootstrap().catch((error: unknown) => {
-  console.error("Échec du démarrage de l'API.", error);
+  const logger = new DiagnosticLogger();
+  logger.error("Échec du démarrage de l'API.", error instanceof Error ? error.stack : String(error));
   process.exitCode = 1;
 });

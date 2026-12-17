@@ -93,6 +93,17 @@ export interface AuditEvent {
   accountEmail?: string | null;
 }
 
+export interface SystemHealth {
+  checkedAt: string;
+  status: "operational" | "degraded" | "down";
+  backend: { status: string; version: string; nodeVersion: string; uptimeSeconds: number; memoryRssBytes: number; heapUsedBytes: number };
+  mobile: { configuredVersion: string | null; source: string };
+  database: { status: string; responseTimeMs: number | null; version: string | null; sizeBytes: number | null; error?: string };
+  push: { status: string; registeredDevices: number; lastRegisteredAt: string | null; attempts: number; delivered: number; failed: number; lastAttemptAt: string | null; lastSuccessAt: string | null; lastFailureAt: string | null; lastError: string | null };
+  storage: { driver: string; databaseBytes: number | null; mediaObjects: number | null; trackedMediaBytes: number | null; filesystem: { totalBytes: number; availableBytes: number; usedBytes: number; usedPercent: number } | null };
+  logs: { source: string; limit: number; items: Array<{ timestamp: string; level: "warn" | "error"; message: string }> };
+}
+
 export interface DashboardData {
   users: AdminUser[];
   tickets: SupportTicket[];
