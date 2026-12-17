@@ -5,6 +5,31 @@ const baseUrl = (
 ).replace(/\/$/, "");
 let accessToken: string | null = null;
 let adminName = "Administrateur";
+const sessionTokenKey = "seniorcare.admin.access-token";
+const sessionNameKey = "seniorcare.admin.name";
+
+function saveSession(token: string, name: string) {
+  accessToken = token;
+  adminName = name;
+  try {
+    window.sessionStorage.setItem(sessionTokenKey, token);
+    window.sessionStorage.setItem(sessionNameKey, name);
+  } catch {
+    // Keep this login available in memory when the browser blocks session storage.
+  }
+}
+
+function readTokenExpiration(token: string): number | null {
+  try {
+    const payload = token.split(".")[1];
+    if (!payload) return null;
+    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
+    const decoded = JSON.parse(window.atob(normalized)) as { exp?: unknown };
+    return typeof decoded.exp === "number" ? decoded.exp * 1000 : null;
+  } catch {
+    return null;
+  }
+}
 
 export class AdminApiError extends Error {
   constructor(message: string, readonly status: number, readonly retryAfterSeconds: number | null) {
@@ -40,8 +65,7 @@ export const adminApi = {
       method: "POST",
       body: JSON.stringify({ email, password }),
     });
-    accessToken = result.accessToken;
-    adminName = result.user.fullName;
+    saveSession(result.accessToken, result.user.fullName);
   },
   async register(fullName: string, email: string, password: string, registrationKey: string): Promise<void> {
     const result = await request<{ accessToken: string; user: { fullName: string } }>("/admin/auth/register", {
@@ -49,8 +73,23 @@ export const adminApi = {
       headers: { "x-admin-registration-key": registrationKey },
       body: JSON.stringify({ fullName, email, password }),
     });
-    accessToken = result.accessToken;
-    adminName = result.user.fullName;
+    saveSession(result.accessToken, result.user.fullName);
+  },
+  restoreSession(): boolean {
+    try {
+      const token = window.sessionStorage.getItem(sessionTokenKey);
+      const name = window.sessionStorage.getItem(sessionNameKey);
+      const expiresAt = token ? readTokenExpiration(token) : null;
+      if (!token || !name || !expiresAt || expiresAt <= Date.now()) {
+        this.logout();
+        return false;
+      }
+      accessToken = token;
+      adminName = name;
+      return true;
+    } catch {
+      return false;
+    }
   },
   getAdminName(): string { return adminName; },
   async getDashboard(): Promise<DashboardData> {
@@ -93,6 +132,12 @@ export const adminApi = {
   logout(): void {
     accessToken = null;
     adminName = "Administrateur";
+    try {
+      window.sessionStorage.removeItem(sessionTokenKey);
+      window.sessionStorage.removeItem(sessionNameKey);
+    } catch {
+      // The in-memory session is still cleared if browser storage is unavailable.
+    }
   },
   async signOut(): Promise<boolean> {
     try {

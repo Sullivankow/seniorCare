@@ -44,7 +44,7 @@ Les routes documentées dans Swagger (`/docs`) sont :
 | `PATCH` | `/admin/support/tickets/:id/status` | `{ status }` : `OPEN`, `IN_PROGRESS`, `WAITING_USER` ou `RESOLVED` |
 | `GET`   | `/admin/health`     | État du backend, de la base et des notifications push     |
 
-Le jeton est gardé uniquement en mémoire et envoyé comme `Authorization: Bearer …`; la déconnexion incrémente la version de session et invalide ce jeton côté serveur. Les tentatives d’inscription et de connexion sont limitées par IP. La console utilise l’API pour l’authentification et les données de synthèse.
+Le JWT est conservé dans `sessionStorage` pour survivre aux rechargements de la page dans l'onglet courant. Il est supprimé à la fermeture de l'onglet, à la déconnexion, ou lorsqu'il expire; sa durée de validité est contrôlée par l'API (`JWT_EXPIRES_IN`, 7 jours par défaut). Le mot de passe n'est jamais conservé. Le jeton est envoyé comme `Authorization: Bearer …`; la déconnexion incrémente la version de session et le révoque côté serveur. Les tentatives d’inscription et de connexion sont limitées par IP.
 
 ## Structure
 

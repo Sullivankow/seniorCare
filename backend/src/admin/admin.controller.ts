@@ -44,32 +44,36 @@ export class AdminController {
         LEFT JOIN users resolver ON resolver.id = a."resolvedById"
         ORDER BY a."createdAt" DESC LIMIT 100
       `),
-      this.dataSource.query(`SELECT date_trunc('day', "createdAt")::date AS day, count(*)::int AS count
+      this.dataSource.query(`SELECT to_char(("createdAt" AT TIME ZONE 'Europe/Paris')::date, 'YYYY-MM-DD') AS day, count(*)::int AS count
         FROM users WHERE role IN ('SENIOR', 'FAMILY') AND "createdAt" >= now() - interval '30 days'
         GROUP BY 1 ORDER BY 1`),
-      this.dataSource.query(`SELECT date_trunc('day', "createdAt")::date AS day, count(*)::int AS count
+      this.dataSource.query(`SELECT to_char(("createdAt" AT TIME ZONE 'Europe/Paris')::date, 'YYYY-MM-DD') AS day, count(*)::int AS count
         FROM checkins WHERE "createdAt" >= now() - interval '30 days'
         GROUP BY 1 ORDER BY 1`),
       this.dataSource.query(`SELECT count(*) FILTER (WHERE "createdAt" >= current_date)::int AS today,
           count(*)::int AS total FROM alerts WHERE "createdAt" >= now() - interval '7 days'`),
       this.dataSource.query(`SELECT count(*) FILTER (WHERE role = 'SENIOR')::int AS seniors,
           count(*) FILTER (WHERE role = 'FAMILY')::int AS family,
-          count(*) FILTER (WHERE role IN ('SENIOR', 'FAMILY') AND "createdAt" >= current_date)::int AS signups_today
+          count(*) FILTER (WHERE role IN ('SENIOR', 'FAMILY') AND ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date)::int AS signups_today,
+          (SELECT count(*)::int FROM checkins WHERE ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date) AS checkins_today
         FROM users`),
     ]);
     const activityByDay = new Map<string, { day: string; users: number; checkins: number }>();
-    const keyFor = (value: string | Date) => new Date(value).toISOString().slice(0, 10);
+    const keyFor = (value: string | Date) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? value : new Date(value).toISOString().slice(0, 10);
+    const parisDate = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+    const part = (type: string) => parisDate.find((item) => item.type === type)?.value ?? "00";
+    const today = new Date(`${part("year")}-${part("month")}-${part("day")}T12:00:00Z`);
     for (let offset = 29; offset >= 0; offset -= 1) {
-      const date = new Date(); date.setHours(0, 0, 0, 0); date.setDate(date.getDate() - offset);
+      const date = new Date(today); date.setUTCDate(date.getUTCDate() - offset);
       const key = keyFor(date);
-      activityByDay.set(key, { day: new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short' }).format(date), users: 0, checkins: 0 });
+      activityByDay.set(key, { day: new Intl.DateTimeFormat('fr-FR', { timeZone: "UTC", day: 'numeric', month: 'short' }).format(date), users: 0, checkins: 0 });
     }
     for (const row of registrations) { const item = activityByDay.get(keyFor(row.day)); if (item) item.users = Number(row.count); }
     for (const row of checkins) { const item = activityByDay.get(keyFor(row.day)); if (item) item.checkins = Number(row.count); }
     const fmt = (date: string | Date | null) => date ? new Date(date).toISOString() : null;
     type UserRow = { id: string; name: string; email: string; role: string; createdAt: string | Date; lastCheckinAt: string | Date | null; linkedUsers: string[] | null };
     type AlertRow = { id: string; status: string; message: string | null; createdAt: string | Date; resolvedAt: string | Date | null; person: string; resolvedBy: string | null };
-    type CountRow = { day: string | Date; count: number | string };
     const userRows = users as UserRow[];
     const alertRows = alerts as AlertRow[];
     return {
@@ -86,8 +90,7 @@ export class AdminController {
         outcome: alert.resolvedAt ? `Clôturée${alert.resolvedBy ? ` par ${alert.resolvedBy}` : ''}` : 'En cours' })),
       tickets: [], audit: [], activity: [...activityByDay.values()],
       metrics: { seniors: Number(totals[0]?.seniors ?? 0), family: Number(totals[0]?.family ?? 0),
-        signupsToday: Number(totals[0]?.signups_today ?? 0), checkinsToday: Number((checkins as CountRow[])
-          .filter((row) => keyFor(row.day) === keyFor(new Date())).reduce((sum, row) => sum + Number(row.count), 0)),
+        signupsToday: Number(totals[0]?.signups_today ?? 0), checkinsToday: Number(totals[0]?.checkins_today ?? 0),
         alertsToday: Number(weeklyAlerts[0]?.today ?? 0), alertsWeek: Number(weeklyAlerts[0]?.total ?? 0) },
     };
   }
