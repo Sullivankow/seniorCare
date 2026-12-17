@@ -24,6 +24,7 @@ describe("AlertsService.handle", () => {
       repo as never, realtime as never,
       { findById: jest.fn().mockResolvedValue({ id: familyId, fullName: "Sophie Martin" }), findByIds: jest.fn().mockResolvedValue([]) } as never,
       links as never, { notifyUrgency: jest.fn() } as never,
+      { record: jest.fn().mockResolvedValue(undefined) } as never,
     );
   });
 

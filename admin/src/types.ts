@@ -84,6 +84,9 @@ export interface AuditEvent {
   description: string;
   actor: string;
   category: string;
+  targetType?: string | null;
+  targetId?: string | null;
+  details?: Record<string, unknown>;
 }
 
 export interface DashboardData {

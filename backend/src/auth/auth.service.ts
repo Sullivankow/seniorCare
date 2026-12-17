@@ -12,6 +12,7 @@ import { UsersService } from "../users/users.service";
 import { User } from "../users/user.entity";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
+import { AuditService } from "../audit/audit.service";
 
 // Incrémenter ces versions lorsque le contenu des documents juridiques change.
 const TERMS_VERSION = "1.0";
@@ -23,6 +24,7 @@ export class AuthService {
     private readonly users: UsersService,
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
+    private readonly audit: AuditService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -79,10 +81,12 @@ export class AuthService {
   async loginAdmin(dto: LoginDto) {
     const result = await this.login(dto);
     if (result.user.role !== Role.ADMIN) throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
+    await this.audit.record({ actorId: result.user.id, action: "ADMIN_LOGIN", category: "Accès", description: "Connexion administrateur réussie." });
     return result;
   }
 
   async logoutAdmin(userId: string) {
+    await this.audit.record({ actorId: userId, action: "ADMIN_LOGOUT", category: "Accès", description: "Déconnexion administrateur." });
     await this.users.revokeSessions(userId);
     return { loggedOut: true };
   }

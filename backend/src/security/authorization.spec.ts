@@ -69,6 +69,7 @@ describe('authorization before sensitive senior data access', () => {
       {} as never,
       links,
       {} as never,
+      { record: jest.fn() } as never,
     );
 
     await expect(service.resolve(alert.id, { id: familyId, role: Role.FAMILY } as never))

@@ -22,7 +22,7 @@ Copiez `.env.example` vers `.env.local`, puis définissez :
 VITE_API_URL=http://localhost:3000/api
 ```
 
-L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql` et `backend/sql/add-user-active-status.sql`.
+L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql`, `backend/sql/add-user-active-status.sql` et `backend/sql/create-audit-events.sql`.
 
 ## Gestion des utilisateurs
 

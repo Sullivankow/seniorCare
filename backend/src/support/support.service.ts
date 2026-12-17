@@ -7,12 +7,14 @@ import { User } from "../users/user.entity";
 import { CreateTicketDto } from "./dto/create-ticket.dto";
 import { ReplyTicketDto, UpdateTicketStatusDto } from "./dto/reply-ticket.dto";
 import { SupportTicket, TicketMessage } from "./support-ticket.entity";
+import { AuditService } from "../audit/audit.service";
 
 @Injectable()
 export class SupportService {
   constructor(
     @InjectRepository(SupportTicket) private readonly tickets: Repository<SupportTicket>,
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly audit: AuditService,
   ) {}
 
   async create(user: AuthUser, dto: CreateTicketDto) {
@@ -62,13 +64,21 @@ export class SupportService {
     const account = await this.users.findOneByOrFail({ id: admin.id });
     ticket.messages = [...ticket.messages, this.message(admin, account.fullName, dto.body.trim())];
     if (ticket.status === "OPEN" || ticket.status === "WAITING_USER") ticket.status = "IN_PROGRESS";
-    return this.withCreator(await this.tickets.save(ticket));
+    const saved = await this.tickets.save(ticket);
+    await this.audit.record({ actorId: admin.id, action: "TICKET_REPLIED", category: "Support", description: `Réponse envoyée au ticket « ${ticket.subject} ».`, targetType: "ticket", targetId: id });
+    return this.withCreator(saved);
   }
 
-  async updateStatus(id: string, dto: UpdateTicketStatusDto) {
+  async updateStatus(id: string, dto: UpdateTicketStatusDto, admin: AuthUser) {
     const ticket = await this.requireTicket(id);
+    const previousStatus = ticket.status;
     ticket.status = dto.status;
-    return this.withCreator(await this.tickets.save(ticket));
+    const saved = await this.tickets.save(ticket);
+    if (previousStatus !== dto.status) await this.audit.record({ actorId: admin.id,
+      action: dto.status === "RESOLVED" ? "TICKET_CLOSED" : "TICKET_STATUS_CHANGED", category: "Support",
+      description: `${dto.status === "RESOLVED" ? "Clôture" : "Changement de statut"} du ticket « ${ticket.subject} ».`,
+      targetType: "ticket", targetId: id, details: { before: previousStatus, after: dto.status } });
+    return this.withCreator(saved);
   }
 
   private async requireTicket(id: string) {

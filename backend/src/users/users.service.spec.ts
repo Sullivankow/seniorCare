@@ -30,6 +30,7 @@ describe('UsersService password revocation', () => {
       {} as never,
       {} as never,
       realtime as unknown as RealtimeGateway,
+      { record: jest.fn() } as never,
     );
 
     await expect(service.resetPasswordByToken('token-hash', 'new-long-password'))

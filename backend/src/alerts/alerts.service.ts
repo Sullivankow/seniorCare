@@ -15,6 +15,7 @@ import { LinksService } from "../links/links.service";
 import { AuthUser } from "../common/current-user.decorator";
 import { Role } from "../common/role.enum";
 import { PushNotificationsService } from "../push-notifications/push-notifications.service";
+import { AuditService } from "../audit/audit.service";
 
 @Injectable()
 export class AlertsService {
@@ -25,6 +26,7 @@ export class AlertsService {
     private readonly users: UsersService,
     private readonly links: LinksService,
     private readonly notifications: PushNotificationsService,
+    private readonly audit: AuditService,
   ) {}
 
   /** Déclenche une urgence et prévient immédiatement toute la famille. */
@@ -97,6 +99,7 @@ export class AlertsService {
     alert.handledById = user.id;
     alert.handledAt = new Date();
     await this.repo.save(alert);
+    await this.audit.record({ actorId: user.id, action: "ALERT_HANDLED", category: "Alertes", description: "Prise en charge d’une alerte SOS.", targetType: "alert", targetId: alert.id, details: { seniorId: alert.seniorId } });
     const handler = await this.users.findById(user.id);
     const enriched = { ...alert, handledByName: handler?.fullName ?? null };
     this.realtime.emitToSenior(alert.seniorId, RealtimeEvents.ALERT_UPDATED, {

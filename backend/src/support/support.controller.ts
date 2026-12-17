@@ -53,5 +53,5 @@ export class SupportController {
 
   @Patch("admin/support/tickets/:id/status")
   @Roles(Role.ADMIN)
-  updateStatus(@Param("id") id: string, @Body() dto: UpdateTicketStatusDto) { return this.support.updateStatus(id, dto); }
+  updateStatus(@Param("id") id: string, @Body() dto: UpdateTicketStatusDto, @CurrentUser() admin: AuthUser) { return this.support.updateStatus(id, dto, admin); }
 }

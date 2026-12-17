@@ -8,6 +8,7 @@ import { Role } from "../common/role.enum";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { UsersService } from "../users/users.service";
 import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } from "./dto/update-admin-user.dto";
+import { AuditService } from "../audit/audit.service";
 
 /** Endpoints de la console, isolés derrière le rôle ADMIN. */
 @ApiTags("Administration")
@@ -16,7 +17,7 @@ import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } 
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.ADMIN)
 export class AdminController {
-  constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService) {}
+  constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService, private readonly audit: AuditService) {}
 
   @Get("users")
   @ApiOperation({ summary: "Lister les comptes senior et famille avec pagination" })
@@ -81,8 +82,8 @@ export class AdminController {
   }
 
   @Put("users/:id")
-  updateUser(@Param("id") id: string, @Body() dto: UpdateAdminUserDto) {
-    return this.usersService.updateAdminProfile(id, dto);
+  updateUser(@Param("id") id: string, @Body() dto: UpdateAdminUserDto, @CurrentUser() actor: AuthUser) {
+    return this.usersService.updateAdminProfile(id, dto, actor.id);
   }
 
   @Patch("users/:id/status")
@@ -104,7 +105,7 @@ export class AdminController {
   @ApiOperation({ summary: "Données de synthèse de la console admin" })
   async dashboard() {
     // L'espace admin ne reçoit que les données utiles au suivi des comptes et des SOS.
-    const [users, alerts, registrations, checkins, weeklyAlerts, totals] = await Promise.all([
+    const [users, alerts, registrations, checkins, weeklyAlerts, totals, audit] = await Promise.all([
       this.dataSource.query(`
         SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt", u."profilePhotoUpdatedAt",
           last_checkin.created_at AS "lastCheckinAt",
@@ -143,6 +144,7 @@ export class AdminController {
           count(*) FILTER (WHERE role IN ('SENIOR', 'FAMILY') AND ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date)::int AS signups_today,
           (SELECT count(*)::int FROM checkins WHERE ("createdAt" AT TIME ZONE 'Europe/Paris')::date = (now() AT TIME ZONE 'Europe/Paris')::date) AS checkins_today
         FROM users`),
+      this.audit.list(100),
     ]);
     const activityByDay = new Map<string, { day: string; users: number; checkins: number }>();
     const keyFor = (value: string | Date) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)
@@ -175,7 +177,7 @@ export class AdminController {
       alerts: alertRows.map((alert) => ({ id: alert.id, severity: alert.status === 'ACTIVE' ? 'Urgent' : 'Serein',
         type: 'SOS', person: alert.person, date: fmt(alert.createdAt), detail: alert.message || 'Aucun détail fourni.',
         outcome: alert.resolvedAt ? `Clôturée${alert.resolvedBy ? ` par ${alert.resolvedBy}` : ''}` : 'En cours' })),
-      tickets: [], audit: [], activity: [...activityByDay.values()],
+      tickets: [], audit: audit.map((event) => ({ ...event, date: event.date instanceof Date ? event.date.toISOString() : event.date })), activity: [...activityByDay.values()],
       metrics: { seniors: Number(totals[0]?.seniors ?? 0), family: Number(totals[0]?.family ?? 0), totalUsers: Number(totals[0]?.total_users ?? 0),
         signupsToday: Number(totals[0]?.signups_today ?? 0), checkinsToday: Number(totals[0]?.checkins_today ?? 0),
         alertsToday: Number(weeklyAlerts[0]?.today ?? 0), alertsWeek: Number(weeklyAlerts[0]?.total ?? 0) },

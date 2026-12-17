@@ -31,6 +31,7 @@ import { Specialist } from "../specialists/specialist.entity";
 import { HealthProfile } from "../health-profile/health-profile.entity";
 import { SupportTicket } from "../support/support-ticket.entity";
 import { PushToken } from "../push-notifications/push-token.entity";
+import { AuditService } from "../audit/audit.service";
 
 @Injectable()
 export class UsersService {
@@ -44,6 +45,7 @@ export class UsersService {
     private readonly voiceStorage: VoiceStorageService,
     private readonly prescriptionStorage: PrescriptionStorageService,
     private readonly realtime: RealtimeGateway,
+    private readonly audit: AuditService,
   ) {}
 
   findById(id: string) {
@@ -59,8 +61,9 @@ export class UsersService {
   }
 
   /** Modifications de compte réservées à la console admin; toute identité modifiée révoque ses sessions. */
-  async updateAdminProfile(id: string, dto: UpdateProfileDto) {
+  async updateAdminProfile(id: string, dto: UpdateProfileDto, actorId: string) {
     const user = await this.requireManagedAccount(id);
+    const before = { fullName: user.fullName, email: user.email, phone: user.phone };
     if (dto.email) {
       const email = dto.email.trim().toLowerCase();
       const existing = await this.findByEmail(email);
@@ -77,6 +80,8 @@ export class UsersService {
       throw error;
     }
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId, action: "ACCOUNT_UPDATED", category: "Comptes", description: `Modification du compte ${saved.fullName}.`, targetType: "user", targetId: id,
+      details: { before, after: { fullName: saved.fullName, email: saved.email, phone: saved.phone } } });
     return this.toAdminProfile(saved);
   }
 
@@ -87,6 +92,7 @@ export class UsersService {
     user.sessionVersion += 1;
     await this.repo.save(user);
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId, action: isActive ? "ACCOUNT_ENABLED" : "ACCOUNT_DISABLED", category: "Comptes", description: `${isActive ? "Activation" : "Désactivation"} du compte ${user.fullName}.`, targetType: "user", targetId: id, details: { isActive } });
     return { id, isActive };
   }
 
@@ -126,6 +132,7 @@ export class UsersService {
     user.sessionVersion += 1;
     await this.repo.save(user);
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId, action: "ACCOUNT_ROLE_CHANGED", category: "Comptes", description: `Changement de rôle pour ${user.fullName}.`, targetType: "user", targetId: id, details: { role } });
     return this.toAdminProfile(user);
   }
 
@@ -170,6 +177,7 @@ export class UsersService {
       return { voiceKeys: [], photoKeys: photos.map(({ storageKey }) => storageKey), prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey) };
     });
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId, action: "ACCOUNT_DELETED", category: "Comptes", description: `Suppression du compte ${profile.fullName}.`, targetType: "user", targetId: id, details: { role: profile.role } });
     await Promise.all([
       ...(profile.profilePhotoKey ? [this.removeStoredFile(this.profileStorage, profile.profilePhotoKey)] : []),
       ...files.photoKeys.map((key) => this.removeStoredFile(this.photoStorage, key)),
