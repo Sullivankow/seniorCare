@@ -24,6 +24,7 @@ describe('AuthService', () => {
       email: 'senior@example.com',
       fullName: 'Jeanne Martin',
       role: Role.SENIOR,
+      isActive: true,
       inviteCode: 'AB23CD',
       inviteCodeExpiresAt: new Date('2030-01-01T00:00:00Z'),
       profilePhotoUpdatedAt: null,
@@ -44,6 +45,7 @@ describe('AuthService', () => {
 
     users.findByEmailWithPassword.mockResolvedValueOnce({
       passwordHash: await bcrypt.hash('another-password', 4),
+      isActive: true,
     });
     const wrongPasswordError = service.login({ email: 'senior@example.com', password });
 

@@ -15,7 +15,7 @@ describe('JwtStrategy', () => {
   beforeEach(() => jest.clearAllMocks());
 
   it('rejects a token after the account session version changes', async () => {
-    users.findById.mockResolvedValue({ id: 'user-id', sessionVersion: 5 });
+    users.findById.mockResolvedValue({ id: 'user-id', isActive: true, sessionVersion: 5 });
 
     await expect(strategy.validate({
       sub: 'user-id',
@@ -26,7 +26,7 @@ describe('JwtStrategy', () => {
   });
 
   it('rejects tokens issued before session-version claims were added', async () => {
-    users.findById.mockResolvedValue({ id: 'user-id', sessionVersion: 0 });
+    users.findById.mockResolvedValue({ id: 'user-id', isActive: true, sessionVersion: 0 });
 
     await expect(strategy.validate({
       sub: 'user-id',
@@ -51,6 +51,7 @@ describe('JwtStrategy', () => {
       id: 'user-id',
       email: 'current@example.com',
       role: Role.SENIOR,
+      isActive: true,
       sessionVersion: 2,
     });
 
