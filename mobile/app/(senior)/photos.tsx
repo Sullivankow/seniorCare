@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, FlatList, Modal, Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { X } from 'lucide-react-native';
 import * as Speech from 'expo-speech';
@@ -36,6 +36,7 @@ export default function SeniorPhotosScreen() {
   const [selectedPhotoId, setSelectedPhotoId] = useState<string | null>(null);
   const [pendingLikeIds, setPendingLikeIds] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +46,8 @@ export default function SeniorPhotosScreen() {
       await clearUnreadPhotos(loadedPhotos[0]?.id ?? null);
     } catch (loadError: unknown) {
       setError(getErrorMessage(loadError));
+    } finally {
+      setLoading(false);
     }
   }, [clearUnreadPhotos]);
 
@@ -133,10 +136,11 @@ export default function SeniorPhotosScreen() {
               <AlbumTab label="Toutes" selected={view === 'all'} onPress={() => selectView('all')} />
               <AlbumTab label="Souvenirs" selected={view === 'memories'} onPress={() => selectView('memories')} />
             </View>
-            {!selectedPhoto && <ErrorText message={error} />}
+            {!selectedPhoto && loading && <View style={styles.feedback}><ActivityIndicator color={colors.primary} /><AppText color={colors.inkSoft}>Chargement de vos photos…</AppText></View>}
+            {!selectedPhoto && !loading && <ErrorText message={error} />}
           </View>
         )}
-        ListEmptyComponent={(
+        ListEmptyComponent={loading || error ? null : (
           <Card>
             <AppText variant="title">{emptyTitle}</AppText>
             <AppText>Les nouvelles photos de votre famille apparaîtront ici.</AppText>
@@ -216,6 +220,7 @@ const styles = StyleSheet.create({
   safe: { flex: 1 },
   content: { padding: spacing.page, paddingBottom: 104, flexGrow: 1 },
   header: { gap: spacing.md, paddingBottom: spacing.md },
+  feedback: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.sm },
   tabs: { flexDirection: 'row', gap: spacing.sm },
   tab: { flex: 1, minHeight: 56, borderWidth: 1, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xs },
   tabLabel: { fontWeight: '700', textAlign: 'center' },

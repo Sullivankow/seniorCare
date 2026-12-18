@@ -1,8 +1,8 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { CalendarDays, ChevronRight, Heart, Images, Mic, Phone, HandHelping } from 'lucide-react-native';
-import { Screen, AppText, ErrorText } from '../../src/components/ui';
+import { Screen, AppText, ErrorText, Button, Card } from '../../src/components/ui';
 import { SosButton } from '../../src/features/senior/SosButton';
 import { SeniorActionButton } from '../../src/features/senior/SeniorActionButton';
 import { SeniorStatusPanel } from '../../src/features/senior/SeniorStatusPanel';
@@ -36,6 +36,7 @@ export default function SeniorHome() {
   const [confirmation, setConfirmation] = useState<SeniorConfirmationKind | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [voiceRecorderVisible, setVoiceRecorderVisible] = useState(false);
   const [callContactPickerVisible, setCallContactPickerVisible] = useState(false);
   const [helpRequestVisible, setHelpRequestVisible] = useState(false);
@@ -56,6 +57,8 @@ export default function SeniorHome() {
       setLoadError(null);
     } catch (error: unknown) {
       setLoadError(getErrorMessage(error));
+    } finally {
+      setInitialLoading(false);
     }
     // Prochain rendez-vous : lecture seule de l'agenda partagé existant.
     // En cas d'échec ou d'agenda vide, la carte est simplement masquée.
@@ -163,6 +166,8 @@ export default function SeniorHome() {
           <RefreshControl refreshing={refreshing} onRefresh={async () => { setRefreshing(true); await load(); setRefreshing(false); }} />
         }
       >
+        {initialLoading && <Card style={styles.loadingCard}><ActivityIndicator color={colors.primary} /><AppText color={colors.inkSoft}>Je prépare votre accueil…</AppText></Card>}
+        {!initialLoading && loadError && !last && <Card style={styles.loadingCard}><AppText variant="title">Vos informations ne sont pas disponibles</AppText><AppText color={colors.inkSoft}>{loadError}</AppText><Button label="Réessayer" variant="ghost" onPress={() => { setInitialLoading(true); void load(); }} /></Card>}
         <SeniorStatusPanel />
         <View style={styles.welcome}>
           <AppText variant="huge">Bonjour{firstName ? `, ${firstName}` : ''}</AppText>
@@ -229,7 +234,7 @@ export default function SeniorHome() {
           </>
         )}
 
-        <ErrorText message={error} />
+        <ErrorText message={initialLoading || (!last && loadError) ? null : error} />
       </Screen>
       <VoiceMessageRecorder
         visible={voiceRecorderVisible}
@@ -343,6 +348,7 @@ function QuickAction({ title, subtitle, icon, iconBackground, onPress, badgeCoun
 }
 
 const styles = StyleSheet.create({
+  loadingCard: { alignItems: 'center', gap: 12 },
   welcome: { gap: spacing.xs },
   sectionTitle: { fontWeight: '800', marginTop: spacing.xs },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', gap: 12 },

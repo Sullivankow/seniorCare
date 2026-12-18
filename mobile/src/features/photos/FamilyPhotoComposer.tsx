@@ -64,6 +64,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
   const [memoryDate, setMemoryDate] = useState('');
   const [isSurprise, setIsSurprise] = useState(false);
   const [selectionError, setSelectionError] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
   const upload = useAsyncAction(async () => {
     if (!asset) throw new Error('Choisissez une photo avant de l’envoyer.');
     const parsedMemoryDate = memoryDate.trim() ? parseFrenchDate(memoryDate) : null;
@@ -84,6 +85,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
       },
       fields,
     );
+    setSent(true);
     setAsset(null);
     setCaption('');
     setMemoryDate('');
@@ -93,6 +95,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
 
   const pickPhoto = async (source: 'camera' | 'library') => {
     setSelectionError(null);
+    setSent(false);
     try {
       const result = source === 'camera' ? await openCamera() : await openPhotoLibrary();
       if (!result.canceled && result.assets[0]) setAsset(result.assets[0]);
@@ -108,6 +111,7 @@ export function FamilyPhotoComposer({ seniorId, onUploaded }: Props) {
     <Card>
       <View style={styles.content}>
         <AppText variant="title">Ajouter une photo</AppText>
+        {sent && <AppText color={colors.ok}>Photo envoyée à votre proche.</AppText>}
         {asset && <Image source={{ uri: asset.uri }} resizeMode="cover" style={[styles.preview, { backgroundColor: colors.line }]} />}
         <View style={styles.photoActions}>
           <Pressable

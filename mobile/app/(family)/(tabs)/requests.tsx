@@ -9,6 +9,7 @@ import { useAppearance } from '../../../src/context/AppearanceContext';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { spacing, radius } from '../../../src/theme';
+import { confirmDestructiveAction } from '../../../src/utils/confirmDestructiveAction';
 
 export default function HelpRequestsScreen() {
   const { colors } = useAppearance();
@@ -39,7 +40,7 @@ export default function HelpRequestsScreen() {
       {pending.map((item) => <Card key={item.id} style={styles.card}>
         <View style={styles.top}><View style={styles.icon}><Clock3 color={colors.primary} size={22} /></View><View style={{ flex: 1 }}><AppText variant="title" style={styles.title}>{item.title}</AppText><AppText color={colors.inkSoft}>{item.seniorName} · {new Date(item.createdAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}</AppText></View></View>
         {!!item.message && <AppText style={styles.message}>{item.message}</AppText>}
-        <View style={styles.actions}><Pressable accessibilityRole="button" onPress={() => void respond(item, 'DECLINE')} style={[styles.decline, { borderColor: colors.line }]}><X color={colors.inkSoft} size={19} /><AppText color={colors.inkSoft}>Refuser</AppText></Pressable><Button label="Choisir un jour" onPress={() => startAccept(item)} /></View>
+        <View style={styles.actions}><Pressable accessibilityRole="button" accessibilityLabel={`Refuser la demande : ${item.title}`} onPress={() => confirmDestructiveAction('Refuser cette demande ?', `La demande « ${item.title} » sera marquée comme refusée.`, () => { void respond(item, 'DECLINE'); }, 'Refuser')} style={[styles.decline, { borderColor: colors.line }]}><X color={colors.inkSoft} size={19} /><AppText color={colors.inkSoft}>Refuser</AppText></Pressable><Button label="Choisir un jour" onPress={() => startAccept(item)} /></View>
       </Card>)}
       {history.length > 0 && <><AppText variant="title" style={styles.section}>Demandes traitées</AppText>{history.map((item) => <Card key={item.id} style={styles.history}><View style={{ flex: 1 }}><AppText style={styles.title}>{item.title}</AppText><AppText variant="small" color={colors.inkSoft}>{item.seniorName} · {item.status === 'ACCEPTED' ? `Ajoutée le ${new Date(item.scheduledAt!).toLocaleDateString('fr-FR')}` : 'Refusée'}</AppText></View>{item.status === 'ACCEPTED' ? <Check color={colors.ok} /> : <ChevronRight color={colors.inkSoft} />}</Card>)}</>}
     </Screen>

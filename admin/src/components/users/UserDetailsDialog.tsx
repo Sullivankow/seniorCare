@@ -15,15 +15,17 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
   const [nextRole, setNextRole] = useState<UserRole>(user.role);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
 
   // Keep the detail view focused on account administration; health records remain outside the admin console.
   const reload = async () => onUpdated(await adminApi.getUser(user.id));
   const saveProfile = async (event: FormEvent) => {
-    event.preventDefault(); setBusy(true); setError("");
+    event.preventDefault(); setBusy(true); setError(""); setSuccess("");
     try {
       await adminApi.updateUser(user.id, { fullName, email, phone: phone.trim() || null });
       setEditing(false);
       await reload();
+      setSuccess("Profil du compte enregistré.");
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible d’enregistrer le profil."); }
     finally { setBusy(false); }
   };
@@ -33,14 +35,19 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
       ? "Le changement ne sera accepté que si le compte senior ne possède aucun suivi, lien ou dossier associé. Continuer ?"
       : "Les rattachements familiaux existants doivent être retirés avant le changement. Un nouveau code d’invitation sera généré. Continuer ?";
     if (!window.confirm(warning)) return;
-    setBusy(true); setError("");
-    try { await adminApi.setUserRole(user.id, nextRole); await reload(); }
+    setBusy(true); setError(""); setSuccess("");
+    try { await adminApi.setUserRole(user.id, nextRole); await reload(); setSuccess("Rôle du compte mis à jour."); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier le rôle."); }
     finally { setBusy(false); }
   };
   const toggleActive = async () => {
-    setBusy(true); setError("");
-    try { await adminApi.setUserActive(user.id, !user.isActive); await reload(); }
+    const action = user.isActive ? "Désactiver" : "Réactiver";
+    const detail = user.isActive
+      ? "Le compte ne pourra plus se connecter ni utiliser l’application."
+      : "Le compte pourra de nouveau se connecter et utiliser l’application.";
+    if (!window.confirm(`${action} le compte de ${user.name} ? ${detail}`)) return;
+    setBusy(true); setError(""); setSuccess("");
+    try { await adminApi.setUserActive(user.id, !user.isActive); await reload(); setSuccess(user.isActive ? "Compte désactivé." : "Compte réactivé."); }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier le statut du compte."); }
     finally { setBusy(false); }
   };
@@ -59,6 +66,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     <section className="detail-modal max-h-[90vh] overflow-y-auto">
       <div className="flex items-start justify-between gap-4"><div className="flex items-center gap-3"><Initials name={user.name} className="person-avatar large-avatar" /><div><h2 className="text-lg font-semibold">{user.name}</h2><p className="mt-1 text-sm text-muted">{user.role} · {user.email}</p></div></div><button className="icon-button" aria-label="Fermer" onClick={onClose}><X size={17} /></button></div>
       {error && <p role="alert" className="rounded-lg border border-coral/20 bg-coral/5 p-3 text-sm text-coral">{error}</p>}
+      {success && <p role="status" className="rounded-lg border border-green/20 bg-green/5 p-3 text-sm text-green">{success}</p>}
       {editing ? <form className="mt-5 space-y-4" onSubmit={(event) => void saveProfile(event)}>
         <label className="block text-sm font-medium">Nom complet<input className="text-area mt-1" value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} maxLength={100} required /></label>
         <label className="block text-sm font-medium">E-mail<input className="text-area mt-1" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>

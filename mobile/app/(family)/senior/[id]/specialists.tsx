@@ -7,7 +7,7 @@ import { specialistsApi, SpecialistInput } from '../../../../src/api/endpoints';
 import { Specialist } from '../../../../src/types';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
 import { radius, spacing } from '../../../../src/theme';
-import { EmptyCard, ErrorCard, FormSheet } from '../../../../src/features/family/FamilyUi';
+import { EmptyCard, ErrorCard, FormSheet, LoadingCard } from '../../../../src/features/family/FamilyUi';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
 
 const emptyForm: SpecialistInput = { fullName: '', specialty: '', phone: '', email: '', address: '', clinicName: '', notes: '' };
@@ -15,12 +15,13 @@ const emptyForm: SpecialistInput = { fullName: '', specialty: '', phone: '', ema
 export default function SpecialistsScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { colors } = useAppearance();
-  const [specialists, setSpecialists] = useState<Specialist[]>([]);
+  const [specialists, setSpecialists] = useState<Specialist[] | null>(null);
   const [form, setForm] = useState<SpecialistInput>(emptyForm);
   const [editing, setEditing] = useState<Specialist | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [savedMessage, setSavedMessage] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     try { setSpecialists(await specialistsApi.list(id)); setError(null); }
@@ -43,11 +44,12 @@ export default function SpecialistsScreen() {
     try {
       if (editing) {
         const updated = await specialistsApi.update(id, editing.id, data);
-        setSpecialists((items) => items.map((item) => item.id === updated.id ? updated : item));
+        setSpecialists((items) => (items ?? []).map((item) => item.id === updated.id ? updated : item));
       } else {
         const created = await specialistsApi.create(id, data);
-        setSpecialists((items) => [...items, created].sort((a, b) => a.specialty.localeCompare(b.specialty) || a.fullName.localeCompare(b.fullName)));
+        setSpecialists((items) => [...(items ?? []), created].sort((a, b) => a.specialty.localeCompare(b.specialty) || a.fullName.localeCompare(b.fullName)));
       }
+      setSavedMessage(editing ? 'Les coordonnées du spécialiste ont été mises à jour.' : 'Le spécialiste a été ajouté au répertoire.');
       cancelForm();
     } catch (saveError: unknown) { setError(getErrorMessage(saveError)); }
     finally { setLoading(false); }
@@ -55,7 +57,7 @@ export default function SpecialistsScreen() {
 
   const remove = (specialist: Specialist) => {
     const perform = async () => {
-      try { await specialistsApi.delete(id, specialist.id); setSpecialists((items) => items.filter((item) => item.id !== specialist.id)); setError(null); }
+      try { await specialistsApi.delete(id, specialist.id); setSpecialists((items) => (items ?? []).filter((item) => item.id !== specialist.id)); setError(null); setSavedMessage('Le spécialiste a été retiré du répertoire.'); }
       catch (removeError: unknown) { setError(getErrorMessage(removeError)); }
     };
     if (Platform.OS === 'web') {
@@ -81,7 +83,9 @@ export default function SpecialistsScreen() {
       <AppText variant="huge">Médecins</AppText>
       <AppText color={colors.inkSoft}>Le répertoire partagé des professionnels qui accompagnent {name || 'votre proche'}.</AppText>
     </View>
+    {specialists === null && !error && <LoadingCard label="Je récupère le répertoire médical…" />}
     {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+    {savedMessage && <Card><AppText color={colors.ok}>{savedMessage}</AppText></Card>}
     <Button label="Ajouter un spécialiste" onPress={() => { setForm(emptyForm); setEditing(null); setShowForm(true); }} />
     <FormSheet visible={showForm} title={editing ? 'Modifier le spécialiste' : 'Nouveau spécialiste'} onClose={cancelForm}>
       <Card style={styles.formCard}>
@@ -98,10 +102,10 @@ export default function SpecialistsScreen() {
       </Card>
     </FormSheet>
 
-    <AppText variant="title">Répertoire ({specialists.length})</AppText>
-    {specialists.length === 0 ? (
+    <AppText variant="title">Répertoire ({specialists?.length ?? 0})</AppText>
+    {specialists?.length === 0 ? (
       <EmptyCard title="Aucun médecin noté" detail="Ajoutez ses coordonnées pour les retrouver et les partager avec les proches liés." />
-    ) : specialists.map((specialist) => (
+    ) : specialists?.map((specialist) => (
       <Card key={specialist.id} style={styles.specialistCard}>
         <View style={styles.cardHeading}>
           <View style={[styles.icon, { backgroundColor: colors.accentRoseSoft }]}><Stethoscope size={21} color={colors.accentRose} /></View>

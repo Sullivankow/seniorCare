@@ -9,6 +9,7 @@ import { radius, spacing } from '../../theme';
 import { formatDateTime, timeAgo } from '../../utils/time';
 import { getErrorMessage } from '../../utils/errorMessage';
 import { toTelUrl } from '../../utils/phone';
+import { confirmDestructiveAction } from '../../utils/confirmDestructiveAction';
 import { SeniorAvatar } from './FamilyUi';
 import { firstName } from './familyStatus';
 
@@ -171,7 +172,12 @@ export function EmergencyPanel({ summary, currentUserId, onChanged }: Props) {
         variant="success"
         loading={busy === 'resolve'}
         disabled={busy !== null}
-        onPress={() => { void act('resolve'); }}
+        onPress={() => confirmDestructiveAction(
+          'Clôturer cette urgence ?',
+          `Confirmez uniquement après avoir eu ${name} ou les secours au téléphone.`,
+          () => { void act('resolve'); },
+          'Clôturer l’urgence',
+        )}
       />
       <View style={styles.reassurance}>
         <CircleCheck size={16} color={colors.ok} />
