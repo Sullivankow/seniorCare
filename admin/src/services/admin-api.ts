@@ -8,6 +8,14 @@ let adminName = "Administrateur";
 const sessionTokenKey = "seniorcare.admin.access-token";
 const sessionNameKey = "seniorcare.admin.name";
 
+export interface AdminSettings {
+  notificationsEnabled: boolean;
+  securityAlertsEnabled: boolean;
+  maintenanceMode: boolean;
+  appVersion: string;
+  maintenanceMessage: string;
+}
+
 function saveSession(token: string, name: string) {
   accessToken = token;
   adminName = name;
@@ -174,6 +182,10 @@ export const adminApi = {
   },
   async getHealth(): Promise<SystemHealth> {
     return request<SystemHealth>("/admin/health");
+  },
+  getSettings(): Promise<AdminSettings> { return request<AdminSettings>("/admin/settings"); },
+  saveSettings(settings: AdminSettings): Promise<AdminSettings> {
+    return request<AdminSettings>("/admin/settings", { method: "PUT", body: JSON.stringify(settings) });
   },
   logout(): void {
     accessToken = null;

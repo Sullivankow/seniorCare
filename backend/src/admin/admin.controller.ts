@@ -1,4 +1,5 @@
 import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Put, Query, UseGuards } from "@nestjs/common";
+import { IsBoolean, IsOptional, IsString, MaxLength } from "class-validator";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DataSource } from "typeorm";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -11,6 +12,16 @@ import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } 
 import { AuditService } from "../audit/audit.service";
 import { SystemHealthService } from "../health/system-health.service";
 
+class UpdateSettingsDto {
+  @IsBoolean() notificationsEnabled!: boolean;
+  @IsBoolean() securityAlertsEnabled!: boolean;
+  @IsBoolean() maintenanceMode!: boolean;
+  @IsString() @MaxLength(100) appVersion!: string;
+  @IsOptional() @IsString() @MaxLength(500) maintenanceMessage?: string;
+}
+
+const defaultSettings = { notificationsEnabled: true, securityAlertsEnabled: true, maintenanceMode: false, appVersion: "1.0.0", maintenanceMessage: "" };
+
 /** Endpoints de la console, isolés derrière le rôle ADMIN. */
 @ApiTags("Administration")
 @ApiBearerAuth()
@@ -20,6 +31,31 @@ import { SystemHealthService } from "../health/system-health.service";
 export class AdminController {
   constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService,
     private readonly audit: AuditService, private readonly systemHealth: SystemHealthService) {}
+
+  private async ensureSettingsTable() {
+    await this.dataSource.query(`CREATE TABLE IF NOT EXISTS admin_settings (
+      key text PRIMARY KEY,
+      value jsonb NOT NULL DEFAULT '{}'::jsonb,
+      "updatedAt" timestamptz NOT NULL DEFAULT now()
+    )`);
+  }
+
+  @Get("settings")
+  async getSettings() {
+    await this.ensureSettingsTable();
+    const rows = await this.dataSource.query(`SELECT value FROM admin_settings WHERE key = 'console' LIMIT 1`);
+    return { ...defaultSettings, ...(rows[0]?.value ?? {}) };
+  }
+
+  @Put("settings")
+  async updateSettings(@Body() dto: UpdateSettingsDto, @CurrentUser() actor: AuthUser) {
+    await this.ensureSettingsTable();
+    const settings = { ...defaultSettings, ...dto };
+    await this.dataSource.query(`INSERT INTO admin_settings (key, value, "updatedAt") VALUES ('console', $1::jsonb, now())
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, "updatedAt" = now()`, [JSON.stringify(settings)]);
+    await this.audit.record({ actorId: actor.id, action: "admin.settings.updated", category: "Administration", description: "Paramètres de la console mis à jour", targetType: "settings", details: settings });
+    return settings;
+  }
 
   @Get("users")
   @ApiOperation({ summary: "Lister les comptes senior et famille avec pagination" })

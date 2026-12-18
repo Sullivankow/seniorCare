@@ -11,7 +11,7 @@ const SupportPage = lazy(() => import("./pages/SupportPage").then((module) => ({
 const AlertsPage = lazy(() => import("./pages/AlertsPage").then((module) => ({ default: module.AlertsPage })));
 const HealthPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.HealthPage })));
 const AuditPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.AuditPage })));
-const SettingsPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.SettingsPage })));
+const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(false);

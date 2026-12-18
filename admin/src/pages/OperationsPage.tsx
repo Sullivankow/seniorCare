@@ -141,9 +141,3 @@ export function AuditPage({ events, onSearch }: Readonly<{ events: AuditEvent[];
   </>;
 }
 
-export function SettingsPage() {
-  return <>
-    <PageTitle eyebrow="Administration" title="Réglages" description="Les paramètres globaux ne sont pas encore pris en charge par l’API." />
-    <section className="panel"><h2 className="font-semibold">Configuration indisponible</h2><p className="mt-2 text-sm text-muted">Aucun réglage ne sera appliqué tant que le backend ne proposera pas de stockage et de contrôle d’accès dédiés.</p></section>
-  </>;
-}
