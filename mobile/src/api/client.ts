@@ -106,7 +106,8 @@ export async function request<T>(
         "Content-Type": "application/json",
         ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
       },
-      body: body ? JSON.stringify(body) : undefined,
+      // Preserve valid JSON payloads such as `false`, `0` and `null`.
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch (error: unknown) {
     throw connectionError(error);
