@@ -19,7 +19,7 @@ export default function SeniorProfile() {
       {user && (
         <>
           <ProfilePhotoEditor user={user} onUpdated={updateUser} />
-          <ProfileDetailsForm user={user} onUpdated={updateUser} />
+          <ProfileDetailsForm user={user} onUpdated={updateUser} profileCard />
           <PasswordChangeForm />
         </>
       )}
