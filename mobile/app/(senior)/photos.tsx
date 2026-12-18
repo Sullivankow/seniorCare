@@ -140,7 +140,7 @@ export default function SeniorPhotosScreen() {
             {!selectedPhoto && !loading && <ErrorText message={error} />}
           </View>
         )}
-        ListEmptyComponent={loading || error ? null : (
+        ListEmptyComponent={loading || error ? undefined : (
           <Card>
             <AppText variant="title">{emptyTitle}</AppText>
             <AppText>Les nouvelles photos de votre famille apparaîtront ici.</AppText>

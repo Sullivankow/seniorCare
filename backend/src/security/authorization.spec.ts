@@ -54,7 +54,7 @@ describe('authorization before sensitive senior data access', () => {
 
   it('blocks family planning access before querying the daily-item repository', async () => {
     const repo = { find: jest.fn() };
-    const service = new DailyPlannerService(repo as never, links, {} as never);
+    const service = new DailyPlannerService(repo as never, links, {} as never, {} as never);
 
     await expect(service.listForSenior(familyId, seniorId)).rejects.toBeInstanceOf(ForbiddenException);
     expect(repo.find).not.toHaveBeenCalled();

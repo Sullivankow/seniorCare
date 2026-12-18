@@ -96,6 +96,23 @@ export class PushNotificationsService {
     }
   }
 
+  /** Informe le senior qu'un proche a pris une tâche de l'agenda en charge. */
+  async notifyTaskTaken(userId: string, taskTitle: string, companionName: string) {
+    try {
+      const registrations = await this.repo.find({ where: { userId } });
+      await this.sendToRegistrations(registrations, (token) => ({
+        to: token,
+        title: "Un proche s'en occupe",
+        body: `${companionName} s'occupe de « ${taskTitle} ».`,
+        sound: "default",
+        channelId: "default",
+        data: { type: "task-assigned", route: "/calendar" },
+      }), `prise en charge de la tâche ${taskTitle}`);
+    } catch (error) {
+      this.logger.warn("Impossible d'envoyer la notification de prise en charge d'une tâche.", error instanceof Error ? error.message : undefined);
+    }
+  }
+
   /** Envoie le SOS à tous les jetons actifs des proches liés au senior. */
   async notifyUrgency(familyIds: string[], seniorId: string, alertId: string, seniorName: string) {
     if (familyIds.length === 0) return;

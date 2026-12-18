@@ -21,6 +21,10 @@ function AppNavigation() {
       }),
     });
     const openAlert = (data: Notifications.NotificationContent['data']) => {
+      if (data?.type === 'task-assigned' && user?.role === 'SENIOR') {
+        router.push('/calendar');
+        return;
+      }
       if (data?.type === 'help-request' && user?.role === 'FAMILY') {
         router.push('/requests');
         return;

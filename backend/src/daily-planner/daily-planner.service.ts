@@ -9,6 +9,7 @@ import { Between, In, Repository } from "typeorm";
 import { LinksService } from "../links/links.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { RealtimeEvents } from "../realtime/realtime.events";
+import { PushNotificationsService } from "../push-notifications/push-notifications.service";
 import { CreateDailyItemDto } from "./dto/create-daily-item.dto";
 import { UpdateDailyItemDto } from "./dto/update-daily-item.dto";
 import { DailyItem, DailyItemType } from "./daily-item.entity";
@@ -19,6 +20,7 @@ export class DailyPlannerService {
     @InjectRepository(DailyItem) private readonly items: Repository<DailyItem>,
     private readonly links: LinksService,
     private readonly realtime: RealtimeGateway,
+    private readonly push: PushNotificationsService,
   ) {}
 
   async listForSenior(familyId: string, seniorId: string, from?: string, to?: string) {
@@ -66,7 +68,7 @@ export class DailyPlannerService {
     dto: UpdateDailyItemDto,
   ) {
     await this.links.assertLinked(familyId, seniorId);
-    return this.updateItem(seniorId, itemId, dto);
+    return this.updateItem(seniorId, itemId, dto, undefined, true);
   }
 
   async updateForSenior(seniorId: string, itemId: string, dto: UpdateDailyItemDto) {
@@ -106,6 +108,7 @@ export class DailyPlannerService {
     itemId: string,
     dto: UpdateDailyItemDto,
     existing?: DailyItem,
+    notifyTaskAssignment = false,
   ) {
     const item = existing ?? await this.items.findOneBy({ id: itemId, seniorId });
     if (!item) throw new NotFoundException("Élément du planning introuvable.");
@@ -119,6 +122,11 @@ export class DailyPlannerService {
     if (dto.title !== undefined) item.title = dto.title;
     if (dto.description !== undefined) item.description = dto.description?.trim() || null;
     if (dto.location !== undefined) item.location = dto.location?.trim() || null;
+    const companionName = dto.companionName?.trim() ?? "";
+    const assignedCompanion = notifyTaskAssignment
+      && dto.companionName !== undefined
+      && Boolean(companionName)
+      && companionName !== item.companionName;
     if (dto.companionName !== undefined) item.companionName = dto.companionName?.trim() || null;
     if (dto.specialistName !== undefined) item.specialistName = dto.specialistName?.trim() || null;
     const scheduledAt = dto.scheduledAt ?? item.scheduledAt.toISOString();
@@ -129,6 +137,7 @@ export class DailyPlannerService {
 
     const updated = await this.items.save(item);
     this.notify(seniorId);
+    if (assignedCompanion) void this.push.notifyTaskTaken(seniorId, updated.title, companionName);
     return updated;
   }
 
