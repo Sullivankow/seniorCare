@@ -15,16 +15,18 @@ interface Props {
 }
 
 /**
- * Carte principale « Je vais bien » : verte et rassurante dans tous les états.
- * Le rouge est réservé au SOS ; ne pas avoir encore pointé n'est pas une alerte.
+ * Le rouge rappelle qu'aucun pointage « Je vais bien » n'a été envoyé aujourd'hui.
+ * Après le pointage, la carte repasse au vert jusqu'au prochain jour.
  */
 export function SeniorActionButton({ statusText, doneToday, onPress, loading }: Props) {
     const { colors } = useAppearance();
     const { textScale } = useAccessibility();
     const buttonLabel = doneToday ? 'Envoyer un nouveau signe' : 'Envoyer à ma famille';
+    const cardColor = doneToday ? colors.checkIn : colors.danger;
+    const buttonColor = doneToday ? colors.checkInDeep : colors.danger;
 
     return (
-        <View style={[styles.card, { backgroundColor: colors.checkIn }]}>
+        <View style={[styles.card, { backgroundColor: cardColor }]}>
             <View style={styles.heading}>
                 <View style={styles.iconBox}>
                     <CircleCheck size={30} color={colors.white} strokeWidth={2.2} />
@@ -57,11 +59,11 @@ export function SeniorActionButton({ statusText, doneToday, onPress, loading }: 
                 ]}
             >
                 {loading ? (
-                    <ActivityIndicator color={colors.checkInDeep} />
+                    <ActivityIndicator color={buttonColor} />
                 ) : (
                     <>
-                        <Check size={24} color={colors.checkInDeep} strokeWidth={2.8} />
-                        <AppText color={colors.checkInDeep} style={styles.sendLabel}>
+                        <Check size={24} color={buttonColor} strokeWidth={2.8} />
+                        <AppText color={buttonColor} style={styles.sendLabel}>
                             {buttonLabel}
                         </AppText>
                     </>
