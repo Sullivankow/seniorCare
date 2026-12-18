@@ -12,4 +12,5 @@ export const RealtimeEvents = {
   PHOTO_REACTION_UPDATED: "photo:reaction-updated",
   PHOTO_DELETED: "photo:deleted",
   DAILY_ITEM_UPDATED: "daily-item:updated",
+  HELP_REQUEST_UPDATED: "help-request:updated",
 } as const;

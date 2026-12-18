@@ -17,6 +17,7 @@ type RealtimePayloadByEvent = {
   [RealtimeEvents.PHOTO_REACTION_UPDATED]: unknown;
   [RealtimeEvents.PHOTO_DELETED]: unknown;
   [RealtimeEvents.DAILY_ITEM_UPDATED]: { seniorId: string };
+  [RealtimeEvents.HELP_REQUEST_UPDATED]: { seniorId: string; requestId: string };
 };
 
 type EventName = keyof RealtimePayloadByEvent;

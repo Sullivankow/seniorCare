@@ -48,6 +48,14 @@ export class LinksService {
     return links.map((l) => l.familyId);
   }
 
+  async getFamilyMembersForSenior(seniorId: string) {
+    const ids = await this.getFamilyIdsForSenior(seniorId);
+    const users = await this.users.findByIds(ids);
+    return users.filter((user) => user && user.isActive).map((user) => ({
+      id: user.id, fullName: user.fullName,
+    }));
+  }
+
   /** Combine les comptes familiaux liés et les contacts saisis dans le répertoire. */
   async getContactsForSenior(seniorId: string) {
     const [familyIds, savedContacts] = await Promise.all([

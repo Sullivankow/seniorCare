@@ -34,6 +34,12 @@ export class LinksController {
     return this.links.getContactsForSenior(user.id);
   }
 
+  @Get("me/family-members")
+  @ApiOperation({ summary: "Liste les membres de la famille liés au senior connecté" })
+  familyMembers(@CurrentUser() user: AuthUser) {
+    return this.links.getFamilyMembersForSenior(user.id);
+  }
+
   @Post("me/contacts")
   @ApiOperation({
     summary: "Ajoute un contact au répertoire du senior connecté",

@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
 import { Tabs } from 'expo-router';
-import { CalendarDays, Ellipsis, House, UsersRound } from 'lucide-react-native';
+import { CalendarDays, ClipboardList, Ellipsis, House, UsersRound } from 'lucide-react-native';
 import { FloatingTabs } from '../../../src/components/navigation/FloatingTabs';
-import { familyApi } from '../../../src/api/endpoints';
+import { familyApi, helpRequestsApi } from '../../../src/api/endpoints';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { useAppearance } from '../../../src/context/AppearanceContext';
@@ -11,11 +11,13 @@ import { useAppearance } from '../../../src/context/AppearanceContext';
 export default function FamilyTabsLayout() {
     const { colors } = useAppearance();
     const [urgentCount, setUrgentCount] = useState(0);
+    const [requestCount, setRequestCount] = useState(0);
 
     const loadBadge = useCallback(async () => {
         try {
-            const summaries = await familyApi.listSeniors();
+            const [summaries, requests] = await Promise.all([familyApi.listSeniors(), helpRequestsApi.listForFamily()]);
             setUrgentCount(summaries.filter((s) => s.activeAlert).length);
+            setRequestCount(requests.filter((request) => request.status === 'PENDING').length);
         } catch {
             // Le badge est un repère, jamais un blocage de navigation.
         }
@@ -26,6 +28,7 @@ export default function FamilyTabsLayout() {
         [RealtimeEvents.ALERT_CREATED]: () => { void loadBadge(); },
         [RealtimeEvents.ALERT_RESOLVED]: () => { void loadBadge(); },
         [RealtimeEvents.ALERT_UPDATED]: () => { void loadBadge(); },
+        [RealtimeEvents.HELP_REQUEST_UPDATED]: () => { void loadBadge(); },
     });
 
     return (
@@ -33,6 +36,7 @@ export default function FamilyTabsLayout() {
             <Tabs.Screen name="index" options={{ title: "Aujourd'hui", tabBarIcon: ({ color, size }) => <House color={color} size={size} /> }} />
             <Tabs.Screen name="family" options={{ title: 'Famille', tabBarIcon: ({ color, size }) => <UsersRound color={color} size={size} /> }} />
             <Tabs.Screen name="agenda" options={{ title: 'Agenda', tabBarIcon: ({ color, size }) => <CalendarDays color={color} size={size} /> }} />
+            <Tabs.Screen name="requests" options={{ title: 'Demandes', tabBarIcon: ({ color, size }) => <ClipboardList color={color} size={size} />, tabBarBadge: requestCount > 0 ? requestCount : undefined, tabBarBadgeStyle: { backgroundColor: colors.primary, color: colors.white, fontSize: 11, fontWeight: '700' } }} />
             <Tabs.Screen
                 name="more"
                 options={{

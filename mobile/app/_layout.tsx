@@ -21,6 +21,10 @@ function AppNavigation() {
       }),
     });
     const openAlert = (data: Notifications.NotificationContent['data']) => {
+      if (data?.type === 'help-request' && user?.role === 'FAMILY') {
+        router.push('/requests');
+        return;
+      }
       if (data?.type !== 'family-alert' || user?.role !== 'FAMILY') return;
       const seniorId = typeof data.seniorId === 'string' ? data.seniorId : null;
       const alertId = typeof data.alertId === 'string' ? data.alertId : null;

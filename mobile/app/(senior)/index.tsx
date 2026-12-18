@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
-import { CalendarDays, ChevronRight, Heart, Images, Mic, Phone } from 'lucide-react-native';
+import { CalendarDays, ChevronRight, Heart, Images, Mic, Phone, HandHelping } from 'lucide-react-native';
 import { Screen, AppText, ErrorText } from '../../src/components/ui';
 import { SosButton } from '../../src/features/senior/SosButton';
 import { SeniorActionButton } from '../../src/features/senior/SeniorActionButton';
@@ -21,6 +21,7 @@ import { getErrorMessage } from '../../src/utils/errorMessage';
 import { syncCheckInReminders } from '../../src/services/checkInReminder';
 import { getSosCoordinates } from '../../src/services/sosLocation';
 import { usePhotoNotifications } from '../../src/features/photos/PhotoNotificationContext';
+import { HelpRequestSheet } from '../../src/features/senior/HelpRequestSheet';
 
 /** Tableau de bord senior : une action principale évidente, le reste en tuiles calmes. */
 export default function SeniorHome() {
@@ -37,6 +38,7 @@ export default function SeniorHome() {
   const [loadError, setLoadError] = useState<string | null>(null);
   const [voiceRecorderVisible, setVoiceRecorderVisible] = useState(false);
   const [callContactPickerVisible, setCallContactPickerVisible] = useState(false);
+  const [helpRequestVisible, setHelpRequestVisible] = useState(false);
 
   // Réévalue le pointage du jour même si l'écran reste ouvert au passage à minuit.
   useEffect(() => {
@@ -146,6 +148,11 @@ export default function SeniorHome() {
       onPress: () => router.push('/calendar'),
       badgeCount: 0,
     },
+    {
+      key: 'help', title: 'Demander de l’aide', subtitle: 'Courses, trajet, ménage…',
+      icon: <HandHelping size={26} color={colors.accentTeal} strokeWidth={2.2} />,
+      iconBackground: colors.accentTealSoft, onPress: () => setHelpRequestVisible(true), badgeCount: 0,
+    },
   ];
 
   return (
@@ -233,6 +240,7 @@ export default function SeniorHome() {
         visible={callContactPickerVisible}
         onClose={() => setCallContactPickerVisible(false)}
       />
+      <HelpRequestSheet visible={helpRequestVisible} onClose={() => setHelpRequestVisible(false)} />
     </>
   );
 }

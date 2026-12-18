@@ -114,6 +114,15 @@ export const directoryApi = {
     request<{ deleted: boolean }>("DELETE", `/links/me/contacts/${id}`),
 };
 
+export type HelpRequestCategory = 'GROCERIES' | 'TRANSPORT' | 'HOUSEKEEPING' | 'PHARMACY' | 'APPOINTMENT' | 'COMPANIONSHIP' | 'OTHER';
+export interface HelpRequest { id: string; seniorId: string; familyId: string; category: HelpRequestCategory; title: string; message: string | null; status: 'PENDING' | 'ACCEPTED' | 'DECLINED'; scheduledAt: string | null; createdAt: string; seniorName: string; }
+export const helpRequestsApi = {
+  familyMembers: () => request<{ id: string; fullName: string }[]>('GET', '/links/me/family-members'),
+  create: (familyId: string, category: HelpRequestCategory, message?: string) => request<HelpRequest>('POST', '/senior/help-requests', { familyId, category, message }),
+  listForFamily: () => request<HelpRequest[]>('GET', '/family/help-requests'),
+  resolve: (id: string, action: 'ACCEPT' | 'DECLINE', scheduledAt?: string) => request<HelpRequest>('PATCH', `/family/help-requests/${id}`, { action, scheduledAt }),
+};
+
 export const voiceMessagesApi = {
   upload: (
     file: { uri: string; name: string; type: string },

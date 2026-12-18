@@ -84,6 +84,18 @@ export class PushNotificationsService {
     }
   }
 
+  async notifyHelpRequest(userId: string, seniorId: string, requestId: string, seniorName: string, title: string) {
+    try {
+      const registrations = await this.repo.find({ where: { userId } });
+      await this.sendToRegistrations(registrations, (token) => ({
+        to: token, title: "Nouvelle demande d'aide", body: `${seniorName} : ${title.toLowerCase()}.`,
+        sound: "default", channelId: "default", data: { type: "help-request", seniorId, requestId, route: "/requests" },
+      }), `demande d'aide ${requestId}`);
+    } catch (error) {
+      this.logger.warn(`Impossible d'envoyer la notification de demande ${requestId}.`, error instanceof Error ? error.message : undefined);
+    }
+  }
+
   /** Envoie le SOS à tous les jetons actifs des proches liés au senior. */
   async notifyUrgency(familyIds: string[], seniorId: string, alertId: string, seniorName: string) {
     if (familyIds.length === 0) return;
