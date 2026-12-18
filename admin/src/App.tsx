@@ -12,6 +12,7 @@ const AlertsPage = lazy(() => import("./pages/AlertsPage").then((module) => ({ d
 const HealthPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.HealthPage })));
 const AuditPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.AuditPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
+const FutureAdminPage = lazy(() => import("./pages/FutureAdminPage").then((module) => ({ default: module.FutureAdminPage })));
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -136,6 +137,8 @@ export default function App() {
     {loading ? <div className="panel py-16 text-center text-sm text-muted">Chargement des données…</div> : <Suspense fallback={<div className="panel py-16 text-center text-sm text-muted">Chargement de l’écran…</div>}>
       {screen === "overview" && <DashboardPage users={data.users} tickets={data.tickets} alerts={data.alerts} activity={data.activity} metrics={data.metrics} health={health} refreshing={refreshingDashboard} refresh={refreshDashboard} adminName={adminApi.getAdminName()} setScreen={setScreen} selectTicket={(id) => { setFocusedTicketId(id); setScreen("support"); }} />}
       {screen === "users" && <UsersPage />}
+      {screen === "revenue" && <FutureAdminPage section="revenue" />}
+      {screen === "collaborators" && <FutureAdminPage section="collaborators" />}
       {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
       {screen === "health" && <HealthPage health={health} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}

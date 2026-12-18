@@ -1,6 +1,8 @@
 export type Screen =
   | "overview"
   | "users"
+  | "revenue"
+  | "collaborators"
   | "support"
   | "alerts"
   | "health"

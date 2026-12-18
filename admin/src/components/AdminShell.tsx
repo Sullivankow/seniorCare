@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Activity, Bell, ChevronDown, ClipboardList, HeartPulse, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { Activity, Bell, BriefcaseBusiness, ChartColumnIncreasing, ChevronDown, ClipboardList, HeartPulse, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Screen } from "../types";
 import { Initials } from "./ui";
@@ -7,6 +7,8 @@ import { Initials } from "./ui";
 const navigation: { id: Screen; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Vue d'ensemble", icon: LayoutDashboard },
   { id: "users", label: "Utilisateurs", icon: Users },
+  { id: "revenue", label: "Revenus", icon: ChartColumnIncreasing },
+  { id: "collaborators", label: "Collaborateurs", icon: BriefcaseBusiness },
   { id: "support", label: "Support & bugs", icon: ClipboardList },
   { id: "alerts", label: "Alertes", icon: Bell },
   { id: "health", label: "Santé du service", icon: HeartPulse },
