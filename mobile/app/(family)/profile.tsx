@@ -1,6 +1,7 @@
 import React from 'react';
-import { Screen } from '../../src/components/ui';
+import { AppText, Screen } from '../../src/components/ui';
 import { useAuth } from '../../src/context/AuthContext';
+import { useAppearance } from '../../src/context/AppearanceContext';
 import { ProfileDetailsForm } from '../../src/features/profile/ProfileDetailsForm';
 import { ProfilePhotoEditor } from '../../src/features/profile/ProfilePhotoEditor';
 import { PasswordChangeForm } from '../../src/features/profile/PasswordChangeForm';
@@ -8,13 +9,16 @@ import { AccountDeletionForm } from '../../src/features/profile/AccountDeletionF
 
 export default function FamilyProfileScreen() {
     const { user, updateUser } = useAuth();
+    const { colors } = useAppearance();
 
     return (
-        <Screen>
+        <Screen reserveTabBarSpace>
+            <AppText variant="huge">Mon profil</AppText>
+            <AppText color={colors.inkSoft}>Vos informations personnelles et les réglages de votre compte.</AppText>
             {user && (
                 <>
                     <ProfilePhotoEditor user={user} onUpdated={updateUser} />
-                    <ProfileDetailsForm user={user} onUpdated={updateUser} />
+                    <ProfileDetailsForm user={user} onUpdated={updateUser} profileCard />
                     <PasswordChangeForm />
                 </>
             )}
