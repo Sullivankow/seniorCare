@@ -245,6 +245,8 @@ export const familyApi = {
   listSeniors: () => request<SeniorSummary[]>("GET", "/family/seniors"),
   circleMembers: (seniorId: string) =>
     request<CircleMember[]>("GET", `/family/seniors/${seniorId}/members`),
+  circleInvitation: (seniorId: string) =>
+    request<{ inviteCode: string; inviteCodeExpiresAt: string }>("GET", `/family/seniors/${seniorId}/invitation`),
   seniorPhotoUrl: (seniorId: string, updatedAt?: string | null) => {
     const url = `${API_URL}/family/seniors/${seniorId}/photo`;
     return updatedAt ? `${url}?v=${encodeURIComponent(updatedAt)}` : url;

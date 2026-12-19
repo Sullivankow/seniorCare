@@ -139,6 +139,12 @@ export class FamilyService {
     }));
   }
 
+  /** A linked family member may share the senior's existing, expiring invite code. */
+  async getCircleInvitation(familyId: string, seniorId: string) {
+    await this.links.assertLinked(familyId, seniorId);
+    return this.users.getOrCreateInviteCode(seniorId);
+  }
+
   /** Photo du senior, servie uniquement aux proches liés. */
   async openSeniorPhoto(familyId: string, seniorId: string) {
     await this.links.assertLinked(familyId, seniorId);

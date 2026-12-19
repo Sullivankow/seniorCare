@@ -108,7 +108,7 @@ Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-res
 
 Le mot de passe n'est jamais conservé par l'application. Seul le jeton de session révocable est stocké dans `SecureStore` sur iOS et Android. Les anciens mots de passe mémorisés par une version précédente sont supprimés au démarrage. Le mot de passe peut être affiché temporairement pendant sa saisie avec l’icône œil. Les nouveaux mots de passe doivent contenir au moins 12 caractères. Après un changement de mot de passe, la session courante est fermée; un changement ou une réinitialisation invalide les autres jetons déjà émis.
 
-Les codes d'invitation sont valides 7 jours; le senior peut les renouveler depuis son profil. Le renouvellement remplace le code, sans modifier les liens déjà établis. Depuis le répertoire, le senior peut retirer un proche : ses prochains appels API sont refusés et ses appareils sont aussitôt retirés du flux temps réel.
+Les codes d'invitation sont valides 7 jours; le senior peut les renouveler depuis son profil. Un proche déjà relié peut aussi partager le code depuis **Famille → Le cercle de… → Inviter un autre aidant**. Si le code a expiré, l'API en crée un nouveau; les liens déjà établis restent actifs. La personne invitée doit créer son propre compte Famille puis saisir le code via **Plus → Ajouter un proche**. Le code donne accès aux données partagées du senior : ne le transmettre qu'à une personne de confiance. Depuis son répertoire, le senior peut retirer un proche; ses prochains appels API sont refusés et son appareil est aussitôt retiré du flux temps réel.
 
 Les tentatives de connexion (5 par 15 minutes), d'inscription (5 par heure), de récupération de mot de passe (3 par 15 minutes), de validation d'un lien de réinitialisation (5 par 15 minutes) et de saisie d'un code (5 par 15 minutes) sont limitées par adresse IP. Les compteurs sont conservés dans PostgreSQL et partagés entre les instances du backend.
 
@@ -184,10 +184,11 @@ Dans **Paramètres → Accessibilité**, le senior peut choisir une taille de te
 
 1. Sur un premier appareil (ou l'émulateur) : **créer un compte « senior »** → un **code à 6 caractères** s'affiche.
 2. Sur un second appareil : **créer un compte « proche »** → « Ajouter un proche » → saisir le code.
-3. Le senior appuie sur **Je vais bien** : la carte du proche passe au vert **instantanément**.
-4. Le senior **maintient URGENCE** 1,5 s : le proche reçoit une pop-up et la carte passe au rouge. Le proche peut « Marquer comme traitée ».
-5. L'urgence clôturée apparaît dans **Plus → Urgences passées**; le proche peut la supprimer après confirmation.
-6. Dans **Aujourd'hui**, ouvrir **Historique** depuis les actions rapides pour parcourir, sélectionner puis supprimer un ou plusieurs pointages.
+3. Depuis **Famille → Le cercle de…**, le proche déjà relié touche **Inviter un autre aidant** et partage le code. Le nouvel aidant crée son propre compte et le saisit dans **Plus → Ajouter un proche**.
+4. Le senior appuie sur **Je vais bien** : la carte du proche passe au vert **instantanément**.
+5. Le senior **maintient URGENCE** 1,5 s : le proche reçoit une pop-up et la carte passe au rouge. Le proche peut « Marquer comme traitée ».
+6. L'urgence clôturée apparaît dans **Plus → Urgences passées**; le proche peut la supprimer après confirmation.
+7. Dans **Aujourd'hui**, ouvrir **Historique** depuis les actions rapides pour parcourir, sélectionner puis supprimer un ou plusieurs pointages.
 
 Au déclenchement du SOS, l’application demande l’autorisation de localisation au premier plan. Si elle est accordée et qu’une position est disponible sous 8 secondes, ses coordonnées sont jointes à l’alerte et les proches peuvent ouvrir la carte depuis le tableau de bord ou l’historique. En cas de refus, d’indisponibilité du GPS ou de délai dépassé, l’alerte est tout de même envoyée sans position. Aucune localisation n’est demandée au lancement ni suivie en arrière-plan. Après modification de la configuration du plugin, reconstruisez les applications natives de production ou de développement.
 

@@ -1,8 +1,8 @@
 import React, { useCallback, useState } from 'react';
-import { Pressable, RefreshControl, StyleSheet, View } from 'react-native';
+import { Pressable, RefreshControl, Share, StyleSheet, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Heart, Phone } from 'lucide-react-native';
-import { AppText, Button, Card, Screen } from '../../../src/components/ui';
+import { AppText, Button, Card, ErrorText, Screen } from '../../../src/components/ui';
 import { familyApi, familyPhotosApi, voiceMessagesApi } from '../../../src/api/endpoints';
 import { CircleMember, FamilyPhoto, SeniorSummary, VoiceMessage } from '../../../src/types';
 import { useAppearance } from '../../../src/context/AppearanceContext';
@@ -28,6 +28,10 @@ export default function FamilyTab() {
     const [voices, setVoices] = useState<VoiceMessage[]>([]);
     const [members, setMembers] = useState<CircleMember[]>([]);
     const [composerOpen, setComposerOpen] = useState(false);
+    const [invitationOpen, setInvitationOpen] = useState(false);
+    const [invitation, setInvitation] = useState<{ inviteCode: string; inviteCodeExpiresAt: string } | null>(null);
+    const [invitationLoading, setInvitationLoading] = useState(false);
+    const [invitationError, setInvitationError] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
 
@@ -81,6 +85,32 @@ export default function FamilyTab() {
     const daysSincePhoto = lastPhoto
         ? Math.floor((Date.now() - new Date(lastPhoto.createdAt).getTime()) / 86_400_000)
         : null;
+
+    const openInvitation = async () => {
+        if (!selected) return;
+        setInvitationOpen(true);
+        setInvitationLoading(true);
+        setInvitationError(null);
+        try {
+            setInvitation(await familyApi.circleInvitation(selected.senior.id));
+        } catch (invitationRequestError: unknown) {
+            setInvitationError(getErrorMessage(invitationRequestError));
+        } finally {
+            setInvitationLoading(false);
+        }
+    };
+
+    const shareInvitation = async () => {
+        if (!selected || !invitation) return;
+        try {
+            await Share.share({
+                title: `Rejoindre le cercle de ${firstName(selected.senior.fullName)}`,
+                message: `Rejoignez le cercle familial de ${selected.senior.fullName} sur SeniorCare.\n\n1. Créez un compte en choisissant « Je suis un proche ».\n2. Dans Plus, choisissez « Ajouter un proche » et saisissez ce code : ${invitation.inviteCode}\n\nCe code expire le ${new Date(invitation.inviteCodeExpiresAt).toLocaleDateString('fr-FR')}. Il donne accès aux informations partagées avec le cercle familial. Partagez-le uniquement avec une personne de confiance.`,
+            });
+        } catch (shareError: unknown) {
+            setInvitationError(getErrorMessage(shareError));
+        }
+    };
 
     return (
         <Screen
@@ -212,7 +242,29 @@ export default function FamilyTab() {
                             Ce que la famille peut voir : pointages, alertes, agenda partagé, photos et vocaux.
                             La position n'est partagée qu'au moment d'un SOS.
                         </AppText>
+                        <Button label="Inviter un autre aidant" variant="ghost" onPress={() => void openInvitation()} />
                     </Card>
+
+                    <FormSheet visible={invitationOpen} title="Inviter un aidant" onClose={() => setInvitationOpen(false)}>
+                        <AppText color={colors.inkSoft}>
+                            Partagez le code avec une personne de confiance. Elle devra créer son propre compte et saisir le code dans « Plus → Ajouter un proche ».
+                        </AppText>
+                        {invitationLoading ? <AppText color={colors.inkSoft}>Préparation du code…</AppText> : null}
+                        {invitation ? (
+                            <Card style={styles.invitationCard}>
+                                <AppText variant="small" color={colors.inkSoft}>Code d’invitation</AppText>
+                                <AppText variant="huge" center style={styles.invitationCode}>{invitation.inviteCode}</AppText>
+                                <AppText variant="small" color={colors.inkSoft} center>
+                                    Valable jusqu’au {new Date(invitation.inviteCodeExpiresAt).toLocaleDateString('fr-FR')}.
+                                </AppText>
+                                <Button label="Partager le code" onPress={() => void shareInvitation()} />
+                            </Card>
+                        ) : null}
+                        <ErrorText message={invitationError} />
+                        <AppText variant="small" color={colors.inkSoft}>
+                            Le senior peut retirer l’accès d’un proche à tout moment depuis son répertoire.
+                        </AppText>
+                    </FormSheet>
 
                     <FormSheet visible={composerOpen} title="Envoyer un souvenir" onClose={() => setComposerOpen(false)}>
                         <FamilyPhotoComposer
@@ -238,6 +290,8 @@ const styles = StyleSheet.create({
     photoWrap: { overflow: 'hidden' },
     photoDetails: { gap: 4, padding: 16 },
     circleCard: { gap: spacing.md },
+    invitationCard: { gap: spacing.sm, alignItems: 'stretch' },
+    invitationCode: { letterSpacing: 5, fontVariant: ['tabular-nums'] },
     memberRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52 },
     memberAvatar: { width: 44, height: 44, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
     memberInitials: { fontSize: 15, fontWeight: '700' },

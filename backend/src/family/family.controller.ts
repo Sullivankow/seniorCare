@@ -72,6 +72,15 @@ export class FamilyController {
     return this.family.getCircleMembers(user.id, seniorId);
   }
 
+  @Get("seniors/:seniorId/invitation")
+  @ApiOperation({ summary: "Code à partager pour inviter un proche dans le cercle familial" })
+  invitation(
+    @CurrentUser() user: AuthUser,
+    @Param("seniorId", ParseUUIDPipe) seniorId: string,
+  ) {
+    return this.family.getCircleInvitation(user.id, seniorId);
+  }
+
   @Get("seniors/:seniorId/photo")
   @ApiOperation({ summary: "Photo d'un proche suivi (proches liés uniquement)" })
   async seniorPhoto(

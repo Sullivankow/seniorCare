@@ -385,6 +385,18 @@ export class UsersService {
     return { inviteCode: user.inviteCode, inviteCodeExpiresAt: user.inviteCodeExpiresAt };
   }
 
+  /** Returns the current invite code, renewing it only when it has expired. */
+  async getOrCreateInviteCode(id: string) {
+    const user = await this.requireUser(id);
+    if (user.role !== Role.SENIOR) throw new NotFoundException("Compte senior introuvable.");
+    if (!user.inviteCode || !user.inviteCodeExpiresAt || user.inviteCodeExpiresAt <= new Date()) {
+      user.inviteCode = await this.generateUniqueInviteCode();
+      user.inviteCodeExpiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      await this.repo.save(user);
+    }
+    return { inviteCode: user.inviteCode, inviteCodeExpiresAt: user.inviteCodeExpiresAt };
+  }
+
   findByEmail(email: string) {
     return this.repo.findOne({ where: { email: email.toLowerCase() } });
   }
