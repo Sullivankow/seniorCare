@@ -2,11 +2,13 @@ import React, { useEffect, useRef } from 'react';
 import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
+import { AppState } from 'react-native';
 import { AuthProvider } from '../src/context/AuthContext';
 import { useAuth } from '../src/context/AuthContext';
 import { AppearanceProvider, useAppearance } from '../src/context/AppearanceContext';
 import { AccessibilityProvider } from '../src/context/AccessibilityContext';
 import { setPremiumAccessRequiredHandler } from '../src/api/client';
+import { syncMedicationReminders } from '../src/services/medicationReminders';
 
 function AppNavigation() {
   const { mode } = useAppearance();
@@ -39,6 +41,10 @@ function AppNavigation() {
         router.push('/calendar');
         return;
       }
+      if (data?.type === 'medication-reminder' && user?.role === 'SENIOR') {
+        router.push('/(senior)/medications');
+        return;
+      }
       if (data?.type === 'help-request' && user?.role === 'FAMILY') {
         router.push('/requests');
         return;
@@ -57,6 +63,15 @@ function AppNavigation() {
     });
     return () => response.remove();
   }, [user?.role]);
+  useEffect(() => {
+    if (user?.role !== 'SENIOR' || !user?.id) return;
+    const userId = user.id;
+    void syncMedicationReminders(userId).catch(() => undefined);
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void syncMedicationReminders(userId).catch(() => undefined);
+    });
+    return () => subscription.remove();
+  }, [user?.id, user?.role]);
   return (
     <>
       <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />

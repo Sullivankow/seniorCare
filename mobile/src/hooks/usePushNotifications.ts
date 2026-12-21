@@ -88,6 +88,11 @@ export function usePushNotifications(deniedMessage: string) {
     }
   }, [deniedMessage, userId]);
 
+  const openSystemSettings = useCallback(async () => {
+    try { await Linking.openSettings(); }
+    catch (settingsError: unknown) { setError(getErrorMessage(settingsError)); }
+  }, []);
+
   return {
     enabled,
     error,
@@ -96,5 +101,6 @@ export function usePushNotifications(deniedMessage: string) {
     permission,
     permissionLabel: permissionLabels[permission],
     changeEnabled,
+    openSystemSettings,
   };
 }

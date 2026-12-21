@@ -1,14 +1,15 @@
-import { Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Repository } from "typeorm";
+import { Between, Repository } from "typeorm";
 import { LinksService } from "../links/links.service";
 import { CreateMedicationDto } from "./dto/create-medication.dto";
-import { Medication } from "./medication.entity";
+import { Medication, MedicationIntake } from "./medication.entity";
 
 @Injectable()
 export class MedicationsService {
   constructor(
     @InjectRepository(Medication) private readonly medications: Repository<Medication>,
+    @InjectRepository(MedicationIntake) private readonly intakes: Repository<MedicationIntake>,
     private readonly links: LinksService,
   ) {}
 
@@ -43,4 +44,34 @@ export class MedicationsService {
     if (!result.affected) throw new NotFoundException("Médicament introuvable.");
     return { deleted: true };
   }
+
+  /** Le senior ne voit que son planning et les confirmations du jour courant. */
+  async listForSenior(seniorId: string, date: string, throughDate = date) {
+    const from = new Date(`${date}T00:00:00.000Z`);
+    const through = new Date(`${throughDate}T00:00:00.000Z`);
+    if (!isValidDateKey(date, from) || !isValidDateKey(throughDate, through) || through < from || through.getTime() - from.getTime() > 31 * 86400000) {
+      throw new BadRequestException("Période de consultation invalide.");
+    }
+    const [medications, intakes] = await Promise.all([
+      this.medications.find({ where: { seniorId }, order: { name: "ASC" } }),
+      this.intakes.find({ where: { seniorId, scheduledDate: Between(date, throughDate) } }),
+    ]);
+    return { medications, taken: intakes.map(({ medicationId, scheduledDate, scheduledTime, takenAt }) => ({ medicationId, scheduledDate, scheduledTime, takenAt })) };
+  }
+
+  /** Unique DB constraint rend le bouton sûr aux doubles appuis et aux retries réseau. */
+  async markTaken(seniorId: string, medicationId: string, date: string, time: string) {
+    if (!isValidDateKey(date, new Date(`${date}T00:00:00.000Z`)) || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time)) {
+      throw new BadRequestException("Date ou horaire de prise invalide.");
+    }
+    const medication = await this.medications.findOneBy({ id: medicationId, seniorId });
+    if (!medication) throw new NotFoundException("Médicament introuvable.");
+    if (!medication.times.includes(time)) throw new BadRequestException("Cet horaire ne fait pas partie du traitement.");
+    await this.intakes.upsert({ seniorId, medicationId, scheduledDate: date, scheduledTime: time }, ["medicationId", "scheduledDate", "scheduledTime"]);
+    return { taken: true, medicationId, scheduledDate: date, scheduledTime: time };
+  }
+}
+
+function isValidDateKey(value: string, parsed: Date) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }

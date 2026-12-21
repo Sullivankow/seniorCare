@@ -13,3 +13,15 @@ export class Medication {
   @Column({ type: "varchar", length: 500, nullable: true }) instructions: string | null;
   @CreateDateColumn({ type: "timestamptz" }) createdAt: Date;
 }
+
+/** Confirmation idempotente d'une prise planifiée sur un jour local. */
+@Entity("medication_intakes")
+@Index("UQ_medication_intakes_dose", ["medicationId", "scheduledDate", "scheduledTime"], { unique: true })
+export class MedicationIntake {
+  @PrimaryGeneratedColumn("uuid") id: string;
+  @Column("uuid") seniorId: string;
+  @Column("uuid") medicationId: string;
+  @Column({ type: "date" }) scheduledDate: string;
+  @Column({ type: "varchar", length: 5 }) scheduledTime: string;
+  @CreateDateColumn({ type: "timestamptz" }) takenAt: Date;
+}

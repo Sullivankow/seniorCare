@@ -68,7 +68,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
         setLoading(false);
       }
     })();
-  }, []);
+  }, [storeSessionUser]);
 
   useEffect(() => {
     const userId = user?.id;
@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   }, [loading, token, user?.id]);
 
   useEffect(() => {
-    if (!user || !token) return;
+    if (!user?.id || !token) return;
     const refreshEntitlements = () => {
       void userApi.me()
         .then((currentUser) => storeSessionUser(token, currentUser))

@@ -25,6 +25,7 @@ function SeniorTabs() {
       <Tabs.Screen name="directory" options={{ title: 'Contacts', tabBarIcon: ({ color, size }) => <ContactRound color={color} size={size} /> }} />
       <Tabs.Screen name="settings" options={{ title: 'Réglages', tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
       <Tabs.Screen name="profile" options={{ title: 'Mon profil', tabBarButton: () => null, tabBarItemStyle: { display: 'none' } }} />
+      <Tabs.Screen name="medications" options={{ title: 'Mes médicaments', href: null }} />
     </FloatingTabs>
   );
 }

@@ -1,14 +1,18 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { router } from 'expo-router';
 import { FileText, Info, Scale, ShieldCheck } from 'lucide-react-native';
-import { AppText, Card, ErrorText, Screen } from '../../src/components/ui';
+import { AppText, Button, Card, ErrorText, Screen } from '../../src/components/ui';
+import { pushNotificationsApi } from '../../src/api/endpoints';
+import { useAuth } from '../../src/context/AuthContext';
+import { getErrorMessage } from '../../src/utils/errorMessage';
 import { useAccessibility, TextSize } from '../../src/context/AccessibilityContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import {
     usePushNotifications,
 } from '../../src/hooks/usePushNotifications';
 import { SettingsNavigationSection } from '../../src/features/settings/SettingsNavigationSection';
+import { DevicePermissionsSection } from '../../src/features/settings/DevicePermissionsSection';
 
 const securityPages = [
     {
@@ -36,7 +40,34 @@ const textSizeOptions: { value: TextSize; label: string }[] = [
 export default function FamilySettingsScreen() {
     const { mode, setMode, colors } = useAppearance();
     const { textSize, setTextSize } = useAccessibility();
-    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les nouvelles photos et alertes d’urgence.');
+    const { user } = useAuth();
+    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les alertes SOS et les demandes d’aide activées.');
+    const [familyPreferences, setFamilyPreferences] = useState({ urgencyEnabled: true, helpRequestsEnabled: true });
+    const [preferenceLoading, setPreferenceLoading] = useState(false);
+    const [preferenceError, setPreferenceError] = useState<string | null>(null);
+    const [preferencesReady, setPreferencesReady] = useState(false);
+    const pushActive = pushNotifications.enabled && pushNotifications.permission === 'granted';
+
+    useEffect(() => {
+        if (user?.role !== 'FAMILY') return;
+        let current = true;
+        void pushNotificationsApi.familyPreferences()
+            .then((preferences) => {
+                if (!current) return;
+                setFamilyPreferences(preferences);
+                setPreferencesReady(true);
+            })
+            .catch((error: unknown) => { if (current) setPreferenceError(getErrorMessage(error)); });
+        return () => { current = false; };
+    }, [user?.id, user?.role]);
+
+    const updateFamilyPreference = async (key: 'urgencyEnabled' | 'helpRequestsEnabled', enabled: boolean) => {
+        setPreferenceLoading(true);
+        setPreferenceError(null);
+        try { setFamilyPreferences(await pushNotificationsApi.updateFamilyPreferences({ [key]: enabled })); }
+        catch (error: unknown) { setPreferenceError(getErrorMessage(error)); }
+        finally { setPreferenceLoading(false); }
+    };
 
     return (
         <Screen>
@@ -85,11 +116,11 @@ export default function FamilySettingsScreen() {
                     <AppText variant="title">Notifications</AppText>
                     <View style={styles.settingRow}>
                         <View style={styles.notificationCopy}>
-                            <AppText style={styles.settingLabel}>Alertes et nouvelles photos</AppText>
+                            <AppText style={styles.settingLabel}>Notifications push</AppText>
                             <AppText variant="small" color={colors.inkSoft}>{pushNotifications.permissionLabel}</AppText>
                         </View>
                         <Switch
-                            accessibilityLabel="Recevoir les alertes et nouvelles photos"
+                            accessibilityLabel="Activer les notifications push sur cet appareil"
                             value={pushNotifications.enabled && pushNotifications.permission === 'granted'}
                             onValueChange={(enabled) => void pushNotifications.changeEnabled(enabled)}
                             disabled={pushNotifications.loading || pushNotifications.permission === 'loading' || pushNotifications.permission === 'unsupported' || !pushNotifications.hasUser}
@@ -98,8 +129,36 @@ export default function FamilySettingsScreen() {
                         />
                     </View>
                     <ErrorText message={pushNotifications.error} />
+                    {(pushNotifications.permission === 'denied' || pushNotifications.permission === 'blocked') && (
+                        <Button label="Ouvrir les réglages des notifications" variant="ghost" size="compact" onPress={() => { void pushNotifications.openSystemSettings(); }} />
+                    )}
+                    <View style={[styles.category, { borderTopColor: colors.line }]}>
+                        {!preferencesReady && !preferenceError && (
+                            <AppText variant="small" color={colors.inkSoft}>Chargement de vos préférences…</AppText>
+                        )}
+                        {preferencesReady && !pushActive && (
+                            <AppText variant="small" color={colors.inkSoft}>Activez les notifications push ci-dessus pour recevoir ces alertes.</AppText>
+                        )}
+                        <View style={styles.settingRow}>
+                            <AppText style={styles.settingLabel}>Alertes d’urgence (SOS)</AppText>
+                            <Switch accessibilityLabel="Recevoir les alertes d’urgence SOS" value={familyPreferences.urgencyEnabled}
+                                onValueChange={(enabled) => { void updateFamilyPreference('urgencyEnabled', enabled); }}
+                                disabled={!preferencesReady || preferenceLoading || !pushActive}
+                                trackColor={{ false: colors.line, true: colors.primary }} thumbColor={colors.surface} />
+                        </View>
+                        <View style={styles.settingRow}>
+                            <AppText style={styles.settingLabel}>Demandes d’aide</AppText>
+                            <Switch accessibilityLabel="Recevoir les demandes d’aide" value={familyPreferences.helpRequestsEnabled}
+                                onValueChange={(enabled) => { void updateFamilyPreference('helpRequestsEnabled', enabled); }}
+                                disabled={!preferencesReady || preferenceLoading || !pushActive}
+                                trackColor={{ false: colors.line, true: colors.primary }} thumbColor={colors.surface} />
+                        </View>
+                    </View>
+                    <ErrorText message={preferenceError} />
                 </Card>
             )}
+
+            <DevicePermissionsSection role="FAMILY" />
 
             <SettingsNavigationSection
                 title="Sécurité"
@@ -128,6 +187,7 @@ const styles = StyleSheet.create({
     settingRow: { minHeight: 48, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 16 },
     settingLabel: { flex: 1 },
     notificationCopy: { flex: 1, gap: 4 },
+    category: { borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 8, gap: 4 },
     textSizeOptions: { flexDirection: 'row', gap: 8 },
     textSizeOption: { flex: 1, minHeight: 52, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderRadius: 999, paddingHorizontal: 4 },
     pressed: { opacity: 0.75 },

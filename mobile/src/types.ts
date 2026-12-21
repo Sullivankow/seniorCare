@@ -49,6 +49,10 @@ export interface Medication {
   instructions: string | null;
   createdAt: string;
 }
+export interface SeniorMedicationPlan {
+  medications: Medication[];
+  taken: { medicationId: string; scheduledDate: string; scheduledTime: string; takenAt: string }[];
+}
 
 /** Coordonnées des professionnels de santé partagées avec la famille liée. */
 export interface Specialist {

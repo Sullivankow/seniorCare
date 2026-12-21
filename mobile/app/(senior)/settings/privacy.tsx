@@ -12,7 +12,7 @@ const sections = [
     },
     {
         title: 'Données collectées',
-        body: 'Compte : nom, adresse e-mail, rôle, identifiant, code d’invitation et empreinte du mot de passe. Suivi : statut et date des pointages, notes libres, statut, message et dates des alertes. Relations et contacts : liens entre comptes, noms, numéros de téléphone et e-mails des contacts saisis. Échanges : photos, messages vocaux, légendes, dates associées, identité de l’expéditeur, durée et métadonnées techniques des fichiers. Le rappel est enregistré sur l’appareil. L’application ne demande pas actuellement la position GPS lors d’un SOS.',
+        body: 'Compte : nom, adresse e-mail, rôle, identifiant, code d’invitation et empreinte du mot de passe. Suivi : statut et date des pointages, notes libres, statut, message et dates des alertes. Relations et contacts : liens entre comptes, noms, numéros de téléphone et e-mails des contacts saisis. Échanges : photos, messages vocaux, légendes, dates associées, identité de l’expéditeur, durée et métadonnées techniques des fichiers. Traitements : médicaments, doses, horaires et confirmations de prise. Le rappel de pointage et les rappels de médicaments sont enregistrés sur l’appareil. Lors du déclenchement d’un SOS, l’application peut demander l’accès à la position au premier plan; si vous l’autorisez et que le téléphone fournit une position, les coordonnées sont jointes à l’alerte et visibles par les proches liés. La position n’est pas suivie en continu.',
     },
     {
         title: 'Destinataires et prestataires',

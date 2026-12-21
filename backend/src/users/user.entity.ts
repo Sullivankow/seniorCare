@@ -46,6 +46,13 @@ export class User {
   @Column({ type: "boolean", default: true })
   isActive: boolean;
 
+  /** Préférences de notification par catégorie pour les comptes famille. */
+  @Column({ type: "boolean", default: true })
+  familyUrgencyNotificationsEnabled: boolean;
+
+  @Column({ type: "boolean", default: true })
+  familyHelpRequestNotificationsEnabled: boolean;
+
   /** Bêta accordée individuellement par l'administration; ne s'étend pas aux comptes liés. */
   @Column({ type: "boolean", default: false })
   isBetaTester: boolean;

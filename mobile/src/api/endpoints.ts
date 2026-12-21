@@ -11,6 +11,7 @@ import {
   DailyItem,
   DailyItemType,
   Medication,
+  SeniorMedicationPlan,
   Specialist,
   HealthProfile,
   FamilyPhoto,
@@ -51,6 +52,9 @@ export const pushNotificationsApi = {
     request<{ registered: boolean }>("POST", "/push-tokens/me", { token }),
   unregisterToken: (token: string) =>
     request<{ unregistered: boolean }>("DELETE", "/push-tokens/me", { token }),
+  familyPreferences: () => request<{ urgencyEnabled: boolean; helpRequestsEnabled: boolean }>("GET", "/push-tokens/me/family-preferences"),
+  updateFamilyPreferences: (preferences: Partial<{ urgencyEnabled: boolean; helpRequestsEnabled: boolean }>) =>
+    request<{ urgencyEnabled: boolean; helpRequestsEnabled: boolean }>("PATCH", "/push-tokens/me/family-preferences", preferences),
 };
 
 /** Demandes d’assistance privées au compte connecté (senior ou famille). */
@@ -232,6 +236,13 @@ export const seniorCalendarApi = {
   create: (data: DailyItemInput) => request<DailyItem>("POST", "/senior/daily-items", data),
   update: (id: string, data: Partial<DailyItemInput> & { completed?: boolean }) => request<DailyItem>("PATCH", `/senior/daily-items/${id}`, data),
   delete: (id: string) => request<{ deleted: boolean }>("DELETE", `/senior/daily-items/${id}`),
+};
+
+/** Planning de médicaments du senior et confirmations quotidiennes. */
+export const seniorMedicationsApi = {
+  list: (date: string, through?: string) => request<SeniorMedicationPlan>("GET", `/senior/medications?date=${encodeURIComponent(date)}${through ? `&through=${encodeURIComponent(through)}` : ''}`),
+  markTaken: (medicationId: string, date: string, time: string) =>
+    request<{ taken: boolean }>("POST", `/senior/medications/${medicationId}/taken`, { date, time }),
 };
 
 /** Fiche santé modifiable par un proche qui suit le senior. */

@@ -16,8 +16,10 @@ import {
 } from '../../../src/services/checkInReminder';
 import { usePushNotifications } from '../../../src/hooks/usePushNotifications';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
+import { areMedicationRemindersEnabled, configureMedicationReminders } from '../../../src/services/medicationReminders';
 import { radius, spacing } from '../../../src/theme';
 import { SettingsNavigationSection } from '../../../src/features/settings/SettingsNavigationSection';
+import { DevicePermissionsSection } from '../../../src/features/settings/DevicePermissionsSection';
 
 const informationPages = [
     { title: 'À propos', subtitle: 'Version et application', href: '/settings/about', Icon: Info },
@@ -51,12 +53,17 @@ export default function SettingsScreen() {
     const [reminderLoading, setReminderLoading] = useState(true);
     const [reminderError, setReminderError] = useState<string | null>(null);
     const [timePickerVisible, setTimePickerVisible] = useState(false);
+    const [medicationRemindersEnabled, setMedicationRemindersEnabled] = useState(false);
+    const [medicationReminderLoading, setMedicationReminderLoading] = useState(false);
+    const [medicationReminderError, setMedicationReminderError] = useState<string | null>(null);
+    const [medicationPermissionBlocked, setMedicationPermissionBlocked] = useState(false);
     const [timePickerDate, setTimePickerDate] = useState(() => dateFromTime('20:00'));
-    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les nouvelles photos et alertes.');
+    const pushNotifications = usePushNotifications('Autorisez les notifications pour recevoir les nouvelles photos et les informations de votre agenda.');
 
     useEffect(() => {
         let isCurrent = true;
         if (!user) return () => { isCurrent = false; };
+        void areMedicationRemindersEnabled(user.id).then((enabled) => { if (isCurrent) setMedicationRemindersEnabled(enabled); }).catch(() => undefined);
         void Promise.all([isCheckInReminderEnabled(user.id), getCheckInReminderTime(user.id)])
             .then(([enabled, time]) => {
                 if (!isCurrent) return;
@@ -68,6 +75,22 @@ export default function SettingsScreen() {
             .finally(() => { if (isCurrent) setReminderLoading(false); });
         return () => { isCurrent = false; };
     }, [user]);
+
+    const changeMedicationReminders = async (enabled: boolean) => {
+        if (!user) return;
+        setMedicationReminderLoading(true);
+        setMedicationReminderError(null);
+        setMedicationPermissionBlocked(false);
+        try {
+            const configured = await configureMedicationReminders(user.id, enabled);
+            setMedicationRemindersEnabled(configured);
+            if (enabled && !configured) {
+                setMedicationReminderError('Autorisez les notifications dans les réglages du téléphone pour recevoir les rappels.');
+                setMedicationPermissionBlocked(true);
+            }
+        } catch (error: unknown) { setMedicationReminderError(getErrorMessage(error)); }
+        finally { setMedicationReminderLoading(false); }
+    };
 
     const changeReminder = async (enabled: boolean) => {
         if (!user) return;
@@ -211,9 +234,37 @@ export default function SettingsScreen() {
                             />
                         </View>
                         <ErrorText message={pushNotifications.error} />
+                        {(pushNotifications.permission === 'denied' || pushNotifications.permission === 'blocked') && (
+                            <Button label="Ouvrir les réglages des notifications" variant="ghost" size="compact" onPress={() => { void pushNotifications.openSystemSettings(); }} />
+                        )}
+                    </Card>
+                    <Card style={styles.card}>
+                        <View style={styles.settingRow}>
+                            <View style={[styles.iconBox, { backgroundColor: colors.primarySoft }]}>
+                                <BellRing size={22} color={colors.primary} />
+                            </View>
+                            <View style={styles.linkCopy}>
+                                <AppText style={styles.settingLabel}>Rappels de médicaments</AppText>
+                                <AppText variant="small" color={colors.inkSoft}>Un rappel à chaque horaire prévu</AppText>
+                            </View>
+                            <Switch
+                                accessibilityLabel="Activer les rappels de médicaments"
+                                value={medicationRemindersEnabled}
+                                disabled={medicationReminderLoading || !user}
+                                onValueChange={(enabled) => { void changeMedicationReminders(enabled); }}
+                                trackColor={{ false: colors.line, true: colors.primary }}
+                                thumbColor={colors.surface}
+                            />
+                        </View>
+                        <ErrorText message={medicationReminderError} />
+                        {medicationPermissionBlocked && (
+                            <Button label="Ouvrir les réglages des notifications" variant="ghost" size="compact" onPress={() => { void pushNotifications.openSystemSettings(); }} />
+                        )}
                     </Card>
                 </View>
             )}
+
+            <DevicePermissionsSection role="SENIOR" />
 
             {Platform.OS !== 'web' && (
                 <View style={styles.section}>

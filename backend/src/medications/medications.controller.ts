@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -39,5 +39,27 @@ export class MedicationsController {
   @ApiOperation({ summary: "Supprime un traitement" })
   delete(@CurrentUser() user: AuthUser, @Param("seniorId", ParseUUIDPipe) seniorId: string, @Param("medicationId", ParseUUIDPipe) medicationId: string) {
     return this.medications.delete(user.id, seniorId, medicationId);
+  }
+}
+
+/** Routes senior séparées des opérations famille pour garder des permissions lisibles. */
+@ApiTags("Soins et traitements (senior)")
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(Role.SENIOR)
+@Controller("senior/medications")
+export class SeniorMedicationsController {
+  constructor(private readonly medications: MedicationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: "Liste les traitements et prises confirmées du jour" })
+  list(@CurrentUser() user: AuthUser, @Query("date") date: string, @Query("through") through?: string) {
+    return this.medications.listForSenior(user.id, date, through);
+  }
+
+  @Post(":medicationId/taken")
+  @ApiOperation({ summary: "Confirme une prise planifiée" })
+  markTaken(@CurrentUser() user: AuthUser, @Param("medicationId", ParseUUIDPipe) medicationId: string, @Body() body: { date: string; time: string }) {
+    return this.medications.markTaken(user.id, medicationId, body.date, body.time);
   }
 }

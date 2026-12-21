@@ -10,7 +10,7 @@ import { getErrorMessage } from '../../utils/errorMessage';
 
 export function AccountDeletionForm() {
   const { colors } = useAppearance();
-  const { signOut } = useAuth();
+  const { signOut, user } = useAuth();
   const [visible, setVisible] = useState(false);
   const [currentPassword, setCurrentPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -35,7 +35,9 @@ export function AccountDeletionForm() {
     <>
       <Card tone="danger">
         <AppText variant="title">Supprimer mon compte</AppText>
-        <AppText>Cette action supprime définitivement votre profil, vos pointages, vos contacts et vos médias.</AppText>
+        <AppText>{user?.role === 'FAMILY'
+          ? 'Cette action supprime définitivement votre compte, vos rattachements aux seniors suivis, ainsi que les photos et ordonnances que vous avez envoyées.'
+          : 'Cette action supprime définitivement votre profil, vos pointages, vos contacts et vos médias.'}</AppText>
         <Button label="Supprimer mon compte" variant="danger" onPress={() => { setError(null); setVisible(true); }} />
       </Card>
       <Modal visible={visible} transparent animationType="fade" onRequestClose={() => setVisible(false)}>

@@ -2,6 +2,119 @@ import * as bcrypt from 'bcryptjs';
 import { UsersService } from './users.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
 
+interface RecordedCall {
+  entity: string;
+  op: 'delete' | 'update';
+  arg: unknown;
+}
+
+describe('UsersService self-service account deletion', () => {
+  const password = 'current-password-123';
+
+  const buildHarness = async (role: string) => {
+    const user = {
+      id: 'user-id',
+      role,
+      fullName: 'Test User',
+      passwordHash: await bcrypt.hash(password, 4),
+      profilePhotoKey: 'profile/key.jpg',
+    };
+    const query = {
+      addSelect: jest.fn().mockReturnThis(),
+      where: jest.fn().mockReturnThis(),
+      getOne: jest.fn().mockResolvedValue(user),
+    };
+    const repo = {
+      createQueryBuilder: jest.fn().mockReturnValue(query),
+      findOne: jest.fn().mockResolvedValue(user),
+    };
+    const calls: RecordedCall[] = [];
+    const manager = {
+      getRepository: jest.fn((entity: { name: string }) => ({
+        find: jest.fn(async () => [{ storageKey: `${entity.name}/key` }]),
+        delete: jest.fn(async (arg: unknown) => {
+          calls.push({ entity: entity.name, op: 'delete', arg });
+        }),
+        update: jest.fn(async (...args: unknown[]) => {
+          calls.push({ entity: entity.name, op: 'update', arg: args });
+        }),
+      })),
+    };
+    const dataSource = { transaction: jest.fn(async (run: (m: unknown) => unknown) => run(manager)) };
+    const profileStorage = { remove: jest.fn() };
+    const photoStorage = { remove: jest.fn() };
+    const voiceStorage = { remove: jest.fn() };
+    const prescriptionStorage = { remove: jest.fn() };
+    const realtime = { disconnectUser: jest.fn() };
+    const service = new UsersService(
+      repo as never,
+      dataSource as never,
+      profileStorage as never,
+      photoStorage as never,
+      voiceStorage as never,
+      prescriptionStorage as never,
+      realtime as unknown as RealtimeGateway,
+      { record: jest.fn() } as never,
+    );
+    return { service, calls, dataSource, profileStorage, photoStorage, prescriptionStorage, realtime };
+  };
+
+  it('deletes only family-scoped rows for a family account', async () => {
+    const harness = await buildHarness('FAMILY');
+
+    await expect(harness.service.deleteOwnAccount('user-id', password))
+      .resolves.toEqual({ deleted: true });
+
+    const deletes = harness.calls.filter((call) => call.op === 'delete');
+    expect(deletes).toContainEqual({ entity: 'FamilyPhoto', op: 'delete', arg: { uploadedByFamilyId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'Prescription', op: 'delete', arg: { uploadedByFamilyId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'SupportTicket', op: 'delete', arg: { creatorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'PushToken', op: 'delete', arg: { userId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'HelpRequest', op: 'delete', arg: { familyId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'SeniorLink', op: 'delete', arg: { familyId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'User', op: 'delete', arg: { id: 'user-id' } });
+    expect(deletes.some((call) => call.arg !== null && typeof call.arg === 'object' && 'seniorId' in call.arg)).toBe(false);
+    expect(harness.calls).toContainEqual({ entity: 'Alert', op: 'update', arg: [{ resolvedById: 'user-id' }, { resolvedById: null }] });
+    expect(harness.calls).toContainEqual({ entity: 'Alert', op: 'update', arg: [{ handledById: 'user-id' }, { handledById: null }] });
+    expect(harness.profileStorage.remove).toHaveBeenCalledWith('profile/key.jpg');
+    expect(harness.photoStorage.remove).toHaveBeenCalledWith('FamilyPhoto/key');
+    expect(harness.prescriptionStorage.remove).toHaveBeenCalledWith('Prescription/key');
+    expect(harness.realtime.disconnectUser).toHaveBeenCalledWith('user-id');
+  });
+
+  it('keeps the senior deletion scope for a senior account', async () => {
+    const harness = await buildHarness('SENIOR');
+
+    await expect(harness.service.deleteOwnAccount('user-id', password))
+      .resolves.toEqual({ deleted: true });
+
+    const deletes = harness.calls.filter((call) => call.op === 'delete');
+    expect(deletes).toContainEqual({ entity: 'FamilyPhoto', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'CheckIn', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'User', op: 'delete', arg: { id: 'user-id' } });
+    expect(deletes.some((call) => call.entity === 'HelpRequest')).toBe(false);
+  });
+
+  it('refuses deletion with a wrong password without touching data', async () => {
+    const harness = await buildHarness('FAMILY');
+
+    await expect(harness.service.deleteOwnAccount('user-id', 'wrong-password'))
+      .rejects.toThrow('Mot de passe actuel incorrect.');
+
+    expect(harness.dataSource.transaction).not.toHaveBeenCalled();
+    expect(harness.realtime.disconnectUser).not.toHaveBeenCalled();
+  });
+
+  it('cleans help requests when the console deletes a family account', async () => {
+    const harness = await buildHarness('FAMILY');
+
+    await expect(harness.service.deleteAdminManagedAccount('user-id', 'admin-id'))
+      .resolves.toEqual({ deleted: true });
+
+    expect(harness.calls).toContainEqual({ entity: 'HelpRequest', op: 'delete', arg: { familyId: 'user-id' } });
+  });
+});
+
 describe('UsersService password revocation', () => {
   it('increments the session version and closes realtime sessions after reset', async () => {
     const user = {

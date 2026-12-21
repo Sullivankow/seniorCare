@@ -1,7 +1,8 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { PushToken } from "./push-token.entity";
+import { User } from "../users/user.entity";
 
 const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 const EXPO_BATCH_SIZE = 100;
@@ -32,7 +33,28 @@ export class PushNotificationsService {
   constructor(
     @InjectRepository(PushToken)
     private readonly repo: Repository<PushToken>,
+    @InjectRepository(User)
+    private readonly users: Repository<User>,
   ) {}
+
+  async familyPreferences(userId: string) {
+    const user = await this.users.findOneBy({ id: userId });
+    return {
+      urgencyEnabled: user?.familyUrgencyNotificationsEnabled ?? true,
+      helpRequestsEnabled: user?.familyHelpRequestNotificationsEnabled ?? true,
+    };
+  }
+
+  async updateFamilyPreferences(userId: string, preferences: { urgencyEnabled?: boolean; helpRequestsEnabled?: boolean }) {
+    if (preferences.urgencyEnabled === undefined && preferences.helpRequestsEnabled === undefined) {
+      throw new BadRequestException("Indiquez au moins une préférence de notification.");
+    }
+    const update: Partial<User> = {};
+    if (preferences.urgencyEnabled !== undefined) update.familyUrgencyNotificationsEnabled = preferences.urgencyEnabled;
+    if (preferences.helpRequestsEnabled !== undefined) update.familyHelpRequestNotificationsEnabled = preferences.helpRequestsEnabled;
+    await this.users.update({ id: userId }, update);
+    return this.familyPreferences(userId);
+  }
 
   async register(userId: string, token: string) {
     // Un jeton appartient à un seul compte, même si l'appareil change de session.
@@ -86,6 +108,8 @@ export class PushNotificationsService {
 
   async notifyHelpRequest(userId: string, seniorId: string, requestId: string, seniorName: string, title: string) {
     try {
+      const user = await this.users.findOneBy({ id: userId });
+      if (user?.familyHelpRequestNotificationsEnabled === false) return;
       const registrations = await this.repo.find({ where: { userId } });
       await this.sendToRegistrations(registrations, (token) => ({
         to: token, title: "Nouvelle demande d'aide", body: `${seniorName} : ${title.toLowerCase()}.`,
@@ -117,7 +141,12 @@ export class PushNotificationsService {
   async notifyUrgency(familyIds: string[], seniorId: string, alertId: string, seniorName: string) {
     if (familyIds.length === 0) return;
     try {
-      const registrations = await this.repo.find({ where: { userId: In(familyIds) } });
+      const enabledUsers = await this.users.find({
+        select: { id: true },
+        where: { id: In(familyIds), familyUrgencyNotificationsEnabled: true },
+      });
+      if (enabledUsers.length === 0) return;
+      const registrations = await this.repo.find({ where: { userId: In(enabledUsers.map(({ id }) => id)) } });
       await this.sendToRegistrations(
         registrations,
         (token) => ({

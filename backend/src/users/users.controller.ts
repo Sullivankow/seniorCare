@@ -83,7 +83,6 @@ export class UsersController {
   }
 
   @Post("me/photo")
-  @Roles(Role.SENIOR)
   @UseInterceptors(
     FileInterceptor("photo", profilePhotoUploadOptions),
     CleanupUploadInterceptor,
@@ -112,7 +111,6 @@ export class UsersController {
   }
 
   @Get("me/photo")
-  @Roles(Role.SENIOR)
   @ApiProduces("image/jpeg", "image/png", "image/webp")
   async profilePhoto(@CurrentUser() user: AuthUser) {
     const photo = await this.users.openProfilePhoto(user.id);
@@ -120,16 +118,15 @@ export class UsersController {
   }
 
   @Delete("me/photo")
-  @Roles(Role.SENIOR)
   @ApiOperation({ summary: "Supprimer la photo de profil" })
   removeProfilePhoto(@CurrentUser() user: AuthUser) {
     return this.users.removeProfilePhoto(user.id);
   }
 
   @Delete("me")
-  @Roles(Role.SENIOR)
-  @ApiOperation({ summary: "Supprimer le compte senior et ses données" })
+  @Roles(Role.SENIOR, Role.FAMILY)
+  @ApiOperation({ summary: "Supprimer son compte et ses données" })
   deleteProfile(@CurrentUser() user: AuthUser, @Body() dto: DeleteProfileDto) {
-    return this.users.deleteSeniorAccount(user.id, dto.currentPassword);
+    return this.users.deleteOwnAccount(user.id, dto.currentPassword);
   }
 }

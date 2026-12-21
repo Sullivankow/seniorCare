@@ -31,6 +31,7 @@ import { Specialist } from "../specialists/specialist.entity";
 import { HealthProfile } from "../health-profile/health-profile.entity";
 import { SupportTicket } from "../support/support-ticket.entity";
 import { PushToken } from "../push-notifications/push-token.entity";
+import { HelpRequest } from "../help-requests/help-request.entity";
 import { AuditService } from "../audit/audit.service";
 import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
 
@@ -213,6 +214,7 @@ export class UsersService {
       // Garder les alertes et leur historique; supprimer seulement l'attribution au compte effacé.
       await manager.getRepository(Alert).update({ resolvedById: id }, { resolvedById: null });
       await manager.getRepository(Alert).update({ handledById: id }, { handledById: null });
+      await manager.getRepository(HelpRequest).delete({ familyId: id });
       await manager.getRepository(SeniorLink).delete({ familyId: id });
       await manager.getRepository(User).delete({ id });
       return { voiceKeys: [], photoKeys: photos.map(({ storageKey }) => storageKey), prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey) };
@@ -393,6 +395,69 @@ export class UsersService {
       ),
       ...files.voiceKeys.map((key) =>
         this.removeStoredFile(this.voiceStorage, key),
+      ),
+      ...files.prescriptionKeys.map((key) =>
+        this.removeStoredFile(this.prescriptionStorage, key),
+      ),
+    ]);
+    return { deleted: true };
+  }
+
+  /** Suppression autonome du compte connecté, avec un périmètre adapté à chaque rôle. */
+  async deleteOwnAccount(id: string, currentPassword: string) {
+    const user = await this.findById(id);
+    if (user?.role === Role.FAMILY) return this.deleteFamilyAccount(id, currentPassword);
+    return this.deleteSeniorAccount(id, currentPassword);
+  }
+
+  /** Suppression d'un compte famille : ses rattachements, ses envois et ses jetons, sans toucher aux données des seniors suivis. */
+  async deleteFamilyAccount(id: string, currentPassword: string) {
+    const user = await this.findByIdWithPassword(id);
+    if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
+      throw new UnauthorizedException("Mot de passe actuel incorrect.");
+    }
+
+    const files = await this.dataSource.transaction(async (manager) => {
+      const photoRepo = manager.getRepository(FamilyPhoto);
+      const prescriptionRepo = manager.getRepository(Prescription);
+      const photos = await photoRepo.find({
+        where: { uploadedByFamilyId: id },
+        select: { storageKey: true },
+      });
+      const prescriptions = await prescriptionRepo.find({
+        where: { uploadedByFamilyId: id },
+        select: { storageKey: true },
+      });
+      const profile = await this.findByIdWithPhoto(id);
+
+      await photoRepo.delete({ uploadedByFamilyId: id });
+      await prescriptionRepo.delete({ uploadedByFamilyId: id });
+      await manager.getRepository(SupportTicket).delete({ creatorId: id });
+      await manager.getRepository(PushToken).delete({ userId: id });
+      // Une demande adressée au compte supprimé ne pourra plus être traitée.
+      await manager.getRepository(HelpRequest).delete({ familyId: id });
+      // Garder les alertes et leur historique; supprimer seulement l'attribution au compte effacé.
+      await manager.getRepository(Alert).update({ resolvedById: id }, { resolvedById: null });
+      await manager.getRepository(Alert).update({ handledById: id }, { handledById: null });
+      await manager.getRepository(SeniorLink).delete({ familyId: id });
+      await manager.getRepository(User).delete({ id });
+
+      return {
+        profilePhotoKey: profile.profilePhotoKey,
+        photoKeys: photos.map(({ storageKey }) => storageKey),
+        prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey),
+      };
+    });
+
+    this.realtime.disconnectUser(id);
+
+    // The database rows are removed atomically; external storage cleanup is best-effort.
+    await Promise.all([
+      ...(files.profilePhotoKey
+        ? [this.removeStoredFile(this.profileStorage, files.profilePhotoKey)]
+        : []),
+      ...files.photoKeys.map((key) =>
+        this.removeStoredFile(this.photoStorage, key),
       ),
       ...files.prescriptionKeys.map((key) =>
         this.removeStoredFile(this.prescriptionStorage, key),
