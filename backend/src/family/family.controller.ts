@@ -16,6 +16,7 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { FamilyService } from "./family.service";
 import { LinkSeniorDto } from "./dto/link-senior.dto";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { RolesGuard } from "../common/roles.guard";
 import { Roles } from "../common/roles.decorator";
 import { Role } from "../common/role.enum";
@@ -27,7 +28,7 @@ import { DeleteCheckInsDto } from "./dto/delete-checkins.dto";
 /** Routes utilisées par l'app FAMILLE. */
 @ApiTags("Famille")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Roles(Role.FAMILY)
 @Controller("family")
 export class FamilyController {

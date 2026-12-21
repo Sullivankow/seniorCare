@@ -2,7 +2,7 @@ import React, { useCallback, useState } from 'react';
 import { Alert as NativeAlert, Pressable, StyleSheet, View } from 'react-native';
 import { Href, router, useFocusEffect } from 'expo-router';
 import {
-    Archive, Bell, ChevronRight, CircleUserRound, Headset, HeartPulse, Images,
+    Archive, Bell, ChevronRight, CircleUserRound, Crown, Headset, HeartPulse, Images,
     LogOut, Settings2, Siren, UserPlus,
 } from 'lucide-react-native';
 import { AppText, Card, Screen } from '../../../src/components/ui';
@@ -16,6 +16,7 @@ import { SeniorAvatar } from '../../../src/features/family/FamilyUi';
 import { StatusPill } from '../../../src/features/family/FamilyUi';
 import { firstName } from '../../../src/features/family/familyStatus';
 import { radius, spacing } from '../../../src/theme';
+import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
 
 /** Plus : alertes, urgences passées, santé, compte. Tout reste accessible sans encombrer les onglets. */
 export default function FamilyMoreTab() {
@@ -24,8 +25,9 @@ export default function FamilyMoreTab() {
     const [seniors, setSeniors] = useState<SeniorSummary[]>([]);
 
     const load = useCallback(async () => {
+        if (!user?.premiumAccess) { setSeniors([]); return; }
         try { setSeniors(await familyApi.listSeniors()); } catch { /* repère seulement */ }
-    }, []);
+    }, [user?.premiumAccess]);
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     useRealtime({
         [RealtimeEvents.ALERT_CREATED]: () => { void load(); },
@@ -44,6 +46,8 @@ export default function FamilyMoreTab() {
                     {user ? `${user.fullName} · ` : ''}alertes, santé et réglages de votre espace famille.
                 </AppText>
             </View>
+
+            {!user?.premiumAccess && <PremiumAccessCard />}
 
             {urgent.map((summary) => (
                 <Pressable
@@ -65,6 +69,13 @@ export default function FamilyMoreTab() {
             ))}
 
             <Card style={styles.menuCard}>
+                <MenuRow
+                    icon={<Crown size={20} color={colors.accentAmber} />}
+                    iconBg={colors.accentAmberSoft}
+                    title="Abonnement et formules"
+                    detail={user?.premiumAccess ? 'Accès premium actif' : 'Découvrir les formules SeniorCare'}
+                    onPress={() => router.push('/(family)/subscription')}
+                />
                 <MenuRow
                     icon={<Bell size={20} color={colors.accentAmber} />}
                     iconBg={colors.accentAmberSoft}

@@ -7,6 +7,7 @@ import { ProfileDetailsForm } from '../../src/features/profile/ProfileDetailsFor
 import { ProfilePhotoEditor } from '../../src/features/profile/ProfilePhotoEditor';
 import { PasswordChangeForm } from '../../src/features/profile/PasswordChangeForm';
 import { AccountDeletionForm } from '../../src/features/profile/AccountDeletionForm';
+import { BetaBadge } from '../../src/components/BetaBadge';
 
 export default function SeniorProfile() {
   const { user, updateUser } = useAuth();
@@ -15,6 +16,7 @@ export default function SeniorProfile() {
   return (
     <Screen reserveTabBarSpace>
       <AppText variant="huge">Mon profil</AppText>
+      {user?.isBetaTester && <BetaBadge />}
       <AppText color={colors.inkSoft}>Vos informations personnelles et les réglages de votre compte.</AppText>
       {user && (
         <>

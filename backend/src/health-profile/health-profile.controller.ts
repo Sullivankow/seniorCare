@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Put, UseGuards } from "@ne
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -10,7 +11,7 @@ import { HealthProfileService } from "./health-profile.service";
 
 @ApiTags("Informations santé du senior")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Roles(Role.FAMILY)
 @Controller("family/seniors/:seniorId/health-profile")
 export class HealthProfileController {

@@ -13,6 +13,7 @@ import {
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -23,7 +24,7 @@ import { DailyPlannerService } from "./daily-planner.service";
 
 @ApiTags("Planning famille")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Roles(Role.FAMILY)
 @Controller("family/seniors/:seniorId/daily-items")
 export class DailyPlannerController {

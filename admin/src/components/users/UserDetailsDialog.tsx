@@ -51,6 +51,17 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier le statut du compte."); }
     finally { setBusy(false); }
   };
+  const toggleBetaAccess = async () => {
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const updated = await adminApi.setBetaAccess(user.id, !user.isBetaTester);
+      onUpdated(updated);
+      setSuccess(updated.isBetaTester
+        ? "Accès bêta activé : les fonctions premium sont accessibles."
+        : updated.subscriptionStatus === "ACTIVE" ? "Accès bêta retiré; l'abonnement actif conserve les fonctions premium." : "Accès bêta retiré.");
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier l'accès bêta."); }
+    finally { setBusy(false); }
+  };
   const deleteAccount = async () => {
     const impact = user.role === "Senior"
       ? "Le dossier senior, ses pointages, alertes, liens familiaux, contacts et médias seront supprimés."
@@ -76,6 +87,9 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
         <div className="detail-facts mt-5">
           <Fact label="E-mail" value={user.email} /><Fact label="Téléphone" value={user.phone || "Non renseigné"} />
           <Fact label="Statut du compte" value={user.isActive ? "Actif" : "Désactivé"} /><Fact label="Créé le" value={formatDate(user.createdAt)} />
+          <Fact label="Accès bêta" value={user.isBetaTester ? "Activé · accès premium accordé" : "Désactivé"} />
+          {user.betaAccessExpiresAt && <Fact label={user.isBetaTester ? "Fin de la bêta" : "Bêta expirée le"} value={formatDate(user.betaAccessExpiresAt)} />}
+          <Fact label="Abonnement" value={subscriptionLabel(user.subscriptionStatus)} />
           <Fact label="Dernier pointage" value={user.checkin === "—" ? "Aucun pointage" : formatDate(user.checkin)} />
           <Fact label="Photo de profil" value={user.profilePhotoUpdatedAt ? `Ajoutée le ${formatDate(user.profilePhotoUpdatedAt)}` : "Aucune photo"} />
           <Fact label="Conditions acceptées" value={user.termsAcceptedAt ? `${formatDate(user.termsAcceptedAt)} · version ${user.termsVersion ?? "inconnue"}` : "Non renseigné"} />
@@ -84,6 +98,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
           <div className="col-span-2"><small>Comptes liés</small><strong>{user.linkedUsers.join(", ") || "Aucun compte lié"}</strong></div>
         </div>
         <div className="mt-6 border-t border-line pt-5"><label className="block text-sm font-semibold">Rôle du compte<select className="filter-select ml-3" value={nextRole} onChange={(event) => setNextRole(event.target.value as UserRole)} disabled={busy}><option>Senior</option><option>Famille</option></select></label><p className="mt-2 text-xs text-muted">Les changements qui rendraient les données existantes inaccessibles sont refusés par le serveur.</p><button className="button-secondary mt-3" onClick={() => void saveRole()} disabled={busy || nextRole === user.role}>Appliquer le rôle</button></div>
+        <div className="mt-5 border-t border-line pt-5"><div className="flex items-center justify-between gap-4"><div><h3 className="text-sm font-semibold">Accès bêta</h3><p className="mt-1 text-xs text-muted">Accorde à ce compte les fonctions premium sans abonnement. Les comptes liés ne sont pas modifiés.</p></div><button className={user.isBetaTester ? "button-secondary" : "button-primary"} onClick={() => void toggleBetaAccess()} disabled={busy}>{user.isBetaTester ? "Désactiver la bêta" : "Activer la bêta"}</button></div></div>
         <div className="mt-5 flex flex-wrap justify-between gap-2"><button className="button-secondary" onClick={() => setEditing(true)} disabled={busy}>Modifier le profil</button><div className="flex flex-wrap gap-2"><button className={user.isActive ? "button-secondary" : "button-primary"} onClick={() => void toggleActive()} disabled={busy}>{user.isActive ? "Désactiver" : "Réactiver"}</button><button className="button-danger" onClick={() => void deleteAccount()} disabled={busy}>Supprimer</button></div></div>
       </>}
     </section>
@@ -92,3 +107,6 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
 
 function Fact({ label, value }: Readonly<{ label: string; value: string }>) { return <div><small>{label}</small><strong>{value}</strong></div>; }
 function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date); }
+function subscriptionLabel(status: AdminUser["subscriptionStatus"]) {
+  return ({ NONE: "Aucun", ACTIVE: "Actif", EXPIRED: "Expiré", CANCELED: "Résilié" } as const)[status] ?? "Aucun";
+}

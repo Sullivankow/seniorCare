@@ -1,15 +1,29 @@
-import React, { useEffect } from 'react';
-import { router, Stack } from 'expo-router';
+import React, { useEffect, useRef } from 'react';
+import { router, Stack, usePathname } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
 import { AuthProvider } from '../src/context/AuthContext';
 import { useAuth } from '../src/context/AuthContext';
 import { AppearanceProvider, useAppearance } from '../src/context/AppearanceContext';
 import { AccessibilityProvider } from '../src/context/AccessibilityContext';
+import { setPremiumAccessRequiredHandler } from '../src/api/client';
 
 function AppNavigation() {
   const { mode } = useAppearance();
   const { user } = useAuth();
+  const pathname = usePathname();
+  const premiumRedirectPending = useRef(false);
+  useEffect(() => {
+    if (!pathname.endsWith('/subscription')) premiumRedirectPending.current = false;
+  }, [pathname]);
+  useEffect(() => {
+    setPremiumAccessRequiredHandler(() => {
+      if (user?.role !== 'FAMILY' || pathname.endsWith('/subscription') || premiumRedirectPending.current) return;
+      premiumRedirectPending.current = true;
+      router.push('/(family)/subscription');
+    });
+    return () => setPremiumAccessRequiredHandler(null);
+  }, [pathname, user?.role]);
   useEffect(() => {
     Notifications.setNotificationHandler({
       handleNotification: async () => ({

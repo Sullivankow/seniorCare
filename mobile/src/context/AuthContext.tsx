@@ -1,9 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { AuthResponse, User } from '../types';
 import { setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
-import { authApi } from '../api/endpoints';
+import { authApi, userApi } from '../api/endpoints';
 
 const STORAGE_KEY = 'seniorcare.session';
 
@@ -24,6 +25,12 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+
+  /** Mémorise le profil rechargé avec son token (droits premium inclus). */
+  const storeSessionUser = useCallback(async (accessToken: string, currentUser: User) => {
+    setUser(currentUser);
+    await SecureStore.setItemAsync(STORAGE_KEY, JSON.stringify({ accessToken, user: currentUser }));
+  }, []);
 
   useEffect(() => {
     setUnauthorizedHandler(() => {
@@ -46,7 +53,14 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
           const session: AuthResponse = JSON.parse(raw);
           setAuthToken(session.accessToken);
           setToken(session.accessToken);
-          setUser(session.user);
+          // Recharger les droits premium au démarrage: une révocation bêta admin
+          // doit être appliquée même si l'application conservait une session locale.
+          try {
+            await storeSessionUser(session.accessToken, await userApi.me());
+          } catch {
+            // Une panne momentanée ne déconnecte pas; l'API reste l'autorité pour les opérations protégées.
+            setUser(session.user);
+          }
         }
       } catch {
         // Une session illisible ou un stockage indisponible laisse l'utilisateur déconnecté.
@@ -62,6 +76,21 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     // L'indisponibilité des push ne doit jamais bloquer l'accès à l'application.
     void registerPushToken(userId).catch(() => undefined);
   }, [loading, token, user?.id]);
+
+  useEffect(() => {
+    if (!user || !token) return;
+    const refreshEntitlements = () => {
+      void userApi.me()
+        .then((currentUser) => storeSessionUser(token, currentUser))
+        .catch(() => {
+          // Le cache local reste disponible pendant une interruption réseau; l'API protège chaque service.
+        });
+    };
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') refreshEntitlements();
+    });
+    return () => subscription.remove();
+  }, [token, user?.id, storeSessionUser]);
 
   const signIn = useCallback(async (session: AuthResponse) => {
     setAuthToken(session.accessToken);

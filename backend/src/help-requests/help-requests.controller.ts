@@ -2,13 +2,14 @@ import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } f
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
 import { CreateHelpRequestDto, ResolveHelpRequestDto } from "./help-requests.dto";
 import { HelpRequestsService } from "./help-requests.service";
 
-@ApiTags("Demandes d'aide") @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard)
+@ApiTags("Demandes d'aide") @ApiBearerAuth() @UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Controller()
 export class HelpRequestsController {
   constructor(private readonly requests: HelpRequestsService) {}

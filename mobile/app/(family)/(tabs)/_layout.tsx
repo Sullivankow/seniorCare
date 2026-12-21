@@ -6,14 +6,17 @@ import { familyApi, helpRequestsApi } from '../../../src/api/endpoints';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { useAppearance } from '../../../src/context/AppearanceContext';
+import { useAuth } from '../../../src/context/AuthContext';
 
 /** Navigation famille : Aujourd'hui · Famille · Agenda · Plus. Les alertes vivent dans Plus, avec badge. */
 export default function FamilyTabsLayout() {
     const { colors } = useAppearance();
+    const { user } = useAuth();
     const [urgentCount, setUrgentCount] = useState(0);
     const [requestCount, setRequestCount] = useState(0);
 
     const loadBadge = useCallback(async () => {
+        if (!user?.premiumAccess) return;
         try {
             const [summaries, requests] = await Promise.all([familyApi.listSeniors(), helpRequestsApi.listForFamily()]);
             setUrgentCount(summaries.filter((s) => s.activeAlert).length);
@@ -21,7 +24,7 @@ export default function FamilyTabsLayout() {
         } catch {
             // Le badge est un repère, jamais un blocage de navigation.
         }
-    }, []);
+    }, [user?.premiumAccess]);
 
     React.useEffect(() => { void loadBadge(); }, [loadBadge]);
     useRealtime({

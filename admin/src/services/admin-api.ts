@@ -52,6 +52,8 @@ interface ApiAdminUser {
   profilePhotoUpdatedAt?: string | null; termsAcceptedAt?: string | null; termsVersion?: string | null;
   privacyPolicyAcceptedAt?: string | null; privacyPolicyVersion?: string | null; inviteCodeExpiresAt?: string | null;
   lastCheckinAt?: string | null; linkedUsers: string[];
+  isBetaTester?: boolean; subscriptionStatus?: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+  betaAccessExpiresAt?: string | null; premiumAccess?: boolean;
 }
 
 function mapAdminUser(user: ApiAdminUser): AdminUser {
@@ -66,6 +68,8 @@ function mapAdminUser(user: ApiAdminUser): AdminUser {
     profilePhotoUpdatedAt: user.profilePhotoUpdatedAt, termsAcceptedAt: user.termsAcceptedAt,
     termsVersion: user.termsVersion, privacyPolicyAcceptedAt: user.privacyPolicyAcceptedAt,
     privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
+    isBetaTester: user.isBetaTester ?? false, betaAccessExpiresAt: user.betaAccessExpiresAt,
+    subscriptionStatus: user.subscriptionStatus ?? "NONE", premiumAccess: user.premiumAccess ?? false,
   };
 }
 
@@ -149,6 +153,11 @@ export const adminApi = {
   },
   setUserRole(id: string, role: UserRole) {
     return request(`/admin/users/${encodeURIComponent(id)}/role`, { method: "PATCH", body: JSON.stringify({ role: role === "Senior" ? "SENIOR" : "FAMILY" }) });
+  },
+  setBetaAccess(id: string, enabled: boolean) {
+    return request<ApiAdminUser>(`/admin/users/${encodeURIComponent(id)}/beta-access`, {
+      method: "PATCH", body: JSON.stringify({ enabled }),
+    }).then(mapAdminUser);
   },
   deleteUser(id: string) {
     return request(`/admin/users/${encodeURIComponent(id)}`, { method: "DELETE" });

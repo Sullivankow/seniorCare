@@ -23,6 +23,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -46,7 +47,7 @@ const voiceUploadOptions = createUploadOptions({
 
 @ApiTags("Messages vocaux")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Controller("voice-messages")
 export class VoiceMessagesController {
   constructor(private readonly voiceMessages: VoiceMessagesService) {}
@@ -105,7 +106,7 @@ export class VoiceMessagesController {
 
 @ApiTags("Messages vocaux")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Roles(Role.FAMILY)
 @Controller("family/seniors")
 export class FamilyVoiceMessagesController {

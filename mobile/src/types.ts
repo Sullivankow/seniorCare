@@ -99,6 +99,12 @@ export interface User {
   phone?: string | null;
   /** Version de cache du portrait privé, null si aucune photo n'est définie. */
   profilePhotoUpdatedAt?: string | null;
+  /** Bêta accordée individuellement par l'administration. */
+  isBetaTester?: boolean;
+  betaAccessExpiresAt?: string | null;
+  subscriptionStatus?: 'NONE' | 'ACTIVE' | 'EXPIRED' | 'CANCELED';
+  /** Droit serveur calculé: bêta personnelle ou abonnement confirmé. */
+  premiumAccess?: boolean;
 }
 
 export interface DirectoryContact {

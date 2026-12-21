@@ -47,12 +47,16 @@ describe('JwtStrategy', () => {
   });
 
   it('uses the current account identity after validating a matching session', async () => {
+    const betaAccessExpiresAt = new Date(Date.now() + 86_400_000);
     users.findById.mockResolvedValue({
       id: 'user-id',
       email: 'current@example.com',
       role: Role.SENIOR,
       isActive: true,
       sessionVersion: 2,
+      isBetaTester: true,
+      betaAccessExpiresAt,
+      subscriptionStatus: 'NONE',
     });
 
     await expect(strategy.validate({
@@ -65,6 +69,9 @@ describe('JwtStrategy', () => {
       email: 'current@example.com',
       role: Role.SENIOR,
       sessionVersion: 2,
+      isBetaTester: true,
+      betaAccessExpiresAt,
+      subscriptionStatus: 'NONE',
     });
   });
 });

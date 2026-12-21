@@ -53,7 +53,7 @@ export class UsersController {
   @Get("me")
   @ApiOperation({ summary: "Profil de l'utilisateur connecté" })
   me(@CurrentUser() user: AuthUser) {
-    return this.users.findById(user.id);
+    return this.users.getCurrentProfile(user.id);
   }
 
   @Put("me")

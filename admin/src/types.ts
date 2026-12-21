@@ -36,6 +36,10 @@ export interface AdminUser {
   privacyPolicyAcceptedAt?: string | null;
   privacyPolicyVersion?: string | null;
   inviteCodeExpiresAt?: string | null;
+  isBetaTester: boolean;
+  betaAccessExpiresAt?: string | null;
+  subscriptionStatus: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+  premiumAccess: boolean;
 }
 
 export interface AdminUserPage {

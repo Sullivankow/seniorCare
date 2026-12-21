@@ -32,6 +32,10 @@ import { HealthProfile } from "../health-profile/health-profile.entity";
 import { SupportTicket } from "../support/support-ticket.entity";
 import { PushToken } from "../push-notifications/push-token.entity";
 import { AuditService } from "../audit/audit.service";
+import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
+
+const BETA_ACCESS_DURATION_DAYS = 30;
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 @Injectable()
 export class UsersService {
@@ -50,6 +54,12 @@ export class UsersService {
 
   findById(id: string) {
     return this.repo.findOne({ where: { id } });
+  }
+
+  /** Profil public et droits effectifs rechargés depuis le serveur, jamais depuis le cache client. */
+  async getCurrentProfile(id: string) {
+    const user = await this.requireUser(id);
+    return this.toPublicProfile(user);
   }
 
   /** Révoque immédiatement tous les JWT existants lors de la déconnexion admin. */
@@ -94,6 +104,37 @@ export class UsersService {
     this.realtime.disconnectUser(id);
     await this.audit.record({ actorId, action: isActive ? "ACCOUNT_ENABLED" : "ACCOUNT_DISABLED", category: "Comptes", description: `${isActive ? "Activation" : "Désactivation"} du compte ${user.fullName}.`, targetType: "user", targetId: id, details: { isActive } });
     return { id, isActive };
+  }
+
+  /** Active ou retire le contournement gratuit réservé aux comptes bêta. */
+  async setBetaAccess(id: string, actorId: string, enabled: boolean) {
+    const user = await this.requireManagedAccount(id);
+    const now = new Date();
+    const previousValue = isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt, now);
+    if (previousValue === enabled) {
+      if (enabled || !user.isBetaTester) return this.toAdminProfile(user);
+      // Nettoyer le flag historique à la première action admin après expiration.
+      user.isBetaTester = false;
+      user.betaAccessExpiresAt = null;
+      await this.repo.save(user);
+      return this.toAdminProfile(user);
+    }
+
+    user.isBetaTester = enabled;
+    user.betaAccessExpiresAt = enabled
+      ? new Date(now.getTime() + BETA_ACCESS_DURATION_DAYS * MS_PER_DAY)
+      : null;
+    await this.repo.save(user);
+    await this.audit.record({
+      actorId,
+      action: enabled ? "BETA_ACCESS_ENABLED" : "BETA_ACCESS_DISABLED",
+      category: "Comptes",
+      description: `${enabled ? "Accès bêta activé pour" : "Accès bêta retiré à"} ${user.fullName}.`,
+      targetType: "user",
+      targetId: id,
+      details: { before: previousValue, after: enabled, expiresAt: user.betaAccessExpiresAt },
+    });
+    return this.toAdminProfile(user);
   }
 
   async changeAdminManagedRole(id: string, actorId: string, role: Role) {
@@ -449,6 +490,10 @@ export class UsersService {
       profilePhotoUpdatedAt: user.profilePhotoUpdatedAt, termsAcceptedAt: user.termsAcceptedAt,
       termsVersion: user.termsVersion, privacyPolicyAcceptedAt: user.privacyPolicyAcceptedAt,
       privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
+      isBetaTester: isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt),
+      betaAccessExpiresAt: user.betaAccessExpiresAt,
+      subscriptionStatus: user.subscriptionStatus,
+      premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
     };
   }
 
@@ -462,6 +507,10 @@ export class UsersService {
       inviteCodeExpiresAt: user.inviteCodeExpiresAt,
       phone: user.phone,
       profilePhotoUpdatedAt: user.profilePhotoUpdatedAt,
+      isBetaTester: isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt),
+      betaAccessExpiresAt: user.betaAccessExpiresAt,
+      subscriptionStatus: user.subscriptionStatus,
+      premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
     };
   }
 

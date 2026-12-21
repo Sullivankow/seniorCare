@@ -5,7 +5,7 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { AuthUser } from '../common/current-user.decorator';
 import { UsersService } from '../users/users.service';
 
-/** Valide le token et expose { id, email, role } dans `request.user`. */
+/** Valide le token et expose l'identité plus les droits premium dans `request.user`. */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
   constructor(config: ConfigService, private readonly users: UsersService) {
@@ -21,6 +21,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (!user || !user.isActive || payload.sessionVersion !== user.sessionVersion) {
       throw new UnauthorizedException('Session révoquée ou compte introuvable.');
     }
-    return { id: user.id, email: user.email, role: user.role, sessionVersion: user.sessionVersion };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role,
+      sessionVersion: user.sessionVersion,
+      isBetaTester: user.isBetaTester,
+      betaAccessExpiresAt: user.betaAccessExpiresAt,
+      subscriptionStatus: user.subscriptionStatus,
+    };
   }
 }

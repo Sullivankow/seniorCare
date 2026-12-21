@@ -7,7 +7,7 @@ import { SeniorCard } from '../../../src/features/family/SeniorCard';
 import { EmergencyPanel } from '../../../src/features/family/EmergencyPanel';
 import { EmptyCard, ErrorCard, LoadingCard, SeniorAvatar, SeniorChips, StatusPill } from '../../../src/features/family/FamilyUi';
 import { dayProgress, firstName, seniorStatus, synthesisSentence } from '../../../src/features/family/familyStatus';
-import { familyApi } from '../../../src/api/endpoints';
+import { familyApi, userApi } from '../../../src/api/endpoints';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { SeniorSummary } from '../../../src/types';
@@ -16,17 +16,24 @@ import { useAuth } from '../../../src/context/AuthContext';
 import { radius, spacing } from '../../../src/theme';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 import { toTelUrl } from '../../../src/utils/phone';
+import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
+import { BetaBadge } from '../../../src/components/BetaBadge';
 
 /** Aujourd'hui : répondre en 3 secondes à « est-ce que tout va bien ? ». */
 export default function FamilyToday() {
     const { colors } = useAppearance();
-    const { user } = useAuth();
+    const { user, updateUser } = useAuth();
     const [items, setItems] = useState<SeniorSummary[] | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
+        if (!user?.premiumAccess) {
+            setItems([]);
+            setError(null);
+            return;
+        }
         try {
             const summaries = await familyApi.listSeniors();
             setItems(summaries);
@@ -39,9 +46,13 @@ export default function FamilyToday() {
         } catch (loadError: unknown) {
             setError(getErrorMessage(loadError));
         }
-    }, []);
+    }, [user?.premiumAccess]);
 
-    useFocusEffect(useCallback(() => { void load(); }, [load]));
+    // Recharger les droits à chaque retour sur l'accueil après un changement admin.
+    useFocusEffect(useCallback(() => {
+        void load();
+        void userApi.me().then(updateUser).catch(() => undefined);
+    }, [load, updateUser]));
     useRealtime({
         [RealtimeEvents.CHECKIN_CREATED]: () => { void load(); },
         [RealtimeEvents.CHECKIN_DELETED]: () => { void load(); },
@@ -76,6 +87,7 @@ export default function FamilyToday() {
                 <View style={styles.heading}>
                     <AppText variant="small" color={colors.inkSoft} style={styles.date}>{todayLabel}</AppText>
                     <AppText variant="huge">Bonjour{user ? ` ${firstName(user.fullName)}` : ''}</AppText>
+                    {user?.isBetaTester && <BetaBadge />}
                     {items && items.length > 0 && (
                         <AppText color={colors.inkSoft}>{synthesisSentence(items)}</AppText>
                     )}
@@ -93,6 +105,8 @@ export default function FamilyToday() {
             {items === null && !error && <LoadingCard label="Je récupère les nouvelles de vos proches…" />}
             {error && items === null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
             {error && items !== null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
+
+            {!user?.premiumAccess && <PremiumAccessCard />}
 
             {items?.length === 0 && (
                 <EmptyCard
@@ -151,8 +165,8 @@ function StatusCard({ summary, onOpen }: { readonly summary: SeniorSummary; read
                 <View style={styles.statusText}>
                     <AppText variant="title">{status.title}</AppText>
                     <AppText variant="small" color={colors.inkSoft}>{status.detail}</AppText>
+                    <StatusPill summary={summary} />
                 </View>
-                <StatusPill summary={summary} />
             </Pressable>
             <View style={styles.progressRow}>
                 {progress.map((slot) => (
@@ -308,7 +322,7 @@ const styles = StyleSheet.create({
     sectionTitle: { marginTop: spacing.sm },
     statusCard: { gap: spacing.md },
     statusRow: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 60 },
-    statusText: { flex: 1, gap: 3 },
+    statusText: { flex: 1, minWidth: 0, gap: 5 },
     pressed: { opacity: 0.72 },
     progressRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
     progressSlot: {

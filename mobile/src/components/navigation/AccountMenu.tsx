@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { AppText } from '../ui';
 import { useAppearance } from '../../context/AppearanceContext';
 import { useAuth } from '../../context/AuthContext';
+import { BetaBadge } from '../BetaBadge';
 
 export function AccountMenu({ alignment = 'start' }: { readonly alignment?: 'start' | 'end' }) {
     const [visible, setVisible] = useState(false);
@@ -98,6 +99,7 @@ export function AccountMenu({ alignment = 'start' }: { readonly alignment?: 'sta
                             <View style={styles.identity}>
                                 <AppText variant="title" style={styles.name}>{user?.fullName ?? 'Mon compte'}</AppText>
                                 {!!user?.email && <AppText variant="small">{user.email}</AppText>}
+                                {user?.isBetaTester && <BetaBadge />}
                             </View>
                         </View>
 

@@ -24,6 +24,7 @@ import {
 import { FileInterceptor } from "@nestjs/platform-express";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
+import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -47,7 +48,7 @@ const photoUploadOptions = createUploadOptions({
 
 @ApiTags("Photos familiales")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Controller("family/seniors")
 export class FamilyPhotosController {
   constructor(private readonly photos: PhotosService) {}
@@ -113,7 +114,7 @@ export class FamilyPhotosController {
 
 @ApiTags("Photos familiales")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
 @Controller("photos")
 export class PhotosController {
   constructor(private readonly photos: PhotosService) {}

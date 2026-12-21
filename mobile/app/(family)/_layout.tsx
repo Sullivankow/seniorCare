@@ -30,6 +30,7 @@ export default function FamilyLayout() {
         <Stack.Screen name="profile" options={{ title: 'Mon profil', headerRight: () => null }} />
         <Stack.Screen name="settings" options={{ title: 'Réglages', headerRight: () => null }} />
         <Stack.Screen name="support" options={{ title: 'Aide et contact', headerRight: () => null }} />
+        <Stack.Screen name="subscription" options={{ title: 'Abonnement', headerRight: () => null }} />
         <Stack.Screen name="settings-pages" options={{ headerShown: false, headerRight: () => null }} />
         <Stack.Screen name="add-senior" options={{ title: 'Ajouter un proche', headerRight: () => null }} />
         <Stack.Screen name="senior/[id]" options={{ title: 'Fiche du proche' }} />

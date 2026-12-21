@@ -8,6 +8,7 @@ import * as bcrypt from "bcryptjs";
 import { ConfigService } from "@nestjs/config";
 import { timingSafeEqual } from "node:crypto";
 import { Role } from "../common/role.enum";
+import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
 import { UsersService } from "../users/users.service";
 import { User } from "../users/user.entity";
 import { RegisterDto } from "./dto/register.dto";
@@ -104,6 +105,7 @@ export class AuthService {
 
   /** Réponse commune : token + profil public (sans le hash). */
   private buildResponse(user: User) {
+    const betaIsActive = isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt);
     const accessToken = this.jwt.sign({
       sub: user.id,
       email: user.email,
@@ -121,6 +123,10 @@ export class AuthService {
         inviteCodeExpiresAt: user.inviteCodeExpiresAt,
         phone: user.phone,
         profilePhotoUpdatedAt: user.profilePhotoUpdatedAt,
+        isBetaTester: betaIsActive,
+        betaAccessExpiresAt: user.betaAccessExpiresAt,
+        subscriptionStatus: user.subscriptionStatus,
+        premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
       },
     };
   }

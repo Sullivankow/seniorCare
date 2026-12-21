@@ -46,6 +46,18 @@ export class User {
   @Column({ type: "boolean", default: true })
   isActive: boolean;
 
+  /** Bêta accordée individuellement par l'administration; ne s'étend pas aux comptes liés. */
+  @Column({ type: "boolean", default: false })
+  isBetaTester: boolean;
+
+  /** Échéance automatique de l'accès bêta (30 jours à partir de l'activation admin). */
+  @Column({ type: "timestamptz", nullable: true })
+  betaAccessExpiresAt: Date | null;
+
+  /** État alimenté par les notifications serveur Apple/Google lors de l'intégration des achats. */
+  @Column({ type: "varchar", length: 20, default: "NONE" })
+  subscriptionStatus: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   profilePhotoKey: string | null;
 

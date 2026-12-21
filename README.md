@@ -31,7 +31,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Application mobile** : React Native avec Expo et Expo Router; interfaces distinctes selon le rôle; session conservée dans le stockage sécurisé du téléphone (`SecureStore`). Le choix clair/sombre est centralisé dans `AppearanceContext` et persisté localement (`SecureStore` sur mobile, `localStorage` sur le web).
 - **API** : NestJS avec routes REST sous `/api`, validation des entrées et documentation interactive Swagger sous `/docs`.
-- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit et `backend/sql/create-admin-settings.sql` pour les réglages de la console.
+- **Base de données** : PostgreSQL, base `seniorcare`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit, `backend/sql/create-admin-settings.sql` pour les réglages de la console et `backend/sql/add-beta-and-subscription-access.sql` pour les droits bêta et abonnement.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
 - **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
@@ -103,6 +103,10 @@ La récupération est disponible sur l’écran de connexion pour les comptes se
 L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM` de `backend/.env`. Le lien cible peut être ajusté avec `PASSWORD_RESET_URL` (`seniorcare://reset-password` par défaut). Vous pouvez utiliser votre propre serveur SMTP ou un fournisseur adapté. Sans configuration SMTP, le message n’est pas envoyé et le lien n’est pas écrit dans les journaux. L’API renvoie la même réponse que le compte existe ou non.
 
 Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql` et `backend/sql/phase-2-auth-hardening.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
+
+### Accès bêta et abonnements
+
+Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d seniorcare -f backend/sql/add-beta-and-subscription-access.sql` avant de redémarrer l'API. Cette migration ajoute l'activation bêta individuelle, sa date d'expiration après 30 jours et le statut d'abonnement utilisé par les droits premium.
 
 ### Connexion et session
 

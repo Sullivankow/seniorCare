@@ -64,6 +64,7 @@ export const supportApi = {
 
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */
 export const userApi = {
+  me: () => request<User>("GET", "/users/me"),
   updateProfile: (data: { fullName: string; email: string; phone?: string | null }) =>
     request<User>("PUT", "/users/me", data),
   renewInviteCode: () =>
