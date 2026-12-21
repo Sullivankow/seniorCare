@@ -1,26 +1,20 @@
 import { BadRequestException, Body, Controller, Delete, Get, Param, ParseUUIDPipe, Post, StreamableFile, UploadedFile, UseGuards, UseInterceptors } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { diskStorage } from "multer";
-import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
+import { CleanupUploadInterceptor } from "../common/upload/cleanup-upload.interceptor";
+import { DOCUMENT_FILE_KINDS, DOCUMENT_MIME_TYPES } from "../common/upload/file-kind";
+import { createUploadOptions } from "../common/upload/upload-options.factory";
+import { assertUploadedFileSignature } from "../common/upload/validate-uploaded-file";
 import { PrescriptionsService } from "./prescriptions.service";
 
-const acceptedTypes = new Set(["application/pdf", "image/jpeg", "image/png", "image/webp"]);
-const uploadOptions = {
-  storage: diskStorage({ destination: tmpdir(), filename: (_req: unknown, _file: unknown, cb: (error: Error | null, name: string) => void) => cb(null, `${randomUUID()}.upload`) }),
-  limits: { fileSize: 20 * 1024 * 1024 },
-  fileFilter: (_req: unknown, file: { mimetype: string }, cb: (error: Error | null, accept: boolean) => void) => {
-    if (!acceptedTypes.has(file.mimetype)) return cb(new BadRequestException("Choisissez un PDF ou une image JPEG, PNG ou WEBP."), false);
-    cb(null, true);
-  },
-};
+// Même message pour le filtre MIME et le contrôle de signature : ne pas révéler au client lequel des deux contrôles a rejeté le fichier.
+const REJECTED_DOCUMENT_MESSAGE = "Choisissez un PDF ou une image JPEG, PNG ou WEBP.";
+const uploadOptions = createUploadOptions({ maxBytes: 20 * 1024 * 1024, allowedMimeTypes: DOCUMENT_MIME_TYPES, rejectedMessage: REJECTED_DOCUMENT_MESSAGE });
 
 @ApiTags("Ordonnances")
 @ApiBearerAuth()
@@ -31,14 +25,15 @@ export class PrescriptionsController {
 
   @Post()
   @Roles(Role.FAMILY)
-  @UseInterceptors(FileInterceptor("document", uploadOptions))
+  @UseInterceptors(FileInterceptor("document", uploadOptions), CleanupUploadInterceptor)
   @ApiConsumes("multipart/form-data")
   @ApiBody({ schema: { type: "object", required: ["document"], properties: { document: { type: "string", format: "binary" }, title: { type: "string", maxLength: 180 } } } })
   @ApiOperation({ summary: "Enregistre une ordonnance pour un senior lié" })
   async create(@Param("seniorId", ParseUUIDPipe) seniorId: string, @CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @Body("title") title = "Ordonnance", @Body("renewalDate") renewalDate?: string) {
     if (!file) throw new BadRequestException("Choisissez une ordonnance à enregistrer.");
-    try { return await this.prescriptions.create(seniorId, user.id, file, title, renewalDate); }
-    finally { await rm(file.path, { force: true }).catch(() => undefined); }
+    // Le MIME est annoncé par le client : vérifier le contenu réel avant stockage.
+    await assertUploadedFileSignature(file, DOCUMENT_FILE_KINDS, REJECTED_DOCUMENT_MESSAGE);
+    return this.prescriptions.create(seniorId, user.id, file, title, renewalDate);
   }
 
   @Get()

@@ -20,9 +20,11 @@ Le dépôt contient de nombreuses migrations SQL, tandis que TypeORM `synchroniz
 
 `JWT_EXPIRES_IN` vaut `7d` par défaut et la même configuration sert aux membres et aux administrateurs. Les sessions admin devraient avoir une durée et une révocation adaptées à leur niveau d’accès, avec une valeur de production explicite. Garder la validation de `sessionVersion` à chaque requête lors de cette séparation.
 
-### P1 — Validation du contenu réel des fichiers
+### P1 — Validation du contenu réel des fichiers ✅ traité
 
 Les contrôleurs photo, audio et ordonnance filtrent les types MIME annoncés par le client et imposent des limites de taille. Le MIME est falsifiable. Ajouter une vérification des signatures de fichiers (et un contrôle PDF adapté) avant le stockage, puis tester le refus de fichiers mal formés. Conserver les limites actuelles et les fichiers temporaires hors du répertoire public.
+
+Suivi : implémenté dans `backend/src/common/upload/` — détection des signatures (JPEG, PNG, WebP, PDF avec version, MP4/M4A, WebM, AAC), rapprochement contenu/MIME annoncé, lecture limitée aux 16 premiers octets, options Multer et nettoyage temporaire mutualisés sur les 4 endpoints (photos, photo de profil, vocaux, ordonnances). Couvert par `file-signatures.spec.ts` et `validate-uploaded-file.spec.ts` (27 tests).
 
 ### P2 — Services métier trop chargés
 

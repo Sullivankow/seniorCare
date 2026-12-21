@@ -1,13 +1,9 @@
 import {
   BadRequestException,
   Body,
-  CallHandler,
   Controller,
   Delete,
-  ExecutionContext,
   Get,
-  Injectable,
-  NestInterceptor,
   Post,
   Put,
   StreamableFile,
@@ -24,12 +20,11 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { diskStorage } from "multer";
-import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { finalize } from "rxjs";
 import { UsersService } from "./users.service";
+import { CleanupUploadInterceptor } from "../common/upload/cleanup-upload.interceptor";
+import { IMAGE_FILE_KINDS, IMAGE_MIME_TYPES } from "../common/upload/file-kind";
+import { createUploadOptions } from "../common/upload/upload-options.factory";
+import { assertUploadedFileSignature } from "../common/upload/validate-uploaded-file";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -39,49 +34,14 @@ import { UpdateProfileDto } from "./dto/update-profile.dto";
 import { ChangePasswordDto } from "./dto/change-password.dto";
 import { DeleteProfileDto } from "./dto/delete-profile.dto";
 
-const MAX_PROFILE_PHOTO_BYTES = 12 * 1024 * 1024;
-const acceptedPhotoTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
-const profilePhotoUploadOptions = {
-  storage: diskStorage({
-    destination: tmpdir(),
-    filename: (
-      _request: unknown,
-      _file: unknown,
-      callback: (error: Error | null, filename: string) => void,
-    ) => callback(null, `${randomUUID()}.upload`),
-  }),
-  limits: { fileSize: MAX_PROFILE_PHOTO_BYTES },
-  fileFilter: (
-    _request: unknown,
-    file: { mimetype: string },
-    callback: (error: Error | null, acceptFile: boolean) => void,
-  ) => {
-    if (!acceptedPhotoTypes.has(file.mimetype)) {
-      callback(
-        new BadRequestException("Format photo non pris en charge."),
-        false,
-      );
-      return;
-    }
-    callback(null, true);
-  },
-};
-
-@Injectable()
-class CleanupProfileUploadInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler) {
-    const request = context
-      .switchToHttp()
-      .getRequest<{ file?: Express.Multer.File }>();
-    return next.handle().pipe(
-      finalize(() => {
-        if (request.file?.path) {
-          void rm(request.file.path, { force: true }).catch(() => undefined);
-        }
-      }),
-    );
-  }
-}
+// Même message pour le filtre MIME et le contrôle de signature : ne pas
+// révéler au client lequel des deux contrôles a rejeté le fichier.
+const REJECTED_PHOTO_MESSAGE = "Format photo non pris en charge.";
+const profilePhotoUploadOptions = createUploadOptions({
+  maxBytes: 12 * 1024 * 1024,
+  allowedMimeTypes: IMAGE_MIME_TYPES,
+  rejectedMessage: REJECTED_PHOTO_MESSAGE,
+});
 
 @ApiTags("Utilisateurs")
 @ApiBearerAuth()
@@ -126,7 +86,7 @@ export class UsersController {
   @Roles(Role.SENIOR)
   @UseInterceptors(
     FileInterceptor("photo", profilePhotoUploadOptions),
-    CleanupProfileUploadInterceptor,
+    CleanupUploadInterceptor,
   )
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -137,11 +97,17 @@ export class UsersController {
     },
   })
   @ApiOperation({ summary: "Ajouter ou remplacer la photo de profil" })
-  uploadProfilePhoto(
+  async uploadProfilePhoto(
     @CurrentUser() user: AuthUser,
     @UploadedFile() file: Express.Multer.File | undefined,
   ) {
     if (!file) throw new BadRequestException("Aucune photo reçue.");
+    // Le MIME est annoncé par le client : vérifier le contenu réel avant stockage.
+    await assertUploadedFileSignature(
+      file,
+      IMAGE_FILE_KINDS,
+      REJECTED_PHOTO_MESSAGE,
+    );
     return this.users.updateProfilePhoto(user.id, file);
   }
 

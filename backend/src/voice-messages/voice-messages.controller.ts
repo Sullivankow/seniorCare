@@ -1,13 +1,9 @@
 import {
   BadRequestException,
   Body,
-  CallHandler,
   Controller,
   Delete,
-  ExecutionContext,
   Get,
-  Injectable,
-  NestInterceptor,
   Param,
   ParseUUIDPipe,
   Post,
@@ -25,75 +21,28 @@ import {
   ApiTags,
 } from "@nestjs/swagger";
 import { FileInterceptor } from "@nestjs/platform-express";
-import { diskStorage } from "multer";
-import { randomUUID } from "node:crypto";
-import { rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { finalize } from "rxjs";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
+import { CleanupUploadInterceptor } from "../common/upload/cleanup-upload.interceptor";
+import { AUDIO_FILE_KINDS, AUDIO_MIME_TYPES } from "../common/upload/file-kind";
+import { createUploadOptions } from "../common/upload/upload-options.factory";
+import { assertUploadedFileSignature } from "../common/upload/validate-uploaded-file";
 import { CreateVoiceMessageDto } from "./voice-message.dto";
 import { VoiceMessagesService } from "./voice-messages.service";
 
-const MAX_AUDIO_BYTES = 5 * 1024 * 1024;
-const acceptedAudioTypes = new Set([
-  "audio/mp4",
-  "audio/m4a",
-  "audio/x-m4a",
-  "audio/aac",
-  "audio/webm",
-]);
+// Même message pour le filtre MIME et le contrôle de signature : ne pas
+// révéler au client lequel des deux contrôles a rejeté le fichier.
+const REJECTED_AUDIO_MESSAGE = "Format audio non pris en charge.";
 
 // Le fichier reste temporaire jusqu'à son transfert vers le stockage configuré.
-const voiceUploadOptions = {
-  storage: diskStorage({
-    destination: tmpdir(),
-    filename: (
-      _request: unknown,
-      _file: unknown,
-      callback: (error: Error | null, filename: string) => void,
-    ) => {
-      callback(null, `${randomUUID()}.upload`);
-    },
-  }),
-  limits: { fileSize: MAX_AUDIO_BYTES },
-  fileFilter: (
-    _request: unknown,
-    file: { mimetype: string },
-    callback: (error: Error | null, acceptFile: boolean) => void,
-  ) => {
-    // Certains navigateurs ajoutent des paramètres MIME tels que `codecs=opus`.
-    const mimeType = file.mimetype.split(";")[0].trim().toLowerCase();
-    if (!acceptedAudioTypes.has(mimeType)) {
-      callback(
-        new BadRequestException("Format audio non pris en charge."),
-        false,
-      );
-      return;
-    }
-    callback(null, true);
-  },
-};
-
-@Injectable()
-class CleanupUploadedFileInterceptor implements NestInterceptor {
-  intercept(context: ExecutionContext, next: CallHandler) {
-    const request = context
-      .switchToHttp()
-      .getRequest<{ file?: Express.Multer.File }>();
-    return next.handle().pipe(
-      finalize(() => {
-        // finalize s'exécute aussi si le service ou l'envoi de la réponse échoue.
-        if (request.file?.path) {
-          void rm(request.file.path, { force: true }).catch(() => undefined);
-        }
-      }),
-    );
-  }
-}
+const voiceUploadOptions = createUploadOptions({
+  maxBytes: 5 * 1024 * 1024,
+  allowedMimeTypes: AUDIO_MIME_TYPES,
+  rejectedMessage: REJECTED_AUDIO_MESSAGE,
+});
 
 @ApiTags("Messages vocaux")
 @ApiBearerAuth()
@@ -106,7 +55,7 @@ export class VoiceMessagesController {
   @Roles(Role.SENIOR)
   @UseInterceptors(
     FileInterceptor("audio", voiceUploadOptions),
-    CleanupUploadedFileInterceptor,
+    CleanupUploadInterceptor,
   )
   @ApiConsumes("multipart/form-data")
   @ApiBody({
@@ -120,12 +69,18 @@ export class VoiceMessagesController {
     },
   })
   @ApiOperation({ summary: "Envoie un message vocal du senior à sa famille" })
-  create(
+  async create(
     @CurrentUser() user: AuthUser,
     @UploadedFile() file: Express.Multer.File | undefined,
     @Body() dto: CreateVoiceMessageDto,
   ) {
     if (!file) throw new BadRequestException("Aucun fichier audio reçu.");
+    // Le MIME est annoncé par le client : vérifier le contenu réel avant stockage.
+    await assertUploadedFileSignature(
+      file,
+      AUDIO_FILE_KINDS,
+      REJECTED_AUDIO_MESSAGE,
+    );
     return this.voiceMessages.create(user.id, file, dto);
   }
 

@@ -25,7 +25,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 - **Album photo familial** : prise de photo avec l’appareil photo ou choix dans la photothèque, envoi de petits mots, grille responsive et suppression individuelle ou groupée des photos envoyées. Côté senior : onglets « Photo du jour », « Toutes » et « Souvenirs », cœur et lecture vocale des messages. L'API renvoie au plus les 100 photos les plus récentes.
 - **Alertes et temps réel** : une alerte active à la fois par senior; les pointages, nouvelles alertes, clôtures, suppressions, changements d'agenda, messages vocaux et mises à jour photo sont transmis aux appareils connectés concernés via Socket.IO. Le tableau de bord affiche une alerte urgente immédiatement.
 - **Notifications push** : le senior reçoit une notification push lorsqu'un proche ajoute une photo; les proches peuvent recevoir les alertes SOS en push quand leurs notifications sont activées. Les messages vocaux ne déclenchent pas de push lorsque l'application est fermée.
-- **Protection des données** : mots de passe hachés (12 caractères minimum pour les nouveaux mots de passe), JWT de 7 jours révocables au changement ou à la réinitialisation du mot de passe, limitation des tentatives sensibles et vérification du compte et du rattachement famille-senior à chaque accès.
+- **Protection des données** : mots de passe hachés (12 caractères minimum pour les nouveaux mots de passe), JWT de 7 jours révocables au changement ou à la réinitialisation du mot de passe, limitation des tentatives sensibles, vérification du compte et du rattachement famille-senior à chaque accès, et contrôle du contenu réel des fichiers envoyés (photos, vocaux, ordonnances) avant stockage.
 
 ### Systèmes et outils en place
 
@@ -94,7 +94,7 @@ Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les ty
 
 ### Tests, lint et intégration continue
 
-Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe et l'enregistrement des ordonnances. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/` et `mobile/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile vérifie aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute lint, tests backend, vérifications TypeScript et build backend sur chaque push et pull request.
+Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe, l'enregistrement des ordonnances et la validation des signatures de fichiers envoyés. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/` et `mobile/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile vérifie aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute lint, tests backend, vérifications TypeScript et build backend sur chaque push et pull request.
 
 ### Mot de passe oublié
 
@@ -228,6 +228,8 @@ src/
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
 
 **Sécurité** : mots de passe hachés (bcrypt), JWT de 7 jours vérifiés contre le compte et sa version de session, révocation des sessions au changement ou à la réinitialisation du mot de passe, limitation PostgreSQL des tentatives sensibles, routes protégées par rôle et par rattachement famille-senior (403 sinon), validation stricte des entrées.
+
+**Uploads** : chaque fichier reçu (photo familiale, photo de profil, message vocal, ordonnance) passe deux contrôles avant stockage — le type MIME annoncé, puis la signature réelle du contenu (magic bytes : JPEG, PNG, WebP, PDF avec version, conteneur MP4/M4A, WebM, AAC). Un exécutable renommé en `.png` ou un contenu qui ne correspond pas au format annoncé est rejeté en 400. La vérification ne lit que les 16 premiers octets du fichier temporaire, et le nettoyage de ce fichier est garanti même en cas d'erreur. Code partagé : `backend/src/common/upload/`.
 
 ### Principales routes (détail et essais dans Swagger)
 
