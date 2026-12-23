@@ -6,7 +6,11 @@ import { setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
 import { authApi, userApi } from '../api/endpoints';
 
-const STORAGE_KEY = 'seniorcare.session';
+const STORAGE_KEY = 'izivey.session';
+// Clé historique (ancien nom SeniorCare) : relue une fois pour migrer les sessions existantes.
+const LEGACY_STORAGE_KEY = 'seniorcare.session';
+const REMEMBERED_LOGIN_KEY = 'izivey.remembered-login';
+const LEGACY_REMEMBERED_LOGIN_KEY = 'seniorcare.remembered-login';
 
 interface AuthContextValue {
   user: User | null;
@@ -38,6 +42,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
       setToken(null);
       setUser(null);
       void SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
+      void SecureStore.deleteItemAsync(LEGACY_STORAGE_KEY).catch(() => undefined);
     });
     return () => setUnauthorizedHandler(null);
   }, []);
@@ -47,8 +52,18 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     void (async () => {
       try {
         // Supprime le mot de passe mémorisé par les anciennes versions de l'app.
-        await SecureStore.deleteItemAsync('seniorcare.remembered-login').catch(() => undefined);
-        const raw = await SecureStore.getItemAsync(STORAGE_KEY);
+        await SecureStore.deleteItemAsync(REMEMBERED_LOGIN_KEY).catch(() => undefined);
+        await SecureStore.deleteItemAsync(LEGACY_REMEMBERED_LOGIN_KEY).catch(() => undefined);
+        let raw = await SecureStore.getItemAsync(STORAGE_KEY);
+        if (!raw) {
+          // Migration depuis l'ancien nom : la session existante est reprise puis déplacée.
+          const legacy = await SecureStore.getItemAsync(LEGACY_STORAGE_KEY).catch(() => null);
+          if (legacy) {
+            raw = legacy;
+            await SecureStore.setItemAsync(STORAGE_KEY, legacy).catch(() => undefined);
+            await SecureStore.deleteItemAsync(LEGACY_STORAGE_KEY).catch(() => undefined);
+          }
+        }
         if (raw) {
           const session: AuthResponse = JSON.parse(raw);
           setAuthToken(session.accessToken);
@@ -110,6 +125,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     setToken(null);
     setUser(null);
     await SecureStore.deleteItemAsync(STORAGE_KEY);
+    await SecureStore.deleteItemAsync(LEGACY_STORAGE_KEY).catch(() => undefined);
   }, [user]);
 
   const updateUser = useCallback(async (updatedUser: User) => {

@@ -105,7 +105,7 @@ export default function FamilyTab() {
         try {
             await Share.share({
                 title: `Rejoindre le cercle de ${firstName(selected.senior.fullName)}`,
-                message: `Rejoignez le cercle familial de ${selected.senior.fullName} sur SeniorCare.\n\n1. Créez un compte en choisissant « Je suis un proche ».\n2. Dans Plus, choisissez « Ajouter un proche » et saisissez ce code : ${invitation.inviteCode}\n\nCe code expire le ${new Date(invitation.inviteCodeExpiresAt).toLocaleDateString('fr-FR')}. Il donne accès aux informations partagées avec le cercle familial. Partagez-le uniquement avec une personne de confiance.`,
+                message: `Rejoignez le cercle familial de ${selected.senior.fullName} sur Izivey.\n\n1. Créez un compte en choisissant « Je suis un proche ».\n2. Dans Plus, choisissez « Ajouter un proche » et saisissez ce code : ${invitation.inviteCode}\n\nCe code expire le ${new Date(invitation.inviteCodeExpiresAt).toLocaleDateString('fr-FR')}. Il donne accès aux informations partagées avec le cercle familial. Partagez-le uniquement avec une personne de confiance.`,
             });
         } catch (shareError: unknown) {
             setInvitationError(getErrorMessage(shareError));

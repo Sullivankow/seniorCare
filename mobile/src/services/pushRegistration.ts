@@ -11,15 +11,35 @@ export type PushPermissionState =
   | "unsupported";
 
 function tokenKey(userId: string) {
+  return `izivey.expo-push-token.${userId}`;
+}
+
+// Clés historiques (ancien nom SeniorCare) : relues une fois pour migrer les appareils existants.
+function legacyTokenKey(userId: string) {
   return `seniorcare.expo-push-token.${userId}`;
 }
 
 function preferenceKey(userId: string) {
+  return `izivey.push-notifications-enabled.${userId}`;
+}
+
+function legacyPreferenceKey(userId: string) {
   return `seniorcare.push-notifications-enabled.${userId}`;
 }
 
+/** Lit la nouvelle clé puis, une fois, la clé historique, qui est alors migrée. */
+async function getItemWithLegacy(key: string, legacyKey: string) {
+  const stored = await SecureStore.getItemAsync(key);
+  if (stored !== null) return stored;
+  const legacy = await SecureStore.getItemAsync(legacyKey).catch(() => null);
+  if (legacy === null) return null;
+  await SecureStore.setItemAsync(key, legacy).catch(() => undefined);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+  return legacy;
+}
+
 export async function arePushNotificationsEnabled(userId: string) {
-  return (await SecureStore.getItemAsync(preferenceKey(userId))) !== "false";
+  return (await getItemWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId))) !== "false";
 }
 
 export async function setPushNotificationsEnabled(
@@ -27,6 +47,7 @@ export async function setPushNotificationsEnabled(
   enabled: boolean,
 ) {
   await SecureStore.setItemAsync(preferenceKey(userId), String(enabled));
+  await SecureStore.deleteItemAsync(legacyPreferenceKey(userId)).catch(() => undefined);
   if (enabled) await registerPushToken(userId);
   else await unregisterPushToken(userId);
 }
@@ -49,7 +70,7 @@ export async function ensurePushPermission(): Promise<PushPermissionState> {
 
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "SeniorCare",
+      name: "Izivey",
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
@@ -81,11 +102,14 @@ export async function registerPushToken(userId: string) {
   // L'upsert côté API répare aussi une éventuelle perte du registre serveur.
   await pushNotificationsApi.registerToken(token);
   await SecureStore.setItemAsync(tokenKey(userId), token);
+  await SecureStore.deleteItemAsync(legacyTokenKey(userId)).catch(() => undefined);
 }
 
 export async function unregisterPushToken(userId: string) {
   const key = tokenKey(userId);
-  const token = await SecureStore.getItemAsync(key);
+  const legacyKey = legacyTokenKey(userId);
+  const token = await getItemWithLegacy(key, legacyKey);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
   if (!token) return;
 
   try {

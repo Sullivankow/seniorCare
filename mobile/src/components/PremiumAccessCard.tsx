@@ -13,7 +13,7 @@ export function PremiumAccessCard() {
       <View style={[styles.icon, { backgroundColor: colors.accentAmberSoft }]}>
         <Crown size={22} color={colors.accentAmber} />
       </View>
-      <AppText variant="title">Découvrez les services SeniorCare</AppText>
+      <AppText variant="title">Découvrez les services Izivey</AppText>
       <AppText color={colors.inkSoft}>
         Votre espace reste accessible. Les services de suivi et d’accompagnement sont inclus avec un abonnement ou l’accès bêta.
       </AppText>

@@ -10,7 +10,9 @@ import { useAuth } from '../../src/context/AuthContext';
 import { useAppearance } from '../../src/context/AppearanceContext';
 import { useAsyncAction } from '../../src/hooks/useAsyncAction';
 
-const REMEMBERED_LOGIN_KEY = 'seniorcare.remembered-login';
+const REMEMBERED_LOGIN_KEY = 'izivey.remembered-login';
+// Clé historique (ancien nom SeniorCare), supprimée avec la nouvelle.
+const LEGACY_REMEMBERED_LOGIN_KEY = 'seniorcare.remembered-login';
 
 export default function LoginScreen() {
   const { signIn } = useAuth();
@@ -40,6 +42,7 @@ export default function LoginScreen() {
 
     void SecureStore.deleteItemAsync(REMEMBERED_LOGIN_KEY)
       .catch(() => undefined)
+      .finally(() => SecureStore.deleteItemAsync(LEGACY_REMEMBERED_LOGIN_KEY).catch(() => undefined))
       .finally(() => { if (active) setCredentialsLoaded(true); });
 
     return () => { active = false; };
@@ -56,14 +59,17 @@ export default function LoginScreen() {
       }
       throw error;
     }
-    if (Platform.OS !== 'web') await SecureStore.deleteItemAsync(REMEMBERED_LOGIN_KEY).catch(() => undefined);
+    if (Platform.OS !== 'web') {
+      await SecureStore.deleteItemAsync(REMEMBERED_LOGIN_KEY).catch(() => undefined);
+      await SecureStore.deleteItemAsync(LEGACY_REMEMBERED_LOGIN_KEY).catch(() => undefined);
+    }
     await signIn(session);
     router.replace('/'); // l'aiguillage (index) choisit l'interface selon le rôle
   });
 
   return (
     <Screen>
-      <AppText variant="huge">SeniorCare</AppText>
+      <AppText variant="huge">Izivey</AppText>
       <AppText>Gardez le lien, simplement.</AppText>
 
       <Input label="Adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />

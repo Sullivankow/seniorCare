@@ -6,7 +6,7 @@ const version = Constants.expoConfig?.version ?? 'Version inconnue';
 
 const sections = [
     {
-        title: 'SeniorCare',
+        title: 'Izivey',
         body: 'Une application de veille bienveillante entre les seniors et leurs proches.',
     },
     {

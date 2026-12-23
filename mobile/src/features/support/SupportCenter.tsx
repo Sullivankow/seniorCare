@@ -73,7 +73,7 @@ export function SupportCenter() {
       <AppText color={colors.inkSoft}>{statusLabels[selected.status]}</AppText>
       {selected.messages.map((item, index) => (
         <Card key={`${item.createdAt}-${index}`} style={[styles.message, item.authorRole === "ADMIN" && { borderColor: colors.primary }]}>
-          <AppText variant="small" color={colors.inkSoft}>{item.authorRole === "ADMIN" ? "Équipe SeniorCare" : "Vous"} · {formatDate(item.createdAt)}</AppText>
+          <AppText variant="small" color={colors.inkSoft}>{item.authorRole === "ADMIN" ? "Équipe Izivey" : "Vous"} · {formatDate(item.createdAt)}</AppText>
           <AppText>{item.body}</AppText>
         </Card>
       ))}

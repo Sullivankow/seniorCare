@@ -43,7 +43,7 @@ export function createHealthProfilePdfHtml(
     dd { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
     footer { border-top: 1px solid #d5e0e2; padding-top: 9px; color: #53666e; font-size: 8pt; }
   </style></head><body>
-    <header><div class="brand">SeniorCare · Dossier familial</div><h1>Fiche santé de ${escapeHtml(seniorName)}</h1><div class="meta">Document généré le ${escapeHtml(generatedAt)}</div></header>
+    <header><div class="brand">Izivey · Dossier familial</div><h1>Fiche santé de ${escapeHtml(seniorName)}</h1><div class="meta">Document généré le ${escapeHtml(generatedAt)}</div></header>
     ${sectionMarkup}
     <footer>Informations déclarées par la famille. Vérifiez leur exactitude et leur mise à jour auprès des professionnels concernés.</footer>
   </body></html>`;

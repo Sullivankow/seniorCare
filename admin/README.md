@@ -1,4 +1,4 @@
-# SeniorCare Admin
+# Izivey Admin
 
 Interface d’administration web séparée de l’application mobile et du backend, construite avec React, TypeScript, Vite et Tailwind CSS. Elle propose un tableau de bord connecté, la consultation des utilisateurs, le traitement des tickets, les alertes et la santé du service.
 

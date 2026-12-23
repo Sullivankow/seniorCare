@@ -1,7 +1,7 @@
 {
-  "name": "seniorcare-api",
+  "name": "izivey-api",
   "version": "0.1.0",
-  "description": "API NestJS de SeniorCare : suivi quotidien des seniors et alertes en temps réel pour les familles",
+  "description": "API NestJS de Izivey : suivi quotidien des seniors et alertes en temps réel pour les familles",
   "private": true,
   "scripts": {
     "build": "nest build",

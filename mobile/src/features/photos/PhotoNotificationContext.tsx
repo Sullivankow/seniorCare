@@ -30,7 +30,23 @@ interface PhotoNotificationContextValue {
 const PhotoNotificationContext = createContext<PhotoNotificationContextValue | null>(null);
 
 function lastSeenPhotoKey(userId: string) {
+    return `izivey.last-seen-family-photo.${userId}`;
+}
+
+// Clé historique (ancien nom SeniorCare) : relue une fois pour migrer les appareils existants.
+function legacyLastSeenPhotoKey(userId: string) {
     return `seniorcare.last-seen-family-photo.${userId}`;
+}
+
+/** Lit la nouvelle clé puis, une fois, la clé historique, qui est alors migrée. */
+async function getItemWithLegacy(key: string, legacyKey: string) {
+    const stored = await SecureStore.getItemAsync(key);
+    if (stored !== null) return stored;
+    const legacy = await SecureStore.getItemAsync(legacyKey).catch(() => null);
+    if (legacy === null) return null;
+    await SecureStore.setItemAsync(key, legacy).catch(() => undefined);
+    await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+    return legacy;
 }
 
 export function PhotoNotificationProvider({
@@ -55,7 +71,7 @@ export function PhotoNotificationProvider({
         try {
             const [photos, lastSeenId] = await Promise.all([
                 familyPhotosApi.listMine(),
-                SecureStore.getItemAsync(lastSeenPhotoKey(userId)),
+                getItemWithLegacy(lastSeenPhotoKey(userId), legacyLastSeenPhotoKey(userId)),
             ]);
             const lastSeenIndex = lastSeenId
                 ? photos.findIndex((photo) => photo.id === lastSeenId)
@@ -148,6 +164,7 @@ export function PhotoNotificationProvider({
         }
         if (photoId !== undefined) {
             await SecureStore.setItemAsync(lastSeenPhotoKey(userId), photoId ?? '');
+            await SecureStore.deleteItemAsync(legacyLastSeenPhotoKey(userId)).catch(() => undefined);
         }
         await updateUnread(0);
     }, [updateUnread, userId]);

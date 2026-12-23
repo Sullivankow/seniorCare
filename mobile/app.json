@@ -1,13 +1,13 @@
 {
   "expo": {
-    "name": "SeniorCare",
-    "slug": "seniorcare",
+    "name": "Izivey",
+    "slug": "izivey",
     "version": "0.1.0",
-    "scheme": "seniorcare",
+    "scheme": "izivey",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
     "android": {
-      "package": "com.sundevagency.seniorcare"
+      "package": "com.sundevagency.izivey"
     },
     "plugins": [
       "expo-router",
@@ -17,21 +17,21 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "SeniorCare accède à vos photos pour les partager avec votre famille.",
-          "cameraPermission": "SeniorCare utilise l’appareil photo pour prendre une photo à partager avec votre famille."
+          "photosPermission": "Izivey accède à vos photos pour les partager avec votre famille.",
+          "cameraPermission": "Izivey utilise l’appareil photo pour prendre une photo à partager avec votre famille."
         }
       ],
       [
         "expo-audio",
         {
-          "microphonePermission": "SeniorCare utilise le microphone pour enregistrer vos messages vocaux.",
+          "microphonePermission": "Izivey utilise le microphone pour enregistrer vos messages vocaux.",
           "enableBackgroundRecording": false
         }
       ],
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "SeniorCare utilise votre position au moment d'un SOS afin de la transmettre à vos proches."
+          "locationWhenInUsePermission": "Izivey utilise votre position au moment d'un SOS afin de la transmettre à vos proches."
         }
       ],
       "@react-native-community/datetimepicker"

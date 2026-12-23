@@ -36,7 +36,7 @@ import { HelpRequestsModule } from "./help-requests/help-requests.module";
         port: Number(config.get("DB_PORT", 5432)),
         username: config.get<string>("DB_USERNAME", "postgres"),
         password: config.get<string>("DB_PASSWORD"),
-        database: config.get<string>("DB_NAME", "seniorcare"),
+        database: config.get<string>("DB_NAME", "izivey"),
         autoLoadEntities: true, // chaque module déclare ses entités via forFeature
         synchronize: config.get("DB_SYNCHRONIZE", "false") === "true",
       }),

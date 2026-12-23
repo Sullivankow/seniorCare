@@ -5,11 +5,28 @@ import { seniorMedicationsApi } from '../api/endpoints';
 
 const REMINDER_TYPE = 'medication-reminder';
 const SCHEDULE_DAYS = 7;
-const PREFERENCE_KEY_PREFIX = 'seniorcare.medication-reminders';
+const PREFERENCE_KEY_PREFIX = 'izivey.medication-reminders';
+// Préfixe historique (ancien nom SeniorCare) : relu une fois pour migrer les appareils existants.
+const LEGACY_PREFERENCE_KEY_PREFIX = 'seniorcare.medication-reminders';
 let syncInFlight: { userId: string; promise: Promise<void> } | null = null;
 
 function preferenceKey(userId: string) {
   return `${PREFERENCE_KEY_PREFIX}.${userId}`;
+}
+
+function legacyPreferenceKey(userId: string) {
+  return `${LEGACY_PREFERENCE_KEY_PREFIX}.${userId}`;
+}
+
+/** Lit la nouvelle clé puis, une fois, la clé historique, qui est alors migrée. */
+async function getItemWithLegacy(key: string, legacyKey: string) {
+  const stored = await SecureStore.getItemAsync(key);
+  if (stored !== null) return stored;
+  const legacy = await SecureStore.getItemAsync(legacyKey).catch(() => null);
+  if (legacy === null) return null;
+  await SecureStore.setItemAsync(key, legacy).catch(() => undefined);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+  return legacy;
 }
 
 function dateKey(date: Date) {
@@ -19,7 +36,7 @@ function dateKey(date: Date) {
 /** Programme un horizon court et réconciliable afin de respecter les limites iOS. */
 async function reconcileMedicationReminders(userId: string) {
   if (Platform.OS === 'web') return;
-  if ((await SecureStore.getItemAsync(preferenceKey(userId))) !== 'enabled') return;
+  if ((await getItemWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId))) !== 'enabled') return;
   const permission = await Notifications.getPermissionsAsync();
   if (!permission.granted) return;
 
@@ -85,6 +102,7 @@ export async function configureMedicationReminders(userId: string, enabled: bool
   if (Platform.OS === 'web') return false;
   if (!enabled) {
     await SecureStore.deleteItemAsync(preferenceKey(userId));
+    await SecureStore.deleteItemAsync(legacyPreferenceKey(userId)).catch(() => undefined);
     const scheduled = await Notifications.getAllScheduledNotificationsAsync();
     await Promise.all(scheduled.filter((item) => item.content.data?.type === REMINDER_TYPE)
       .map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)));
@@ -94,10 +112,11 @@ export async function configureMedicationReminders(userId: string, enabled: bool
   if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
   if (!permission.granted) return false;
   await SecureStore.setItemAsync(preferenceKey(userId), 'enabled');
+  await SecureStore.deleteItemAsync(legacyPreferenceKey(userId)).catch(() => undefined);
   await syncMedicationReminders(userId);
   return true;
 }
 
 export async function areMedicationRemindersEnabled(userId: string) {
-  return Platform.OS !== 'web' && (await SecureStore.getItemAsync(preferenceKey(userId))) === 'enabled';
+  return Platform.OS !== 'web' && (await getItemWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId))) === 'enabled';
 }

@@ -73,7 +73,7 @@ export default function FamilyMoreTab() {
                     icon={<Crown size={20} color={colors.accentAmber} />}
                     iconBg={colors.accentAmberSoft}
                     title="Abonnement et formules"
-                    detail={user?.premiumAccess ? 'Accès premium actif' : 'Découvrir les formules SeniorCare'}
+                    detail={user?.premiumAccess ? 'Accès premium actif' : 'Découvrir les formules Izivey'}
                     onPress={() => router.push('/(family)/subscription')}
                 />
                 <MenuRow
@@ -141,7 +141,7 @@ export default function FamilyMoreTab() {
                     icon={<Headset size={20} color={colors.accentTeal} />}
                     iconBg={colors.accentTealSoft}
                     title="Aide et contact"
-                    detail="Contacter l’équipe SeniorCare et suivre vos demandes"
+                    detail="Contacter l’équipe Izivey et suivre vos demandes"
                     onPress={() => router.push('/(family)/support')}
                 />
                 <MenuRow

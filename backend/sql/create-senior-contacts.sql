@@ -1,4 +1,4 @@
--- À exécuter une fois sur la base seniorcare pour activer le répertoire personnel.
+-- À exécuter une fois sur la base izivey pour activer le répertoire personnel.
 CREATE TABLE IF NOT EXISTS senior_contacts (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "seniorId" uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

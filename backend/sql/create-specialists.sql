@@ -1,4 +1,4 @@
--- À exécuter une fois sur seniorcare pour activer le répertoire des spécialistes.
+-- À exécuter une fois sur izivey pour activer le répertoire des spécialistes.
 CREATE TABLE IF NOT EXISTS specialists (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "seniorId" uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

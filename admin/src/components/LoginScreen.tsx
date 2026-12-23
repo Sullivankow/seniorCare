@@ -29,19 +29,19 @@ export function LoginScreen({ onSubmit, loading, error, retryUntil }: Readonly<L
       <section className="login-panel">
         <div className="flex items-center gap-3">
           <div className="brand-mark login-mark"><HeartPulse size={23} /></div>
-          <div><p className="text-lg font-bold">SeniorCare</p><p className="text-xs text-muted">Administration</p></div>
+          <div><p className="text-lg font-bold">Izivey</p><p className="text-xs text-muted">Administration</p></div>
         </div>
 
         <div className="mt-10">
           <p className="eyebrow">Espace sécurisé</p>
           <h1 className="mt-2 text-[28px] font-semibold tracking-[-0.035em]">{creating ? "Créer le compte admin" : "Connexion administrateur"}</h1>
-          <p className="mt-3 text-sm leading-6 text-muted">{creating ? "La création nécessite la clé de bootstrap fournie par le responsable technique." : "Connectez-vous au poste de contrôle de SeniorCare."}</p>
+          <p className="mt-3 text-sm leading-6 text-muted">{creating ? "La création nécessite la clé de bootstrap fournie par le responsable technique." : "Connectez-vous au poste de contrôle de Izivey."}</p>
         </div>
 
         <form action={onSubmit} className="mt-7 space-y-4">
           <input type="hidden" name="intent" value={creating ? "register" : "login"} />
           {creating && <label className="form-label">Nom complet<input name="fullName" autoComplete="name" minLength={2} required /></label>}
-          <label className="form-label">Adresse e-mail administrateur<input name="email" type="email" autoComplete="username" required placeholder="admin@seniorcare.fr" /></label>
+          <label className="form-label">Adresse e-mail administrateur<input name="email" type="email" autoComplete="username" required placeholder="admin@izivey.fr" /></label>
           <label className="form-label">Mot de passe<input name="password" type="password" autoComplete={creating ? "new-password" : "current-password"} minLength={creating ? 12 : undefined} required /></label>
           {creating && <label className="form-label">Clé de création<input name="registrationKey" type="password" autoComplete="off" required /></label>}
           <button className="button-primary w-full" type="submit" disabled={loading || secondsLeft > 0}>
@@ -59,7 +59,7 @@ export function LoginScreen({ onSubmit, loading, error, retryUntil }: Readonly<L
             Connexion sécurisée par l’API. La clé de création est vérifiée côté serveur et n’est jamais enregistrée dans le navigateur.
           </p>
         </div>
-        <p className="mt-6 text-center text-[11px] text-muted">Console d’administration · SeniorCare</p>
+        <p className="mt-6 text-center text-[11px] text-muted">Console d’administration · Izivey</p>
       </section>
 
       <aside className="login-aside">
@@ -69,7 +69,7 @@ export function LoginScreen({ onSubmit, loading, error, retryUntil }: Readonly<L
           <p>Une vue claire sur l’activité, le support et le bon fonctionnement du service.</p>
           <div className="login-aside-stat">
             <span className="grid size-10 place-items-center rounded-xl bg-white/10"><HeartPulse size={19} /></span>
-            <span><strong>SeniorCare</strong><small>Console de pilotage</small></span>
+            <span><strong>Izivey</strong><small>Console de pilotage</small></span>
           </div>
         </div>
       </aside>

@@ -1,4 +1,4 @@
--- À exécuter une fois sur seniorcare pour activer le dossier des traitements.
+-- À exécuter une fois sur izivey pour activer le dossier des traitements.
 CREATE TABLE IF NOT EXISTS medications (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "seniorId" uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

@@ -1,4 +1,4 @@
--- À exécuter une fois sur seniorcare si DB_SYNCHRONIZE=false.
+-- À exécuter une fois sur izivey si DB_SYNCHRONIZE=false.
 CREATE TABLE IF NOT EXISTS prescriptions (
   id uuid PRIMARY KEY,
   "seniorId" uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,

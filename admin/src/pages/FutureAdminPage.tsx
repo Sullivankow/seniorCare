@@ -5,7 +5,7 @@ const sections = {
   revenue: {
     eyebrow: "Pilotage financier",
     title: "Revenus & abonnements",
-    description: "Un espace dédié au suivi des abonnements des familles et des revenus SeniorCare.",
+    description: "Un espace dédié au suivi des abonnements des familles et des revenus Izivey.",
     icon: ChartColumnIncreasing,
     items: [
       { icon: UsersRound, title: "Familles abonnées", detail: "Identifier les comptes abonnés, leur formule et l’état de leur abonnement." },
@@ -17,7 +17,7 @@ const sections = {
   collaborators: {
     eyebrow: "Équipe d’administration",
     title: "Collaborateurs",
-    description: "Préparez la gestion des personnes autorisées à participer à l’administration de SeniorCare.",
+    description: "Préparez la gestion des personnes autorisées à participer à l’administration de Izivey.",
     icon: BriefcaseBusiness,
     items: [
       { icon: UsersRound, title: "Comptes collaborateurs", detail: "Inviter des collègues et gérer leur accès à la console." },

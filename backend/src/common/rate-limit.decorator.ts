@@ -1,6 +1,6 @@
 import { SetMetadata } from "@nestjs/common";
 
-export const RATE_LIMIT_KEY = "seniorcare:rate-limit";
+export const RATE_LIMIT_KEY = "izivey:rate-limit";
 
 export interface RateLimitOptions {
   scope: string;

@@ -192,7 +192,7 @@ export function VoiceMessageRecorder({ visible, onClose, onMessageSent }: Props)
             {!recorderState.isRecording && !recordingUri && microphonePermission === 'blocked' && (
               <>
                 <View style={[styles.micIcon, { backgroundColor: colors.accentRose }]}><Mic size={40} color={colors.white} /></View>
-                <AppText center>Le microphone est bloqué pour SeniorCare.</AppText>
+                <AppText center>Le microphone est bloqué pour Izivey.</AppText>
                 <AppText center>Ouvrez les réglages, puis autorisez « Microphone ».</AppText>
                 <Button
                   label="Ouvrir les réglages"

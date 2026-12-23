@@ -58,7 +58,7 @@ export class PasswordResetService {
 
   private buildResetUrl(token: string): string {
     const configured = this.config.get<string>("PASSWORD_RESET_URL");
-    const baseUrl = configured?.trim() || "seniorcare://reset-password";
+    const baseUrl = configured?.trim() || "izivey://reset-password";
     const separator = baseUrl.includes("?") ? "&" : "?";
     return `${baseUrl}${separator}token=${encodeURIComponent(token)}`;
   }
@@ -92,10 +92,10 @@ export class PasswordResetService {
       await transporter.sendMail({
         from: this.config.get<string>(
           "MAIL_FROM",
-          "SeniorCare <no-reply@seniorcare.local>",
+          "Izivey <no-reply@izivey.local>",
         ),
         to: email,
-        subject: "Réinitialisation de votre mot de passe SeniorCare",
+        subject: "Réinitialisation de votre mot de passe Izivey",
         text: `Vous avez demandé la réinitialisation de votre mot de passe.\n\nOuvrez ce lien sous 15 minutes : ${resetUrl}\n\nSi vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.`,
         html: `<p>Vous avez demandé la réinitialisation de votre mot de passe.</p><p><a href="${resetUrl}">Choisir un nouveau mot de passe</a></p><p>Ce lien expire dans 15 minutes.</p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>`,
       });

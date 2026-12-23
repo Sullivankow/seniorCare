@@ -1,4 +1,4 @@
--- À exécuter une fois sur la base seniorcare pour activer le planning famille.
+-- À exécuter une fois sur la base izivey pour activer le planning famille.
 DO $$ BEGIN
   CREATE TYPE daily_items_type_enum AS ENUM ('TASK', 'APPOINTMENT');
 EXCEPTION

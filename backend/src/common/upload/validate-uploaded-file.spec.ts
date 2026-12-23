@@ -16,7 +16,7 @@ describe('assertUploadedFileSignature', () => {
   let directory: string;
 
   beforeEach(async () => {
-    directory = await mkdtemp(join(tmpdir(), 'seniorcare-upload-spec-'));
+    directory = await mkdtemp(join(tmpdir(), 'izivey-upload-spec-'));
   });
 
   afterEach(async () => {

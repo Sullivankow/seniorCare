@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
-<title>Guide notifications — SeniorCare</title>
+<title>Guide notifications — Izivey</title>
 <style>
 @page { size: A4; margin: 17mm 17mm 18mm; }
 * { box-sizing: border-box; }
@@ -34,41 +34,41 @@ td { vertical-align: top; border: 1px solid #d3dfe3; padding: 6pt; }
 </style>
 </head>
 <body>
-<div class="footer">SeniorCare · Guide pratique des notifications · 14 décembre 2026</div>
+<div class="footer">Izivey · Guide pratique des notifications · 14 décembre 2026</div>
 
 <section class="cover">
-  <div class="eyebrow">SeniorCare · Guide pratique</div>
+  <div class="eyebrow">Izivey · Guide pratique</div>
   <h1>Mettre les notifications<br>en état de marche</h1>
   <p class="subtitle">Les étapes pour tester les rappels locaux et recevoir de vraies notifications push sur iPhone et Android.</p>
   <p><span class="pill">Ton test actuel : iPhone</span></p>
   <div class="box">
     <strong>À retenir</strong><br>
-    La base de données conserve les comptes et les jetons. Elle ne livre pas une notification à un téléphone éteint ou à une application fermée. Pour cela, SeniorCare utilise Expo Push, qui relaie ensuite vers APNs sur iPhone ou FCM sur Android.
+    La base de données conserve les comptes et les jetons. Elle ne livre pas une notification à un téléphone éteint ou à une application fermée. Pour cela, Izivey utilise Expo Push, qui relaie ensuite vers APNs sur iPhone ou FCM sur Android.
   </div>
-  <p class="muted">Ce guide décrit la configuration du dépôt SeniorCare au 14 décembre 2026. Commence par la partie iPhone ; la partie Android ne sert que si tu veux aussi tester Android.</p>
+  <p class="muted">Ce guide décrit la configuration du dépôt Izivey au 14 décembre 2026. Commence par la partie iPhone ; la partie Android ne sert que si tu veux aussi tester Android.</p>
 </section>
 
 <p style="page-break-before: always; break-before: page;">&nbsp;</p>
 <section class="page">
   <h2>1. Comprendre les deux types de notification</h2>
   <table>
-    <tr><th>Type</th><th>Exemple SeniorCare</th><th>Configuration nécessaire</th></tr>
+    <tr><th>Type</th><th>Exemple Izivey</th><th>Configuration nécessaire</th></tr>
     <tr><td><strong>Locale</strong></td><td>Rappel quotidien de pointage programmé sur le téléphone.</td><td>Permission iOS/Android. Pour les tester, Expo Go peut suffire.</td></tr>
     <tr><td><strong>Push distante</strong></td><td>La famille ajoute une photo ou envoie une alerte SOS alors que l’app du senior n’est pas ouverte.</td><td>Un build de l’app, un jeton Expo, et le service de livraison de la plateforme : APNs pour iPhone, FCM v1 pour Android.</td></tr>
   </table>
-  <div class="box warn"><strong>Expo Go :</strong> depuis Expo SDK 53, les notifications push distantes ne sont pas prises en charge dans Expo Go. Les notifications locales restent utilisables. Pour tester une push réelle, installe un development build de SeniorCare.</div>
+  <div class="box warn"><strong>Expo Go :</strong> depuis Expo SDK 53, les notifications push distantes ne sont pas prises en charge dans Expo Go. Les notifications locales restent utilisables. Pour tester une push réelle, installe un development build de Izivey.</div>
 
-  <h3>Ce qui est déjà configuré dans SeniorCare</h3>
+  <h3>Ce qui est déjà configuré dans Izivey</h3>
   <ul>
-    <li>Le projet EAS <code>@sundev_agency/seniorcare</code> est créé et lié. Son identifiant est dans <code>mobile/app.json</code> ; la valeur manquante <code>EXPO_PUBLIC_EAS_PROJECT_ID</code> est donc réglée dans la configuration du projet.</li>
+    <li>Le projet EAS <code>@sundev_agency/izivey</code> est créé et lié. Son identifiant est dans <code>mobile/app.json</code> ; la valeur manquante <code>EXPO_PUBLIC_EAS_PROJECT_ID</code> est donc réglée dans la configuration du projet.</li>
     <li><code>expo-notifications</code>, <code>expo-dev-client</code> et un profil EAS <code>development</code> sont présents.</li>
-    <li>L’identifiant Android choisi est <code>com.sundevagency.seniorcare</code>.</li>
+    <li>L’identifiant Android choisi est <code>com.sundevagency.izivey</code>.</li>
     <li>Une clé de signature Android est créée sur EAS.</li>
   </ul>
-  <div class="box warn"><strong>À vérifier :</strong> le build Android démarré précédemment apparaît encore « in queue » dans EAS. Il a été lancé avant l’ajout de la clé FCM v1. Consulte son état ici : <a href="https://expo.dev/accounts/sundev_agency/projects/seniorcare/builds/5de1362e-b09b-46a2-a11d-63811c2dc409">suivre le build Android</a>.</div>
+  <div class="box warn"><strong>À vérifier :</strong> le build Android démarré précédemment apparaît encore « in queue » dans EAS. Il a été lancé avant l’ajout de la clé FCM v1. Consulte son état ici : <a href="https://expo.dev/accounts/sundev_agency/projects/izivey/builds/5de1362e-b09b-46a2-a11d-63811c2dc409">suivre le build Android</a>.</div>
 
   <h3>Le trajet d’une push</h3>
-  <p><strong>Backend SeniorCare → Expo Push Service → APNs (iPhone) ou FCM (Android) → téléphone.</strong> La base de données reste celle du projet ; Firebase n’héberge pas les données SeniorCare.</p>
+  <p><strong>Backend Izivey → Expo Push Service → APNs (iPhone) ou FCM (Android) → téléphone.</strong> La base de données reste celle du projet ; Firebase n’héberge pas les données Izivey.</p>
 </section>
 
 <p style="page-break-before: always; break-before: page;">&nbsp;</p>
@@ -78,46 +78,46 @@ td { vertical-align: top; border: 1px solid #d3dfe3; padding: 6pt; }
 
   <ol>
     <li><span class="step">Avoir l’accès Apple requis.</span> La création des identifiants de signature et de push pour un build iPhone nécessite une adhésion payante au <a href="https://developer.apple.com/programs/">Apple Developer Program</a> et un rôle autorisé sur le compte.</li>
-    <li><span class="step">Définir l’identifiant iOS.</span> Dans <code>mobile/app.json</code>, sous <code>expo</code>, ajoute la configuration iOS avec un bundle identifier unique. Exemple à adapter s’il est déjà utilisé : <code>"ios": { "bundleIdentifier": "com.sundevagency.seniorcare" }</code>.</li>
+    <li><span class="step">Définir l’identifiant iOS.</span> Dans <code>mobile/app.json</code>, sous <code>expo</code>, ajoute la configuration iOS avec un bundle identifier unique. Exemple à adapter s’il est déjà utilisé : <code>"ios": { "bundleIdentifier": "com.sundevagency.izivey" }</code>.</li>
     <li><span class="step">Enregistrer l’iPhone de test.</span> Depuis le dossier <code>mobile</code>, lance <code>npx eas-cli@latest device:create</code> et suis les instructions d’enregistrement de l’appareil.</li>
     <li><span class="step">Construire l’app de développement.</span> Lance <code>npx eas-cli@latest build --profile development --platform ios</code>. Connecte le compte Apple si demandé. Accepte la configuration des notifications push et la création d’une clé Apple Push Notifications (APNs).</li>
-    <li><span class="step">Installer et démarrer.</span> Installe le build fourni par EAS sur l’iPhone. Dans un terminal, démarre le serveur avec <code>cd mobile</code> puis <code>npx expo start --dev-client</code>. Ouvre l’app SeniorCare installée, autorise les notifications et connecte-toi.</li>
-    <li><span class="step">Activer les notifications dans SeniorCare.</span> Active le réglage de notifications dans l’app. Cela permet au compte de demander et d’enregistrer son jeton push auprès du backend.</li>
-    <li><span class="step">Tester le parcours réel.</span> Depuis un compte famille, ajoute une photo ou déclenche un cas de test SOS. Vérifie que l’iPhone reçoit la notification, y compris lorsque SeniorCare est en arrière-plan.</li>
+    <li><span class="step">Installer et démarrer.</span> Installe le build fourni par EAS sur l’iPhone. Dans un terminal, démarre le serveur avec <code>cd mobile</code> puis <code>npx expo start --dev-client</code>. Ouvre l’app Izivey installée, autorise les notifications et connecte-toi.</li>
+    <li><span class="step">Activer les notifications dans Izivey.</span> Active le réglage de notifications dans l’app. Cela permet au compte de demander et d’enregistrer son jeton push auprès du backend.</li>
+    <li><span class="step">Tester le parcours réel.</span> Depuis un compte famille, ajoute une photo ou déclenche un cas de test SOS. Vérifie que l’iPhone reçoit la notification, y compris lorsque Izivey est en arrière-plan.</li>
   </ol>
 
-  <div class="box green"><strong>Pour un rappel local uniquement :</strong> tu peux rester sur Expo Go, ouvrir SeniorCare, autoriser les notifications et activer le rappel de pointage dans Paramètres → Pointage. APNs et Firebase ne sont pas nécessaires pour ce scénario.</div>
+  <div class="box green"><strong>Pour un rappel local uniquement :</strong> tu peux rester sur Expo Go, ouvrir Izivey, autoriser les notifications et activer le rappel de pointage dans Paramètres → Pointage. APNs et Firebase ne sont pas nécessaires pour ce scénario.</div>
   <p class="muted">Si EAS n’a pas proposé la clé APNs pendant le build : <code>npx eas-cli@latest credentials</code> → iOS → profil <code>development</code> → gestion de la clé Apple Push Notifications.</p>
 </section>
 
 <p style="page-break-before: always; break-before: page;">&nbsp;</p>
 <section class="page">
   <h2>3. Ajouter Android (facultatif)</h2>
-  <p>Cette partie est nécessaire uniquement pour recevoir des push sur Android. La clé FCM v1 n’est pas encore configurée dans les identifiants EAS SeniorCare.</p>
+  <p>Cette partie est nécessaire uniquement pour recevoir des push sur Android. La clé FCM v1 n’est pas encore configurée dans les identifiants EAS Izivey.</p>
   <ol>
-    <li>Ouvre la <a href="https://console.firebase.google.com/">console Firebase</a> et crée un projet, ou choisis un projet existant. Cela n’oblige pas à déplacer la base SeniorCare dans Firebase.</li>
-    <li>Ajoute une application Android avec le nom de package exact <code>com.sundevagency.seniorcare</code>. Télécharge <code>google-services.json</code> et place-le dans <code>mobile/</code>.</li>
+    <li>Ouvre la <a href="https://console.firebase.google.com/">console Firebase</a> et crée un projet, ou choisis un projet existant. Cela n’oblige pas à déplacer la base Izivey dans Firebase.</li>
+    <li>Ajoute une application Android avec le nom de package exact <code>com.sundevagency.izivey</code>. Télécharge <code>google-services.json</code> et place-le dans <code>mobile/</code>.</li>
     <li>Dans <code>mobile/app.json</code>, configure le chemin du fichier dans l’objet Android : <code>"googleServicesFile": "./google-services.json"</code>.</li>
     <li>Dans Firebase : ⚙️ Paramètres du projet → Comptes de service → génère une clé privée. Garde le fichier JSON secret. Ne l’ajoute jamais au dépôt Git et ne l’envoie pas dans une conversation.</li>
-    <li>Dans <a href="https://expo.dev/accounts/sundev_agency/projects/seniorcare/credentials">EAS Credentials</a>, choisis Android et l’identifiant de l’application, puis ajoute la clé de compte de service pour <strong>FCM v1</strong>. L’assistant CLI est aussi disponible avec <code>npx eas-cli@latest credentials</code>.</li>
+    <li>Dans <a href="https://expo.dev/accounts/sundev_agency/projects/izivey/credentials">EAS Credentials</a>, choisis Android et l’identifiant de l’application, puis ajoute la clé de compte de service pour <strong>FCM v1</strong>. L’assistant CLI est aussi disponible avec <code>npx eas-cli@latest credentials</code>.</li>
     <li>Reconstruis après configuration : <code>npx eas-cli@latest build --profile development --platform android</code>. Installe le build sur un appareil Android avec les services Google Play, démarre <code>npx expo start --dev-client</code>, puis teste une notification.</li>
   </ol>
   <div class="box warn"><strong>Deux fichiers différents :</strong> <code>google-services.json</code> configure l’application Android ; la clé de compte de service JSON est un secret à téléverser dans EAS. Ne les confonds pas.</div>
 
   <h3>Si la table des jetons manque dans la base</h3>
   <p>Si le projet utilise <code>DB_SYNCHRONIZE=false</code> et que la table des jetons push n’existe pas encore, exécute depuis la racine du dépôt :</p>
-  <p><code>psql -U postgres -d seniorcare -f backend/sql/create-push-tokens.sql</code></p>
+  <p><code>psql -U postgres -d izivey -f backend/sql/create-push-tokens.sql</code></p>
 </section>
 
 <p style="page-break-before: always; break-before: page;">&nbsp;</p>
 <section class="page">
   <h2>4. Liste de vérification finale</h2>
   <ul>
-    <li><span class="check">□</span> Le téléphone utilise le development build SeniorCare, pas Expo Go, pour tester les push distantes.</li>
-    <li><span class="check">□</span> L’utilisateur a accordé la permission de notifications dans iOS/Android et activé le réglage correspondant dans SeniorCare.</li>
+    <li><span class="check">□</span> Le téléphone utilise le development build Izivey, pas Expo Go, pour tester les push distantes.</li>
+    <li><span class="check">□</span> L’utilisateur a accordé la permission de notifications dans iOS/Android et activé le réglage correspondant dans Izivey.</li>
     <li><span class="check">□</span> Un jeton push est enregistré pour le compte connecté.</li>
     <li><span class="check">□</span> iPhone : bundle identifier défini et clé APNs configurée dans EAS.</li>
-    <li><span class="check">□</span> Android : package Firebase identique à <code>com.sundevagency.seniorcare</code>, <code>google-services.json</code> configuré et clé FCM v1 ajoutée à EAS.</li>
+    <li><span class="check">□</span> Android : package Firebase identique à <code>com.sundevagency.izivey</code>, <code>google-services.json</code> configuré et clé FCM v1 ajoutée à EAS.</li>
     <li><span class="check">□</span> Le build a été créé après la configuration des identifiants de sa plateforme.</li>
     <li><span class="check">□</span> Le test de bout en bout réussit : un proche ajoute une photo et le téléphone destinataire reçoit la push.</li>
   </ul>
@@ -129,7 +129,7 @@ td { vertical-align: top; border: 1px solid #d3dfe3; padding: 6pt; }
     <li><a href="https://docs.expo.dev/push-notifications/fcm-credentials/">Expo : identifiants FCM v1</a></li>
     <li><a href="https://developer.apple.com/programs/">Apple Developer Program</a></li>
     <li><a href="https://console.firebase.google.com/">Console Firebase</a></li>
-    <li><a href="https://expo.dev/accounts/sundev_agency/projects/seniorcare/credentials">Identifiants EAS SeniorCare</a></li>
+    <li><a href="https://expo.dev/accounts/sundev_agency/projects/izivey/credentials">Identifiants EAS Izivey</a></li>
   </ul>
   <div class="box"><strong>Ton prochain chemin le plus court :</strong> configure le bundle identifier iOS, enregistre ton iPhone, lance le build iOS de développement et configure la clé APNs dans EAS. Tu peux laisser Firebase de côté tant que tu testes uniquement sur iPhone.</div>
   <p class="muted">Les notifications dépendent aussi des permissions du téléphone et des règles de livraison d’Apple/Google. Pour les tests, garde l’app à jour et vérifie que le compte connecté a bien activé les notifications.</p>

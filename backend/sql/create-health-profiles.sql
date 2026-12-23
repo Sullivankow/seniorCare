@@ -1,4 +1,4 @@
--- À exécuter une fois sur seniorcare pour activer la fiche santé familiale.
+-- À exécuter une fois sur izivey pour activer la fiche santé familiale.
 CREATE TABLE IF NOT EXISTS health_profiles (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   "seniorId" uuid NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,

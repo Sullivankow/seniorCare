@@ -44,7 +44,7 @@ export function EmergencyPanel({ summary, currentUserId, onChanged }: Props) {
       : '';
     try {
       await Share.share({
-        message: `Urgence SeniorCare : ${summary.senior.fullName} a déclenché un SOS ${timeAgo(alert.createdAt)}.${position}`,
+        message: `Urgence Izivey : ${summary.senior.fullName} a déclenché un SOS ${timeAgo(alert.createdAt)}.${position}`,
       });
     } catch {
       setError('Le partage a été annulé ou indisponible.');

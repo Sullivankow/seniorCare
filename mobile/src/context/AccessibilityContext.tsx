@@ -6,7 +6,9 @@ import { font } from '../theme';
 export type TextSize = 'standard' | 'large' | 'extraLarge';
 export type TextVariant = 'body' | 'small' | 'title' | 'huge';
 
-const STORAGE_KEY = 'seniorcare.accessibility.textSize';
+const STORAGE_KEY = 'izivey.accessibility.textSize';
+// Clé historique (ancien nom SeniorCare) : relue une fois pour migrer les appareils existants.
+const LEGACY_STORAGE_KEY = 'seniorcare.accessibility.textSize';
 const TEXT_SCALES: Record<TextSize, number> = {
     standard: 1,
     large: 1.15,
@@ -26,9 +28,23 @@ async function readStoredTextSize(): Promise<TextSize | null> {
     try {
         let stored: string | null = null;
         if (Platform.OS === 'web') {
-            if (typeof localStorage !== 'undefined') stored = localStorage.getItem(STORAGE_KEY);
+            if (typeof localStorage !== 'undefined') {
+                stored = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
+                if (stored) {
+                    localStorage.setItem(STORAGE_KEY, stored);
+                    localStorage.removeItem(LEGACY_STORAGE_KEY);
+                }
+            }
         } else {
             stored = await SecureStore.getItemAsync(STORAGE_KEY);
+            if (!stored) {
+                const legacy = await SecureStore.getItemAsync(LEGACY_STORAGE_KEY);
+                if (legacy) {
+                    stored = legacy;
+                    await SecureStore.setItemAsync(STORAGE_KEY, legacy);
+                    await SecureStore.deleteItemAsync(LEGACY_STORAGE_KEY).catch(() => undefined);
+                }
+            }
         }
         return stored === 'standard' || stored === 'large' || stored === 'extraLarge' ? stored : null;
     } catch {

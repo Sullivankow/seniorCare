@@ -8,7 +8,7 @@ export class AdminRegisterDto {
   @MinLength(2)
   fullName: string;
 
-  @ApiProperty({ example: "admin@seniorcare.fr" })
+  @ApiProperty({ example: "admin@izivey.fr" })
   @IsEmail()
   email: string;
 

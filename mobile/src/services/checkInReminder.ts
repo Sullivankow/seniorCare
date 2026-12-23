@@ -11,15 +11,40 @@ const SCHEDULE_DAYS = 30;
 const REMINDER_TYPE = CHECKIN_REMINDER_TYPE;
 
 function preferenceKey(userId: string) {
-  return `seniorcare.checkin-reminder.${userId}`;
+  return `izivey.checkin-reminder.${userId}`;
 }
 
 function timePreferenceKey(userId: string) {
+  return `izivey.checkin-reminder-time.${userId}`;
+}
+
+// Clés historiques (ancien nom SeniorCare) : relues une fois pour migrer les appareils existants.
+function legacyPreferenceKey(userId: string) {
+  return `seniorcare.checkin-reminder.${userId}`;
+}
+
+function legacyTimePreferenceKey(userId: string) {
   return `seniorcare.checkin-reminder-time.${userId}`;
 }
 
+/** Lit la nouvelle clé puis, une fois, la clé historique, qui est alors migrée. */
+async function getItemWithLegacy(key: string, legacyKey: string) {
+  const stored = await SecureStore.getItemAsync(key);
+  if (stored !== null) return stored;
+  const legacy = await SecureStore.getItemAsync(legacyKey).catch(() => null);
+  if (legacy === null) return null;
+  await SecureStore.setItemAsync(key, legacy).catch(() => undefined);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+  return legacy;
+}
+
+async function deleteWithLegacy(key: string, legacyKey: string) {
+  await SecureStore.deleteItemAsync(key);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+}
+
 export async function getCheckInReminderTime(userId: string) {
-  const storedTime = await SecureStore.getItemAsync(timePreferenceKey(userId));
+  const storedTime = await getItemWithLegacy(timePreferenceKey(userId), legacyTimePreferenceKey(userId));
   return storedTime && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(storedTime)
     ? storedTime
     : DEFAULT_REMINDER_TIME;
@@ -63,7 +88,7 @@ export async function syncCheckInReminders(
 ) {
   if (
     Platform.OS === "web" ||
-    (await SecureStore.getItemAsync(preferenceKey(userId))) !== "enabled"
+    (await getItemWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId))) !== "enabled"
   )
     return;
 
@@ -136,7 +161,7 @@ export async function syncCheckInReminders(
 
 export async function isCheckInReminderEnabled(userId: string) {
   if (Platform.OS === "web") return false;
-  return (await SecureStore.getItemAsync(preferenceKey(userId))) === "enabled";
+  return (await getItemWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId))) === "enabled";
 }
 
 export async function saveCheckInReminderTime(
@@ -150,6 +175,7 @@ export async function saveCheckInReminderTime(
 
   const previousTime = await getCheckInReminderTime(userId);
   await SecureStore.setItemAsync(timePreferenceKey(userId), time);
+  await SecureStore.deleteItemAsync(legacyTimePreferenceKey(userId)).catch(() => undefined);
   if (!(await isCheckInReminderEnabled(userId))) return;
 
   try {
@@ -171,14 +197,14 @@ export async function configureCheckInReminder(
   if (Platform.OS === "web") return false;
 
   if (!enabled) {
-    await SecureStore.deleteItemAsync(preferenceKey(userId));
+    await deleteWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId));
     await cancelUserReminders(userId);
     return false;
   }
 
   if (Platform.OS === "android") {
     await Notifications.setNotificationChannelAsync("default", {
-      name: "SeniorCare",
+      name: "Izivey",
       importance: Notifications.AndroidImportance.DEFAULT,
     });
   }
@@ -186,10 +212,11 @@ export async function configureCheckInReminder(
   if (!permission.granted) return false;
 
   await SecureStore.setItemAsync(preferenceKey(userId), "enabled");
+  await SecureStore.deleteItemAsync(legacyPreferenceKey(userId)).catch(() => undefined);
   try {
     await syncCheckInReminders(userId, lastCheckInAt);
   } catch (error) {
-    await SecureStore.deleteItemAsync(preferenceKey(userId));
+    await deleteWithLegacy(preferenceKey(userId), legacyPreferenceKey(userId));
     await cancelUserReminders(userId);
     throw error;
   }

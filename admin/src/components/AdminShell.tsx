@@ -27,7 +27,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
       <aside className={`admin-sidebar ${menuOpen ? "sidebar-open" : ""}`}>
         <div className="flex items-center gap-3 px-2 py-2">
           <div className="brand-mark"><HeartPulse size={22} strokeWidth={2.2} /></div>
-          <div><p className="text-[16px] font-bold leading-tight text-white">SeniorCare</p><p className="mt-0.5 text-[11px] text-white/55">ESPACE ADMINISTRATEUR</p></div>
+          <div><p className="text-[16px] font-bold leading-tight text-white">Izivey</p><p className="mt-0.5 text-[11px] text-white/55">ESPACE ADMINISTRATEUR</p></div>
           <button className="ml-auto text-white/70 lg:hidden" aria-label="Fermer le menu" onClick={() => setMenuOpen(false)}><X size={20} /></button>
         </div>
         <div className="mt-9 px-3 text-[10px] font-bold uppercase tracking-[0.13em] text-white/40">Pilotage</div>
@@ -55,7 +55,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
       <div className="lg:pl-[250px]">
         <header className="topbar">
           <button className="icon-button lg:hidden" aria-label="Ouvrir le menu" onClick={() => setMenuOpen(true)}><Menu size={19} /></button>
-          <div className="hidden min-w-0 items-center gap-2 text-sm text-muted md:flex"><span>SeniorCare</span><span className="text-line">/</span><span className="font-semibold text-ink">{active?.label}</span></div>
+          <div className="hidden min-w-0 items-center gap-2 text-sm text-muted md:flex"><span>Izivey</span><span className="text-line">/</span><span className="font-semibold text-ink">{active?.label}</span></div>
           <div className="ml-auto flex items-center gap-2 sm:gap-4">
             <button className="top-search hidden sm:flex" onClick={() => changeScreen("users")}><Search size={15} /><span>Rechercher un utilisateur</span><kbd>⌘ K</kbd></button>
             <button className="icon-button relative" aria-label="Voir les alertes" onClick={() => changeScreen("alerts")}><Bell size={18} /><span className="absolute right-2 top-2 size-2 rounded-full bg-coral ring-2 ring-white" /></button>
@@ -63,7 +63,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
           </div>
         </header>
         <main className="mx-auto max-w-[1480px] px-4 py-6 sm:px-7 sm:py-8 lg:px-9">{children}</main>
-        <footer className="px-4 pb-6 text-center text-[11px] text-muted sm:px-7 lg:px-9">SeniorCare Admin · Console de gestion</footer>
+        <footer className="px-4 pb-6 text-center text-[11px] text-muted sm:px-7 lg:px-9">Izivey Admin · Console de gestion</footer>
       </div>
     </div>
   );

@@ -18,7 +18,7 @@ export default function FamilySubscriptionScreen() {
       <View style={[styles.heroIcon, { backgroundColor: colors.accentTealSoft }]}>
         {hasAccess ? <ShieldCheck size={30} color={colors.accentTeal} /> : <Crown size={30} color={colors.accentTeal} />}
       </View>
-      <AppText variant="huge" style={styles.title}>{hasAccess ? 'Votre accès SeniorCare' : 'Découvrez SeniorCare Famille'}</AppText>
+      <AppText variant="huge" style={styles.title}>{hasAccess ? 'Votre accès Izivey' : 'Découvrez Izivey Famille'}</AppText>
       <AppText color={colors.inkSoft}>
         {hasAccess
           ? 'Votre compte dispose actuellement des fonctions premium.'
@@ -36,7 +36,7 @@ export default function FamilySubscriptionScreen() {
         <Card tone="warn">
           <AppText variant="title">Les formules arrivent bientôt</AppText>
           <AppText color={colors.inkSoft}>
-            La souscription sera proposée directement dans l’application. En attendant, l’accès est réservé aux comptes bêta activés par l’équipe SeniorCare.
+            La souscription sera proposée directement dans l’application. En attendant, l’accès est réservé aux comptes bêta activés par l’équipe Izivey.
           </AppText>
         </Card>
       )}

@@ -1,4 +1,4 @@
-# Audit technique SeniorCare
+# Audit technique Izivey
 
 Revue statique du backend NestJS, de la console React/Vite et de l’application Expo. L’objectif est de donner une feuille de route concrète avant une refonte plus large; les constats ci-dessous ne remplacent pas une revue de déploiement, une analyse dynamique ou un audit de sécurité externe.
 

@@ -313,7 +313,7 @@ export default function HealthProfileScreen() {
           <AppText variant="small" color={colors.inkSoft}>Vérifiez les informations ci-dessous avant de créer le document à partager.</AppText>
           <ScrollView style={styles.previewScroll} contentContainerStyle={styles.previewContent}>
             <Card style={[styles.previewHeader, { borderColor: colors.primary }]}>
-              <AppText variant="small" color={colors.primary} style={styles.eyebrow}>SENIORCARE · DOSSIER FAMILIAL</AppText>
+              <AppText variant="small" color={colors.primary} style={styles.eyebrow}>IZIVEY · DOSSIER FAMILIAL</AppText>
               <AppText variant="title">Fiche santé de {name || 'votre proche'}</AppText>
               <AppText variant="small" color={colors.inkSoft}>Document généré le {new Date().toLocaleDateString('fr-FR')}</AppText>
             </Card>

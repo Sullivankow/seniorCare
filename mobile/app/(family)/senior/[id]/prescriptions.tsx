@@ -93,7 +93,7 @@ export default function PrescriptionsScreen() {
         window.open(url, '_blank', 'noopener,noreferrer');
         setTimeout(() => URL.revokeObjectURL(url), 60_000);
       } else {
-        const localFile = new File(Paths.cache, `seniorcare-prescription-${document.id}.${extension}`);
+        const localFile = new File(Paths.cache, `izivey-prescription-${document.id}.${extension}`);
         await localFile.write(bytes);
         await File.preview(localFile, { title: document.title, mimeType: document.mimeType });
       }

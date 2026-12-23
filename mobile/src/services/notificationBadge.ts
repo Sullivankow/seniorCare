@@ -15,13 +15,29 @@ Notifications.setNotificationHandler({
 });
 
 function unreadPhotoKey(userId: string) {
+  return `izivey.unread-family-photos.${userId}`;
+}
+
+// Clé historique (ancien nom SeniorCare) : relue une fois pour migrer les appareils existants.
+function legacyUnreadPhotoKey(userId: string) {
   return `seniorcare.unread-family-photos.${userId}`;
+}
+
+/** Lit la nouvelle clé puis, une fois, la clé historique, qui est alors migrée. */
+async function getItemWithLegacy(key: string, legacyKey: string) {
+  const stored = await SecureStore.getItemAsync(key);
+  if (stored !== null) return stored;
+  const legacy = await SecureStore.getItemAsync(legacyKey).catch(() => null);
+  if (legacy === null) return null;
+  await SecureStore.setItemAsync(key, legacy).catch(() => undefined);
+  await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
+  return legacy;
 }
 
 async function updateAppBadge(userId: string) {
   if (Platform.OS === "web") return;
   const [unreadPhotos, delivered] = await Promise.all([
-    SecureStore.getItemAsync(unreadPhotoKey(userId)),
+    getItemWithLegacy(unreadPhotoKey(userId), legacyUnreadPhotoKey(userId)),
     Notifications.getPresentedNotificationsAsync(),
   ]);
   const hasReminder = delivered.some(
@@ -37,6 +53,7 @@ async function updateAppBadge(userId: string) {
 export async function markFamilyPhotosUnread(userId: string) {
   if (Platform.OS === "web") return;
   await SecureStore.setItemAsync(unreadPhotoKey(userId), "true");
+  await SecureStore.deleteItemAsync(legacyUnreadPhotoKey(userId)).catch(() => undefined);
   await Notifications.setBadgeCountAsync(1);
 }
 
@@ -51,7 +68,7 @@ export async function refreshFamilyPhotoUnread(userId: string) {
   );
   if (hasDeliveredPhoto) await markFamilyPhotosUnread(userId);
   const unread =
-    (await SecureStore.getItemAsync(unreadPhotoKey(userId))) === "true";
+    (await getItemWithLegacy(unreadPhotoKey(userId), legacyUnreadPhotoKey(userId))) === "true";
   await updateAppBadge(userId);
   return unread;
 }
@@ -59,6 +76,7 @@ export async function refreshFamilyPhotoUnread(userId: string) {
 export async function clearFamilyPhotoUnread(userId: string) {
   if (Platform.OS === "web") return;
   await SecureStore.deleteItemAsync(unreadPhotoKey(userId));
+  await SecureStore.deleteItemAsync(legacyUnreadPhotoKey(userId)).catch(() => undefined);
   const delivered = await Notifications.getPresentedNotificationsAsync();
   await Promise.all(
     delivered

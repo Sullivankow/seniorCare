@@ -37,7 +37,7 @@ async function bootstrap() {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle("SeniorCare API")
+    .setTitle("Izivey API")
     .setDescription(
       "API de suivi des seniors : pointage quotidien « tout va bien », alertes d'urgence et temps réel (Socket.IO, namespace /realtime).",
     )

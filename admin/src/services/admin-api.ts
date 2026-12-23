@@ -5,8 +5,11 @@ const baseUrl = (
 ).replace(/\/$/, "");
 let accessToken: string | null = null;
 let adminName = "Administrateur";
-const sessionTokenKey = "seniorcare.admin.access-token";
-const sessionNameKey = "seniorcare.admin.name";
+const sessionTokenKey = "izivey.admin.access-token";
+const sessionNameKey = "izivey.admin.name";
+// Clés historiques (ancien nom SeniorCare) : relues une fois pour garder la session d'un onglet ouvert.
+const legacySessionTokenKey = "seniorcare.admin.access-token";
+const legacySessionNameKey = "seniorcare.admin.name";
 
 export interface AdminSettings {
   notificationsEnabled: boolean;
@@ -22,6 +25,8 @@ function saveSession(token: string, name: string) {
   try {
     window.sessionStorage.setItem(sessionTokenKey, token);
     window.sessionStorage.setItem(sessionNameKey, name);
+    window.sessionStorage.removeItem(legacySessionTokenKey);
+    window.sessionStorage.removeItem(legacySessionNameKey);
   } catch {
     // Keep this login available in memory when the browser blocks session storage.
   }
@@ -112,8 +117,10 @@ export const adminApi = {
   },
   restoreSession(): boolean {
     try {
-      const token = window.sessionStorage.getItem(sessionTokenKey);
-      const name = window.sessionStorage.getItem(sessionNameKey);
+      const token = window.sessionStorage.getItem(sessionTokenKey)
+        ?? window.sessionStorage.getItem(legacySessionTokenKey);
+      const name = window.sessionStorage.getItem(sessionNameKey)
+        ?? window.sessionStorage.getItem(legacySessionNameKey);
       const expiresAt = token ? readTokenExpiration(token) : null;
       if (!token || !name || !expiresAt || expiresAt <= Date.now()) {
         this.logout();
@@ -202,6 +209,8 @@ export const adminApi = {
     try {
       window.sessionStorage.removeItem(sessionTokenKey);
       window.sessionStorage.removeItem(sessionNameKey);
+      window.sessionStorage.removeItem(legacySessionTokenKey);
+      window.sessionStorage.removeItem(legacySessionNameKey);
     } catch {
       // The in-memory session is still cleared if browser storage is unavailable.
     }
