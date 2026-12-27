@@ -1,6 +1,10 @@
 node_modules
 dist
+.vite
 .expo
 .env
 backend/uploads/
 coverage/
+# Clé privée FCM (compte de service Firebase) : secret, jamais versionné.
+# Elle se téléverse dans les identifiants EAS, pas dans le dépôt.
+*-firebase-adminsdk-*.json

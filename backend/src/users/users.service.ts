@@ -1,6 +1,7 @@
 import {
   ConflictException,
   BadRequestException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
@@ -26,7 +27,7 @@ import { Prescription } from "../prescriptions/prescription.entity";
 import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { DailyItem } from "../daily-planner/daily-item.entity";
-import { Medication } from "../medications/medication.entity";
+import { Medication, MedicationIntake } from "../medications/medication.entity";
 import { Specialist } from "../specialists/specialist.entity";
 import { HealthProfile } from "../health-profile/health-profile.entity";
 import { SupportTicket } from "../support/support-ticket.entity";
@@ -97,6 +98,8 @@ export class UsersService {
   }
 
   async setAdminAccountActive(id: string, actorId: string, isActive: boolean) {
+    // La console ne peut pas se verrouiller : un admin ne désactive jamais son propre compte,
+    // et le dernier admin restant ne peut donc pas être neutralisé depuis l'interface.
     if (id === actorId) throw new BadRequestException("Vous ne pouvez pas désactiver votre propre compte administrateur.");
     const user = await this.requireManagedAccount(id);
     user.isActive = isActive;
@@ -180,6 +183,7 @@ export class UsersService {
 
   /** Suppression atomique du compte et de ses données propres, puis nettoyage best-effort des fichiers média. */
   async deleteAdminManagedAccount(id: string, actorId: string) {
+    // Même invariant que la désactivation : pas d'auto-suppression, donc pas de verrouillage.
     if (id === actorId) throw new BadRequestException("Vous ne pouvez pas supprimer votre propre compte administrateur.");
     const user = await this.requireManagedAccount(id);
     const isSenior = user.role === Role.SENIOR;
@@ -205,8 +209,10 @@ export class UsersService {
         await manager.getRepository(SeniorLink).delete([{ seniorId: id }, { familyId: id }]);
         await manager.getRepository(DailyItem).delete({ seniorId: id });
         await manager.getRepository(Medication).delete({ seniorId: id });
+        await manager.getRepository(MedicationIntake).delete({ seniorId: id });
         await manager.getRepository(Specialist).delete({ seniorId: id });
         await manager.getRepository(HealthProfile).delete({ seniorId: id });
+        await manager.getRepository(HelpRequest).delete({ seniorId: id });
         await manager.getRepository(User).delete({ id });
         return { voiceKeys: voiceMessages.map(({ storageKey }) => storageKey), photoKeys: photos.map(({ storageKey }) => storageKey), prescriptionKeys: prescriptions.map(({ storageKey }) => storageKey) };
       }
@@ -233,19 +239,25 @@ export class UsersService {
   async updateProfile(id: string, dto: UpdateProfileDto) {
     const user = await this.requireUser(id);
     const before = { fullName: user.fullName, email: user.email, phone: user.phone };
+    let emailChanged = false;
     if (dto.email) {
       const email = dto.email.trim().toLowerCase();
       const existing = await this.findByEmail(email);
       if (existing && existing.id !== id) {
         throw new ConflictException("Un compte existe déjà avec cet e-mail.");
       }
+      emailChanged = email !== user.email;
       user.email = email;
     }
     if (dto.fullName !== undefined) user.fullName = dto.fullName.trim();
     if (dto.phone !== undefined) user.phone = dto.phone?.trim() || null;
 
     try {
+      // L'e-mail est l'identifiant de connexion : le changer révoque les sessions,
+      // comme un changement de mot de passe. Le client se reconnecte ensuite.
+      if (emailChanged) user.sessionVersion += 1;
       const saved = await this.repo.save(user);
+      if (emailChanged) this.realtime.disconnectUser(id);
       const after = { fullName: saved.fullName, email: saved.email, phone: saved.phone };
       if (before.fullName !== after.fullName || before.email !== after.email || before.phone !== after.phone) {
         await this.audit.record({
@@ -273,6 +285,8 @@ export class UsersService {
     newPassword: string,
   ) {
     const user = await this.findByIdWithPassword(id);
+    // Même réponse si le compte a disparu entre-temps (suppression concurrente) :
+    // un attaquant authentifié n'apprend rien de plus qu'un mot de passe erroné.
     if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new UnauthorizedException("Mot de passe actuel incorrect.");
     }
@@ -344,6 +358,7 @@ export class UsersService {
 
   async deleteSeniorAccount(id: string, currentPassword: string) {
     const user = await this.findByIdWithPassword(id);
+    // Même réponse 401 si le compte a déjà disparu : pas d'oracle d'existence.
     if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new UnauthorizedException("Mot de passe actuel incorrect.");
     }
@@ -372,7 +387,15 @@ export class UsersService {
       await manager.getRepository(CheckIn).delete({ seniorId: id });
       await manager.getRepository(Alert).delete({ seniorId: id });
       await manager.getRepository(SeniorContact).delete({ seniorId: id });
-      await manager.getRepository(SeniorLink).delete({ seniorId: id });
+      await manager.getRepository(SeniorLink).delete([{ seniorId: id }, { familyId: id }]);
+      await manager.getRepository(SupportTicket).delete({ creatorId: id });
+      await manager.getRepository(PushToken).delete({ userId: id });
+      await manager.getRepository(HelpRequest).delete({ seniorId: id });
+      await manager.getRepository(DailyItem).delete({ seniorId: id });
+      await manager.getRepository(Medication).delete({ seniorId: id });
+      await manager.getRepository(MedicationIntake).delete({ seniorId: id });
+      await manager.getRepository(Specialist).delete({ seniorId: id });
+      await manager.getRepository(HealthProfile).delete({ seniorId: id });
       await manager.getRepository(User).delete({ id });
 
       return {
@@ -384,6 +407,7 @@ export class UsersService {
     });
 
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId: id, action: "ACCOUNT_DELETED", category: "Comptes", description: `Suppression autonome du compte ${user.fullName}.`, targetType: "user", targetId: id, details: { role: user.role } });
 
     // The database rows are removed atomically; external storage cleanup is best-effort.
     await Promise.all([
@@ -406,6 +430,9 @@ export class UsersService {
   /** Suppression autonome du compte connecté, avec un périmètre adapté à chaque rôle. */
   async deleteOwnAccount(id: string, currentPassword: string) {
     const user = await this.findById(id);
+    // Inatteignable via les guards HTTP (SENIOR/FAMILY uniquement), mais ce service
+    // est public : refuser explicitement plutôt que traiter un admin comme senior.
+    if (user?.role === Role.ADMIN) throw new ForbiddenException("La suppression d'un compte administrateur passe par la console.");
     if (user?.role === Role.FAMILY) return this.deleteFamilyAccount(id, currentPassword);
     return this.deleteSeniorAccount(id, currentPassword);
   }
@@ -413,6 +440,7 @@ export class UsersService {
   /** Suppression d'un compte famille : ses rattachements, ses envois et ses jetons, sans toucher aux données des seniors suivis. */
   async deleteFamilyAccount(id: string, currentPassword: string) {
     const user = await this.findByIdWithPassword(id);
+    // Même réponse 401 si le compte a déjà disparu : pas d'oracle d'existence.
     if (!user || !(await bcrypt.compare(currentPassword, user.passwordHash))) {
       throw new UnauthorizedException("Mot de passe actuel incorrect.");
     }
@@ -450,6 +478,7 @@ export class UsersService {
     });
 
     this.realtime.disconnectUser(id);
+    await this.audit.record({ actorId: id, action: "ACCOUNT_DELETED", category: "Comptes", description: `Suppression autonome du compte ${user.fullName}.`, targetType: "user", targetId: id, details: { role: user.role } });
 
     // The database rows are removed atomically; external storage cleanup is best-effort.
     await Promise.all([
@@ -477,6 +506,8 @@ export class UsersService {
       where: {
         inviteCode: inviteCode.toUpperCase(),
         role: Role.SENIOR,
+        // Un compte désactivé par la console ne doit plus accepter de rattachements.
+        isActive: true,
         inviteCodeExpiresAt: MoreThan(new Date()),
       },
     });

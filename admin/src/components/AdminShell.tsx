@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Activity, Bell, BriefcaseBusiness, ChartColumnIncreasing, ChevronDown, ClipboardList, HeartPulse, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck, Users, X } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Activity, Bell, ChevronDown, ClipboardList, HeartPulse, LayoutDashboard, LogOut, Menu, Search, Settings, ShieldCheck, Users, X } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Screen } from "../types";
 import { Initials } from "./ui";
@@ -7,8 +7,6 @@ import { Initials } from "./ui";
 const navigation: { id: Screen; label: string; icon: typeof LayoutDashboard }[] = [
   { id: "overview", label: "Vue d'ensemble", icon: LayoutDashboard },
   { id: "users", label: "Utilisateurs", icon: Users },
-  { id: "revenue", label: "Revenus", icon: ChartColumnIncreasing },
-  { id: "collaborators", label: "Collaborateurs", icon: BriefcaseBusiness },
   { id: "support", label: "Support & bugs", icon: ClipboardList },
   { id: "alerts", label: "Alertes", icon: Bell },
   { id: "health", label: "Santé du service", icon: HeartPulse },
@@ -20,6 +18,17 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
   const [menuOpen, setMenuOpen] = useState(false);
   const active = navigation.find((item) => item.id === screen);
   const changeScreen = (next: Screen) => { setScreen(next); setMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setScreen("users");
+        setMenuOpen(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [setScreen]);
 
   return (
     <div className="min-h-screen bg-canvas text-ink">
@@ -42,7 +51,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
         <div className="sidebar-bottom">
           <div className="flex items-center gap-3 rounded-xl bg-white/[0.07] p-3">
             <div className="grid size-9 place-items-center rounded-full bg-white/15 text-white"><ShieldCheck size={18} /></div>
-            <div><p className="text-xs font-semibold text-white">Session protégée</p><p className="mt-0.5 text-[11px] text-white/50">Double authentification</p></div>
+            <div><p className="text-xs font-semibold text-white">Session protégée</p><p className="mt-0.5 text-[11px] text-white/50">Effacée à la fermeture de l’onglet</p></div>
           </div>
           <button className="mt-3 flex w-full items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-white/[0.07]" onClick={onLogout}>
             <Initials name={adminName} className="admin-avatar" />
@@ -58,7 +67,7 @@ export function AdminShell({ screen, setScreen, openTickets, adminName, onLogout
           <div className="hidden min-w-0 items-center gap-2 text-sm text-muted md:flex"><span>Izivey</span><span className="text-line">/</span><span className="font-semibold text-ink">{active?.label}</span></div>
           <div className="ml-auto flex items-center gap-2 sm:gap-4">
             <button className="top-search hidden sm:flex" onClick={() => changeScreen("users")}><Search size={15} /><span>Rechercher un utilisateur</span><kbd>⌘ K</kbd></button>
-            <button className="icon-button relative" aria-label="Voir les alertes" onClick={() => changeScreen("alerts")}><Bell size={18} /><span className="absolute right-2 top-2 size-2 rounded-full bg-coral ring-2 ring-white" /></button>
+            <button className="icon-button relative" aria-label="Voir les alertes" onClick={() => changeScreen("alerts")}><Bell size={18} />{openTickets > 0 && <span className="absolute right-2 top-2 size-2 rounded-full bg-coral ring-2 ring-white" />}</button>
             <button className="hidden items-center gap-2 border-l border-line pl-4 sm:flex" onClick={() => changeScreen("settings")}><Initials name={adminName} className="admin-avatar light-avatar" /><span className="max-w-28 truncate text-xs font-semibold">{adminName.split(" ")[0]}</span><ChevronDown size={14} className="text-muted" /></button>
           </div>
         </header>

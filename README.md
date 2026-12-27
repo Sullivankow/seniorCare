@@ -9,6 +9,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 | ---------- | ---------------------------------------------------------------------------------------------- |
 | `mobile/`  | React Native · Expo SDK 58 · Expo Go · expo-router · expo-blur · TypeScript · Socket.IO client |
 | `backend/` | NestJS 11 · TypeORM · PostgreSQL · JWT · Swagger · Socket.IO                                   |
+| `admin/`   | React 19 · Vite 6 · Tailwind CSS 4 · TypeScript · console d'administration                     |
 
 ## État actuel du projet
 
@@ -87,19 +88,30 @@ Scannez le QR code avec Expo Go. L'app **détecte toute seule l'IP de votre PC**
 
 > Si le téléphone n'arrive pas à joindre l'API : autorisez le port **3000** dans le pare-feu Windows/macOS, ou forcez l'adresse dans `mobile/.env` : `EXPO_PUBLIC_API_URL=http://IP_DE_VOTRE_PC:3000`.
 
+### Étape 4 : la console d'administration (facultatif)
+
+```bash
+cd admin
+cp .env.example .env.local   # puis renseignez VITE_API_URL=http://localhost:3000/api
+npm install
+npm run dev
+```
+
+Ouvrez l'adresse affichée par Vite. Créez le premier compte admin depuis l'écran de connexion avec la clé `ADMIN_REGISTRATION_KEY` configurée côté API (voir `admin/README.md`).
+
 ### Vérifications TypeScript
 
-Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les types sans générer de fichiers. Le backend peut aussi être compilé avec `npm run build`.
+Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les types sans générer de fichiers. Le backend se compile avec `npm run build` depuis `backend/`; la console admin se vérifie et se construit avec `npm run build` depuis `admin/` (types puis bundle Vite).
 
 ### Tests, lint et intégration continue
 
-Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe, l'enregistrement des ordonnances et la validation des signatures de fichiers envoyés. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/` et `mobile/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile vérifie aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute lint, tests backend, vérifications TypeScript et build backend sur chaque push et pull request.
+Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe, l'enregistrement des ordonnances, la validation des signatures de fichiers envoyés, les suppressions de compte, l'audit best-effort, les tickets de support et la position des alertes. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/`, `mobile/` et `admin/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile et l'admin vérifient aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute le lint des trois applications, les tests backend, les vérifications TypeScript et les builds backend et admin sur chaque push et pull request.
 
 ### Mot de passe oublié
 
 La récupération est disponible sur l’écran de connexion pour les comptes senior et famille, sans service tiers payant obligatoire. L’API génère un jeton aléatoire valable 15 minutes, conserve uniquement son empreinte SHA-256 en base et invalide automatiquement le jeton après utilisation ou expiration.
 
-L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM` de `backend/.env`. Le lien cible peut être ajusté avec `PASSWORD_RESET_URL` (`izivey://reset-password` par défaut). Vous pouvez utiliser votre propre serveur SMTP ou un fournisseur adapté. Sans configuration SMTP, le message n’est pas envoyé et le lien n’est pas écrit dans les journaux. L’API renvoie la même réponse que le compte existe ou non.
+L’envoi utilise SMTP via les variables `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASSWORD` et `MAIL_FROM` de `backend/.env`. Le lien cible peut être ajusté avec `PASSWORD_RESET_URL` (`izivey://reset-password` par défaut). Vous pouvez utiliser votre propre serveur SMTP ou un fournisseur adapté. Si SMTP n’est pas configuré (ou sans expéditeur `MAIL_FROM`), l’API répond 503 pour tout le monde plutôt qu’un succès mensonger; le lien n’est jamais écrit dans les journaux. Quand l’envoi est possible, l’API renvoie la même réponse que le compte existe ou non.
 
 Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-reset-fields.sql` et `backend/sql/phase-2-auth-hardening.sql`. Les routes publiques sont `POST /api/auth/forgot-password` et `POST /api/auth/reset-password`.
 
@@ -109,7 +121,7 @@ Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U
 
 ### Connexion et session
 
-Le mot de passe n'est jamais conservé par l'application. Seul le jeton de session révocable est stocké dans `SecureStore` sur iOS et Android. Les anciens mots de passe mémorisés par une version précédente sont supprimés au démarrage. Le mot de passe peut être affiché temporairement pendant sa saisie avec l’icône œil. Les nouveaux mots de passe doivent contenir au moins 12 caractères. Après un changement de mot de passe, la session courante est fermée; un changement ou une réinitialisation invalide les autres jetons déjà émis.
+Le mot de passe n'est jamais conservé par l'application. Seul le jeton de session révocable est stocké dans `SecureStore` sur iOS et Android. Les anciens mots de passe mémorisés par une version précédente sont supprimés au démarrage. Le mot de passe peut être affiché temporairement pendant sa saisie avec l’icône œil. Les nouveaux mots de passe doivent contenir entre 12 et 128 caractères. Après un changement de mot de passe, la session courante est fermée; un changement ou une réinitialisation invalide les autres jetons déjà émis. Changer son adresse e-mail révoque aussi les sessions : reconnectez-vous ensuite.
 
 Les codes d'invitation sont valides 7 jours; le senior peut les renouveler depuis son profil. Un proche déjà relié peut aussi partager le code depuis **Famille → Le cercle de… → Inviter un autre aidant**. Si le code a expiré, l'API en crée un nouveau; les liens déjà établis restent actifs. La personne invitée doit créer son propre compte Famille puis saisir le code via **Plus → Ajouter un proche**. Le code donne accès aux données partagées du senior : ne le transmettre qu'à une personne de confiance. Depuis son répertoire, le senior peut retirer un proche; ses prochains appels API sont refusés et son appareil est aussitôt retiré du flux temps réel.
 
@@ -159,7 +171,7 @@ La fiche **Informations du proche**, affichée en premier dans Services, permet 
 
 Le senior peut modifier son nom et son e-mail, ajouter/remplacer/supprimer sa photo de profil privée, changer son mot de passe en saisissant l'ancien, et supprimer définitivement son compte après confirmation par mot de passe. Les comptes famille disposent des mêmes réglages de nom, e-mail, photo de profil et mot de passe depuis leur écran profil. Un compte famille peut aussi supprimer son compte : la suppression retire dans une transaction ses rattachements, les photos et ordonnances qu'il a envoyées, ses tickets de support, ses jetons push et les demandes d'aide qui lui étaient adressées. Les données des seniors suivis sont conservées; seule l'attribution des alertes traitées au compte effacé est retirée. Les photos de profil acceptent JPEG, PNG et WebP jusqu'à 12 Mio; elles sont servies uniquement au senior connecté. En stockage local, elles vont dans `backend/uploads/profile-photos/` par défaut (`PROFILE_STORAGE_DIR` permet de changer le répertoire). Le stockage S3 partagé se configure avec `MEDIA_STORAGE_DRIVER=s3` et les variables `MEDIA_S3_*`.
 
-La suppression retire dans une transaction le compte senior, ses pointages, alertes, liens, contacts, photos familiales, ordonnances et messages vocaux. Le retrait des fichiers du stockage est ensuite tenté; tout échec est inscrit dans les journaux du backend. Avec `DB_SYNCHRONIZE=false`, exécutez une fois la migration depuis la racine du dépôt : `psql -U postgres -d izivey -f backend/sql/create-user-profile-fields.sql`. Pour activer le dossier des ordonnances sur une base existante, exécutez également `psql -U postgres -d izivey -f backend/sql/create-prescriptions.sql`.
+La suppression retire dans une transaction le compte senior, ses pointages, alertes, liens, contacts, photos familiales, ordonnances et messages vocaux, ainsi que son agenda, ses traitements et confirmations de prise, ses spécialistes, sa fiche santé, ses demandes d’aide, ses tickets de support et ses jetons push. Le retrait des fichiers du stockage est ensuite tenté; tout échec est inscrit dans les journaux du backend. Avec `DB_SYNCHRONIZE=false`, exécutez une fois la migration depuis la racine du dépôt : `psql -U postgres -d izivey -f backend/sql/create-user-profile-fields.sql`. Pour activer le dossier des ordonnances sur une base existante, exécutez également `psql -U postgres -d izivey -f backend/sql/create-prescriptions.sql`.
 
 ### Rappel quotidien de pointage
 
@@ -173,7 +185,7 @@ Quand un proche ajoute une photo, le senior reçoit une notification push et une
 
 Le réglage **Notifications push** demande la permission système et active l'inscription du jeton du compte connecté. Côté famille, les interrupteurs **Alertes d’urgence (SOS)** et **Demandes d’aide** règlent chaque catégorie indépendamment sur tous les appareils du compte. Ils sont désactivés tant que le réglage principal est coupé ou que la permission système est refusée, afin qu'aucune catégorie ne paraisse active sans pouvoir recevoir d'alerte. Toucher une notification d'urgence ouvre l'historique du senior et met en évidence l'alerte concernée. Les échecs Expo sont journalisés sans retarder l'enregistrement du SOS; les jetons rejetés avec `DeviceNotRegistered` sont supprimés. Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d izivey -f backend/sql/add-family-push-preferences.sql`.
 
-Pour publier les notifications, associez d'abord l'application au projet EAS avec `cd mobile && npx eas-cli@latest init`; la commande inscrit `extra.eas.projectId` dans `app.json`. `EXPO_PUBLIC_EAS_PROJECT_ID` dans l'environnement de build EAS (ou `mobile/.env`) peut aussi servir à fournir ou remplacer cet ID. Configurez ensuite les identifiants de notification Android FCM v1 et les identifiants APNs iOS dans les identifiants du projet EAS. Ces identifiants sont des secrets et ne doivent pas être ajoutés au dépôt. Une installation native de développement ou de production est nécessaire; Expo Go ne permet pas de valider l'envoi distant réel.
+Pour publier les notifications, associez d'abord l'application au projet EAS avec `cd mobile && npx eas-cli@latest init`; la commande inscrit `extra.eas.projectId` dans `app.json`. `EXPO_PUBLIC_EAS_PROJECT_ID` dans l'environnement de build EAS (ou `mobile/.env`) peut aussi servir à fournir ou remplacer cet ID. Configurez ensuite les identifiants de notification Android FCM v1 (téléversez la clé JSON du compte de service Firebase) et les identifiants APNs iOS dans les identifiants du projet EAS. Ces identifiants sont des secrets et ne doivent pas être ajoutés au dépôt. Refaite ensuite une installation native : un build antérieur à la configuration ne recevra pas les push. Une installation native de développement ou de production est nécessaire; Expo Go ne permet pas de valider l'envoi distant réel.
 
 ### Sécurité
 
@@ -193,7 +205,7 @@ Dans **Paramètres → Accessibilité**, le senior peut choisir une taille de te
 6. L'urgence clôturée apparaît dans **Plus → Urgences passées**; le proche peut la supprimer après confirmation.
 7. Dans **Aujourd'hui**, ouvrir **Historique** depuis les actions rapides pour parcourir, sélectionner puis supprimer un ou plusieurs pointages.
 
-Au déclenchement du SOS, l’application demande l’autorisation de localisation au premier plan. Si elle est accordée et qu’une position est disponible sous 8 secondes, ses coordonnées sont jointes à l’alerte et les proches peuvent ouvrir la carte depuis le tableau de bord ou l’historique. En cas de refus, d’indisponibilité du GPS ou de délai dépassé, l’alerte est tout de même envoyée sans position. Aucune localisation n’est demandée au lancement ni suivie en arrière-plan. Après modification de la configuration du plugin, reconstruisez les applications natives de production ou de développement.
+Au déclenchement du SOS, l’alerte part immédiatement; l’application demande ensuite l’autorisation de localisation au premier plan et, si elle est accordée avec une position disponible sous 8 secondes, les coordonnées sont attachées à l’alerte (`PATCH /api/alerts/:id/position`) et les proches peuvent ouvrir la carte depuis le tableau de bord ou l’historique. En cas de refus, d’indisponibilité du GPS ou de délai dépassé, l’alerte reste envoyée sans position. Aucune localisation n’est demandée au lancement ni suivie en arrière-plan. Après modification de la configuration du plugin, reconstruisez les applications natives de production ou de développement.
 
 Astuce : vous pouvez aussi jouer le rôle d'un des deux avec Swagger (`POST /api/checkins`) pour voir le temps réel sur le téléphone.
 
@@ -210,7 +222,8 @@ src/
 ├── main.ts                 Bootstrap : préfixe /api, validation, Swagger
 ├── app.module.ts           Connexion PostgreSQL + assemblage des modules
 ├── common/                 Guards JWT/rôles/débit, décorateurs, enum Role
-├── auth/                   Inscription, connexion, stratégie JWT
+├── auth/                   Inscription, connexion, stratégie JWT, réinitialisation du mot de passe
+├── admin/                  Console : comptes, audit, tickets, santé du service, réglages
 ├── users/                  Comptes, profils seniors, authentification des modifications et photo privée
 ├── links/                  Rattachement famille ↔ senior et répertoire de contacts du senior
 ├── checkins/               Pointages « Je vais bien » (côté senior)
@@ -225,7 +238,11 @@ src/
 ├── prescriptions/          Documents d'ordonnance privés
 ├── specialists/            Répertoire privé des spécialistes par senior
 ├── health-profile/         Fiche santé privée partagée avec les proches liés
-└── support/                Tickets, échanges privés et traitement par l'administration
+├── support/                Tickets, échanges privés et traitement par l'administration
+├── health/                 Contrôles de santé de l'instance (versions, push, stockage, logs)
+├── security/               Centre de sécurité du compte et appareils
+├── media/                  Stockage des fichiers privés (local ou S3)
+└── diagnostics/            Journalisation structurée des erreurs serveur
 ```
 
 **Temps réel** : namespace Socket.IO `/realtime`. À la connexion (JWT dans `auth.token`), le senior rejoint sa room `senior:<id>` et chaque proche rejoint les rooms des seniors qu'il suit. Les services diffusent les pointages, alertes, messages vocaux, photos et réactions photo ; seules les personnes concernées les reçoivent.
@@ -256,14 +273,15 @@ src/
 | GET     | `/api/admin/support/tickets/:id`                         | admin            | Lire le ticket et son auteur                                 |
 | POST    | `/api/admin/support/tickets/:id/replies`                 | admin            | Répondre à l'utilisateur                                    |
 | PATCH   | `/api/admin/support/tickets/:id/status`                  | admin            | Changer le statut du ticket                                  |
-| PUT     | `/api/users/me`                                          | senior           | Modifier son nom et son e-mail                              |
-| POST    | `/api/users/me/password`                                 | senior           | Changer le mot de passe                                     |
-| POST    | `/api/users/me/photo` · `GET/DELETE /api/users/me/photo` | senior           | Gérer et lire sa photo privée                               |
-| DELETE  | `/api/users/me`                                          | senior           | Supprimer son compte et ses données                         |
+| PUT     | `/api/users/me`                                          | senior / famille | Modifier son nom et son e-mail                              |
+| POST    | `/api/users/me/password`                                 | senior / famille | Changer le mot de passe                                     |
+| POST    | `/api/users/me/photo` · `GET/DELETE /api/users/me/photo` | senior / famille | Gérer et lire sa photo privée                               |
+| DELETE  | `/api/users/me`                                          | senior / famille | Supprimer son compte et ses données                         |
 | POST    | `/api/checkins`                                          | senior           | « Je vais bien » / « Pas très en forme »                    |
 | GET     | `/api/checkins/me/last`                                  | senior           | Dernier pointage                                            |
 | POST    | `/api/alerts`                                            | senior           | Déclencher une urgence                                      |
 | GET     | `/api/alerts/me/active`                                  | senior           | Alerte active                                               |
+| PATCH   | `/api/alerts/:id/position`                               | senior           | Attacher la position GPS après l'envoi                      |
 | POST    | `/api/alerts/:id/resolve`                                | senior / famille | Clôturer une alerte                                         |
 | POST    | `/api/family/seniors`                                    | famille          | Suivre un senior (code)                                     |
 | GET     | `/api/family/seniors`                                    | famille          | Tableau de bord                                             |
@@ -303,7 +321,7 @@ src/
 app/                        Routes Expo Router : écrans et orchestration par rôle
 ├── _layout.tsx             Fournit la session et l'apparence (AuthProvider, AppearanceProvider)
 ├── index.tsx               Aiguillage : login / interface senior / interface famille
-├── (auth)/                 login, register
+├── (auth)/                 login, register, mot de passe oublié, textes juridiques publics
 ├── (senior)/               Accueil, album photo, répertoire, profil et réglages
 └── (family)/               Tableau de bord, alertes, archives, réglages et écrans par senior
 src/
@@ -315,6 +333,9 @@ src/
 ├── features/settings/      Pages d'information et sections de navigation partagées des réglages
 ├── theme.ts                Couleurs, tailles, espacements (seule source de style)
 └── config.ts · types.ts · utils/
+assets/                      Icônes et splash (temporaires : à remplacer par le design définitif)
+eas.json · app.json          Profils de build EAS et configuration Expo (identifiants, permissions)
+scripts/                     Génération reproductible des visuels temporaires
 ```
 
 Principes : les écrans assurent la navigation et l'orchestration des données; les composants métier réutilisables vivent dans `features/`, l'UI générique dans `components/ui/`, et les règles visuelles partagées dans `theme.ts`. Pour ajouter une fonctionnalité : un module Nest + un dossier `features/xxx` + une route dans `app/`.
@@ -330,10 +351,13 @@ Interface senior pensée pour l'accessibilité : texte 18 pt et plus, fort contr
 3. **Migrations TypeORM** à la place de `DB_SYNCHRONIZE=true` avant la mise en production.
 4. Fuseau horaire par utilisateur, heure de rappel personnalisée.
 5. SMS de secours.
-6. Tests d'intégration/e2e et déploiement (Docker + PostgreSQL managé); le workflow CI qualité et les tests unitaires backend ciblés sont déjà en place.
+6. Tests d'intégration/e2e et déploiement (Docker + PostgreSQL managé); le workflow CI qualité, les tests unitaires backend ciblés et le lint des trois applications sont déjà en place.
 
 ## 4. Sécurité : à faire avant la production
 
-- Changer `JWT_SECRET` et le mot de passe PostgreSQL (celui du développement a été partagé en clair).
+- Changer `JWT_SECRET` (secret fort, jamais `change-me`) et le mot de passe PostgreSQL (celui du développement a été partagé en clair). En production, l'API refuse de démarrer sans `DB_HOST`, `DB_USERNAME`, `DB_PASSWORD`, `DB_NAME` ni secret fort.
 - Définir `CORS_ORIGINS` avec les origines web exactes autorisées en production.
-- Servir l'API en HTTPS.
+- Servir l'API en HTTPS; passer `TRUST_PROXY=1` uniquement derrière un reverse proxy de confiance (sinon le rate limiting se base sur une IP usurpable).
+- Swagger (`/docs`) et les en-têtes de sécurité (helmet) sont gérés par l'API : docs coupées en production, CSP à configurer côté hébergeur pour la console (voir `admin/README.md`).
+- Définir `VITE_API_URL` (https) au build de la console et `EXPO_PUBLIC_API_URL` (https) au build mobile; sans ces variables, les builds de production refusent de démarrer.
+- Créer le premier compte admin par appel API direct (l'écran de création est masqué dans les builds de production).

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, Patch, Put, Query, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Put, Query, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { DataSource } from "typeorm";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
@@ -9,6 +9,7 @@ import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { UsersService } from "../users/users.service";
 import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } from "./dto/update-admin-user.dto";
 import { AuditService } from "../audit/audit.service";
+import { escapeLikeWildcards } from "../common/like-escape";
 import { SystemHealthService } from "../health/system-health.service";
 import { AdminSettingsService } from "./admin-settings.service";
 import { UpdateAdminSettingsDto } from "./dto/update-admin-settings.dto";
@@ -55,8 +56,8 @@ export class AdminController {
     if (status === "ACTIVE" || status === "DISABLED") { parameters.push(status === "ACTIVE"); filters.push(`u."isActive" = $${parameters.length}`); }
     if (status === "NO_NEWS") filters.push(`u.role = 'SENIOR' AND u."isActive" = true AND NOT EXISTS (SELECT 1 FROM checkins recent WHERE recent."seniorId" = u.id AND recent."createdAt" >= now() - interval '48 hours')`);
     if (search.trim()) {
-      parameters.push(`%${search.trim().slice(0, 100)}%`);
-      filters.push(`(u."fullName" ILIKE $${parameters.length} OR u.email ILIKE $${parameters.length} OR COALESCE(u.phone, '') ILIKE $${parameters.length})`);
+      parameters.push(`%${escapeLikeWildcards(search.trim().slice(0, 100))}%`);
+      filters.push(`(u."fullName" ILIKE $${parameters.length} ESCAPE '\\' OR u.email ILIKE $${parameters.length} ESCAPE '\\' OR COALESCE(u.phone, '') ILIKE $${parameters.length} ESCAPE '\\')`);
     }
     const where = filters.join(" AND ");
     const countRows = await this.dataSource.query(`SELECT count(*)::int AS total FROM users u WHERE ${where}`, parameters);
@@ -83,7 +84,7 @@ export class AdminController {
 
   @Get("users/:id")
   @ApiOperation({ summary: "Consulter les informations de profil non médicales d'un compte" })
-  async getUser(@Param("id") id: string) {
+  async getUser(@Param("id", ParseUUIDPipe) id: string) {
     const rows = await this.dataSource.query(`
       SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt",
         u."profilePhotoUpdatedAt", u."termsAcceptedAt", u."termsVersion", u."privacyPolicyAcceptedAt", u."privacyPolicyVersion",
@@ -106,29 +107,29 @@ export class AdminController {
   }
 
   @Put("users/:id")
-  updateUser(@Param("id") id: string, @Body() dto: UpdateAdminUserDto, @CurrentUser() actor: AuthUser) {
+  updateUser(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateAdminUserDto, @CurrentUser() actor: AuthUser) {
     return this.usersService.updateAdminProfile(id, dto, actor.id);
   }
 
   @Patch("users/:id/status")
-  updateUserStatus(@Param("id") id: string, @Body() dto: UpdateAdminUserStatusDto, @CurrentUser() actor: AuthUser) {
+  updateUserStatus(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateAdminUserStatusDto, @CurrentUser() actor: AuthUser) {
     return this.usersService.setAdminAccountActive(id, actor.id, dto.isActive);
   }
 
   @Patch("users/:id/role")
-  updateUserRole(@Param("id") id: string, @Body() dto: UpdateAdminUserRoleDto, @CurrentUser() actor: AuthUser) {
+  updateUserRole(@Param("id", ParseUUIDPipe) id: string, @Body() dto: UpdateAdminUserRoleDto, @CurrentUser() actor: AuthUser) {
     return this.usersService.changeAdminManagedRole(id, actor.id, dto.role);
   }
 
   @Patch("users/:id/beta-access")
   @ApiOperation({ summary: "Activer ou retirer l'accès bêta individuel d'un compte" })
-  updateBetaAccess(@Param("id") id: string, @Body() dto: { enabled?: unknown } | undefined, @CurrentUser() actor: AuthUser) {
+  updateBetaAccess(@Param("id", ParseUUIDPipe) id: string, @Body() dto: { enabled?: unknown } | undefined, @CurrentUser() actor: AuthUser) {
     if (typeof dto?.enabled !== "boolean") throw new BadRequestException("L'état de l'accès bêta est invalide.");
     return this.usersService.setBetaAccess(id, actor.id, dto.enabled);
   }
 
   @Delete("users/:id")
-  deleteUser(@Param("id") id: string, @CurrentUser() actor: AuthUser) {
+  deleteUser(@Param("id", ParseUUIDPipe) id: string, @CurrentUser() actor: AuthUser) {
     return this.usersService.deleteAdminManagedAccount(id, actor.id);
   }
 
@@ -202,8 +203,8 @@ export class AdminController {
           role: user.role === 'SENIOR' ? 'Senior' : 'Famille', isActive: user.isActive,
           phone: user.phone ?? null, createdAt: user.createdAt, profilePhotoUpdatedAt: user.profilePhotoUpdatedAt ?? null,
           status: !user.isActive ? 'Désactivé' : user.role === 'FAMILY' ? 'Actif' : !last || Date.now() - last.getTime() > 48 * 3600000 ? 'Sans nouvelles' : 'Actif',
-          city: 'Non renseignée', lastActivity: fmt(last ?? user.createdAt), checkin: fmt(last),
-          appVersion: 'Non renseignée', linkedUsers: user.linkedUsers ?? [] };
+          lastActivity: fmt(last ?? user.createdAt), checkin: fmt(last),
+          linkedUsers: user.linkedUsers ?? [] };
       }),
       alerts: alertRows.map((alert) => ({ id: alert.id, severity: alert.status === 'ACTIVE' ? 'Urgent' : 'Serein',
         type: 'SOS', person: alert.person, date: fmt(alert.createdAt), detail: alert.message || 'Aucun détail fourni.',

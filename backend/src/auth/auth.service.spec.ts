@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { BadRequestException, UnauthorizedException } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
 import { AuthService } from './auth.service';
 import { UsersService } from '../users/users.service';
@@ -72,5 +72,66 @@ describe('AuthService', () => {
     const errors = await validate(registration);
 
     expect(errors.some(({ property }) => property === 'password')).toBe(true);
+  });
+});
+
+describe('AuthService public registration guard', () => {
+  const buildService = () => {
+    const users = { findByEmail: jest.fn(), create: jest.fn(), revokeSessions: jest.fn() };
+    const audit = { record: jest.fn() };
+    const service = new AuthService(
+      users as unknown as UsersService,
+      { sign: jest.fn().mockReturnValue('token') } as never,
+      { get: jest.fn() } as never,
+      audit as never,
+    );
+    return { service, users, audit };
+  };
+
+  const validRegistration = (overrides = {}) => Object.assign(new RegisterDto(), {
+    fullName: 'Jeanne Martin',
+    email: 'jeanne@example.com',
+    password: 'a-long-enough-password',
+    role: Role.SENIOR,
+    termsAccepted: true,
+    privacyPolicyAccepted: true,
+  }, overrides);
+
+  it('rejects the ADMIN role at the DTO boundary', async () => {
+    const errors = await validate(validRegistration({ role: Role.ADMIN }));
+
+    expect(errors.some(({ property }) => property === 'role')).toBe(true);
+  });
+
+  it('accepts senior and family roles at the DTO boundary', async () => {
+    for (const role of [Role.SENIOR, Role.FAMILY]) {
+      const errors = await validate(validRegistration({ role }));
+
+      expect(errors).toEqual([]);
+    }
+  });
+
+  it('rejects overlong passwords at the DTO boundary', async () => {
+    const errors = await validate(validRegistration({ password: 'x'.repeat(129) }));
+
+    expect(errors.some(({ property }) => property === 'password')).toBe(true);
+  });
+
+  it('refuses to persist an ADMIN account even if validation were bypassed', async () => {
+    const { service, users } = buildService();
+
+    await expect(service.register(validRegistration({ role: 'ADMIN' })))
+      .rejects.toBeInstanceOf(BadRequestException);
+
+    expect(users.create).not.toHaveBeenCalled();
+  });
+
+  it('revokes member sessions on explicit logout', async () => {
+    const { service, users, audit } = buildService();
+
+    await expect(service.logoutMember('user-id', Role.SENIOR)).resolves.toEqual({ loggedOut: true });
+
+    expect(users.revokeSessions).toHaveBeenCalledWith('user-id');
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'LOGOUT' }));
   });
 });

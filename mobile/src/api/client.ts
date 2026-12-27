@@ -16,13 +16,33 @@ export const setPremiumAccessRequiredHandler = (handler: (() => void) | null) =>
   premiumAccessRequiredHandler = handler;
 };
 
+/** Délais par type d'appel : l'interface ne doit jamais attendre indéfiniment. */
+const REQUEST_TIMEOUT_MS = 15_000;
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
+/** Un seul nouvel essai, uniquement pour les lectures idempotentes en échec réseau. */
+const GET_MAX_ATTEMPTS = 2;
+const RETRY_DELAY_MS = 500;
+
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchWithTimeout(url: string, init: RequestInit, timeoutMs: number): Promise<Response> {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
 /** Télécharge un média privé en conservant le même contrôle JWT que les appels JSON. */
 export async function downloadPrivateFile(path: string): Promise<ArrayBuffer> {
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetchWithTimeout(`${API_URL}${path}`, {
       headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
-    });
+    }, DOWNLOAD_TIMEOUT_MS);
   } catch (error: unknown) {
     throw connectionError(error);
   }
@@ -43,9 +63,16 @@ export class ApiError extends Error {
 }
 
 function connectionError(error: unknown) {
-  const reason = error instanceof Error ? ` (${error.message})` : "";
+  // En développement, garder l'aide au diagnostic réseau local (Expo Go + API du PC).
+  if (__DEV__) {
+    const reason = error instanceof Error ? ` (${error.message})` : "";
+    return new ApiError(
+      `Impossible de joindre ${API_URL}${reason}. Vérifiez que l'API tourne et que le téléphone est sur le même Wi-Fi.`,
+      0,
+    );
+  }
   return new ApiError(
-    `Impossible de joindre ${API_URL}${reason}. Vérifiez que l'API tourne et que le téléphone est sur le même Wi-Fi.`,
+    "Connexion impossible. Vérifiez votre connexion internet puis réessayez.",
     0,
   );
 }
@@ -103,22 +130,29 @@ export async function request<T>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: {
-        "Content-Type": "application/json",
-        ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-      },
-      // Preserve valid JSON payloads such as `false`, `0` and `null`.
-      body: body === undefined ? undefined : JSON.stringify(body),
-    });
-  } catch (error: unknown) {
-    throw connectionError(error);
+  for (let attempt = 1; ; attempt++) {
+    let response: Response;
+    try {
+      response = await fetchWithTimeout(`${API_URL}${path}`, {
+        method,
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        // Preserve valid JSON payloads such as `false`, `0` and `null`.
+        body: body === undefined ? undefined : JSON.stringify(body),
+      }, REQUEST_TIMEOUT_MS);
+    } catch (error: unknown) {
+      // On ne rejoue que les échecs réseau des lectures ; les erreurs HTTP
+      // (4xx/5xx, gérées dans parseResponse) et les écritures sont définitives.
+      if (method === "GET" && attempt < GET_MAX_ATTEMPTS) {
+        await wait(RETRY_DELAY_MS);
+        continue;
+      }
+      throw connectionError(error);
+    }
+    return parseResponse<T>(response);
   }
-
-  return parseResponse<T>(response);
 }
 
 /** Envoie un fichier multipart sans fixer Content-Type, pour laisser RN générer le boundary. */
@@ -149,11 +183,11 @@ export async function uploadFile<T>(
 
   let response: Response;
   try {
-    response = await fetch(`${API_URL}${path}`, {
+    response = await fetchWithTimeout(`${API_URL}${path}`, {
       method: "POST",
       headers: authToken ? { Authorization: `Bearer ${authToken}` } : {},
       body: form,
-    });
+    }, UPLOAD_TIMEOUT_MS);
   } catch (error: unknown) {
     throw connectionError(error);
   }

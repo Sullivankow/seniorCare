@@ -1,7 +1,9 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState, type Dispatch, type SetStateAction } from "react";
 import { LoginScreen } from "./components/LoginScreen";
 import { AdminShell } from "./components/AdminShell";
-import { AdminApiError, adminApi } from "./services/admin-api";
+import { ErrorBoundary } from "./components/ErrorBoundary";
+import { AdminApiError, adminApi, setUnauthorizedHandler } from "./services/admin-api";
+import { POLL_INTERVAL_MS, openTickets } from "./utils/format";
 import type { DashboardData, Screen, SystemHealth, TicketStatus } from "./types";
 
 const emptyData: DashboardData = { users: [], tickets: [], alerts: [], audit: [], activity: [], metrics: { seniors: 0, family: 0, totalUsers: 0, signupsToday: 0, checkinsToday: 0, alertsToday: 0, alertsWeek: 0 } };
@@ -12,7 +14,46 @@ const AlertsPage = lazy(() => import("./pages/AlertsPage").then((module) => ({ d
 const HealthPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.HealthPage })));
 const AuditPage = lazy(() => import("./pages/OperationsPage").then((module) => ({ default: module.AuditPage })));
 const SettingsPage = lazy(() => import("./pages/SettingsPage").then((module) => ({ default: module.SettingsPage })));
-const FutureAdminPage = lazy(() => import("./pages/FutureAdminPage").then((module) => ({ default: module.FutureAdminPage })));
+
+interface OverviewParts {
+  dashboard: DashboardData | null;
+  tickets: DashboardData["tickets"] | null;
+  health: SystemHealth | null;
+  failures: string[];
+}
+
+/** One resource failing must not blank the two others: partial results apply. */
+async function loadOverviewParts(): Promise<OverviewParts> {
+  const [dashboard, tickets, health] = await Promise.allSettled([
+    adminApi.getDashboard(), adminApi.getSupportTickets(), adminApi.getHealth(),
+  ]);
+  const failures: string[] = [];
+  if (dashboard.status === "rejected") failures.push("tableau de bord");
+  if (tickets.status === "rejected") failures.push("tickets");
+  if (health.status === "rejected") failures.push("santé du service");
+  return {
+    dashboard: dashboard.status === "fulfilled" ? dashboard.value : null,
+    tickets: tickets.status === "fulfilled" ? tickets.value : null,
+    health: health.status === "fulfilled" ? health.value : null,
+    failures,
+  };
+}
+
+function applyOverviewParts(
+  setDataState: Dispatch<SetStateAction<DashboardData>>,
+  setHealthState: Dispatch<SetStateAction<SystemHealth | null>>,
+  parts: OverviewParts,
+) {
+  if (parts.dashboard || parts.tickets) {
+    setDataState((current) => ({
+      ...current,
+      ...(parts.dashboard ?? {}),
+      // The dashboard payload carries no fresh tickets: keep the list unless refreshed.
+      tickets: parts.tickets ?? current.tickets,
+    }));
+  }
+  if (parts.health) setHealthState(parts.health);
+}
 
 export default function App() {
   const [authenticated, setAuthenticated] = useState(false);
@@ -34,35 +75,35 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setUnauthorizedHandler(() => {
+      adminApi.logout();
+      setAuthenticated(false);
+      setError("Votre session administrateur a expiré. Connectez-vous à nouveau.");
+    });
+    return () => setUnauthorizedHandler(null);
+  }, []);
+
+  useEffect(() => {
     if (!authenticated) return;
     let active = true;
     setLoading(true);
-    Promise.all([adminApi.getDashboard(), adminApi.getHealth(), adminApi.getSupportTickets()]).then(([result, serviceHealth, tickets]) => { if (active) { setData({ ...result, tickets }); setHealth(serviceHealth); } }).catch((reason: unknown) => {
+    void loadOverviewParts().then((parts) => {
       if (!active) return;
-      if (reason instanceof AdminApiError && (reason.status === 401 || reason.status === 403)) {
-        adminApi.logout();
-        setAuthenticated(false);
-        setError("Votre session administrateur a expiré. Connectez-vous à nouveau.");
-        return;
+      applyOverviewParts(setData, setHealth, parts);
+      if (parts.failures.length > 0) {
+        setError(`Chargement partiel : ${parts.failures.join(", ")} indisponible(s).`);
       }
-      setError(reason instanceof Error ? reason.message : "Impossible de charger les données administrateur.");
-    }).finally(() => { if (active) setLoading(false); });
+      setLoading(false);
+    });
     return () => { active = false; };
   }, [authenticated]);
 
   useEffect(() => {
     if (!authenticated) return;
     const timer = window.setInterval(() => {
-      void Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets(), adminApi.getHealth()])
-        .then(([dashboard, tickets, serviceHealth]) => { setData({ ...dashboard, tickets }); setHealth(serviceHealth); })
-        .catch((reason: unknown) => {
-          if (reason instanceof AdminApiError && (reason.status === 401 || reason.status === 403)) {
-            adminApi.logout();
-            setAuthenticated(false);
-            setError("Votre session administrateur a expiré. Connectez-vous à nouveau.");
-          }
-        });
-    }, 30_000);
+      // Silent by design: background refresh never steals the screen with an error banner.
+      void loadOverviewParts().then((parts) => applyOverviewParts(setData, setHealth, parts));
+    }, POLL_INTERVAL_MS);
     return () => window.clearInterval(timer);
   }, [authenticated]);
 
@@ -108,14 +149,10 @@ export default function App() {
   };
   const refreshDashboard = async () => {
     setRefreshingDashboard(true);
-    setError("");
-    try {
-      const [dashboard, tickets, serviceHealth] = await Promise.all([adminApi.getDashboard(), adminApi.getSupportTickets(), adminApi.getHealth()]);
-      setData({ ...dashboard, tickets });
-      setHealth(serviceHealth);
-    } catch (reason) {
-      setError(reason instanceof Error ? reason.message : "Impossible d’actualiser le tableau de bord.");
-    } finally { setRefreshingDashboard(false); }
+    const parts = await loadOverviewParts();
+    applyOverviewParts(setData, setHealth, parts);
+    setError(parts.failures.length > 0 ? `Chargement partiel : ${parts.failures.join(", ")} indisponible(s).` : "");
+    setRefreshingDashboard(false);
   };
   const refreshHealth = async () => {
     setRefreshingHealth(true);
@@ -131,19 +168,19 @@ export default function App() {
   if (!sessionReady) return <div className="panel m-8 py-16 text-center text-sm text-muted">Vérification de la session…</div>;
   if (!authenticated) return <LoginScreen onSubmit={signIn} loading={loading} error={error} retryUntil={loginRetryUntil} />;
 
-  return <AdminShell screen={screen} setScreen={setScreen} openTickets={data.tickets.filter((ticket) => ticket.status !== "Résolu").length} adminName={adminApi.getAdminName()} onLogout={signOut}>
+  return <AdminShell screen={screen} setScreen={setScreen} openTickets={openTickets(data.tickets).length} adminName={adminApi.getAdminName()} onLogout={signOut}>
     {error && <div className="mb-5 rounded-xl border border-coral/20 bg-coral/5 px-4 py-3 text-sm text-coral">{error}</div>}
     {notice && <div role="status" className="mb-5 rounded-xl border border-amber/20 bg-amber/5 px-4 py-3 text-sm text-amber">{notice}</div>}
     {loading ? <div className="panel py-16 text-center text-sm text-muted">Chargement des données…</div> : <Suspense fallback={<div className="panel py-16 text-center text-sm text-muted">Chargement de l’écran…</div>}>
+      <ErrorBoundary key={screen} label={`écran ${screen}`}>
       {screen === "overview" && <DashboardPage users={data.users} tickets={data.tickets} alerts={data.alerts} activity={data.activity} metrics={data.metrics} health={health} refreshing={refreshingDashboard} refresh={refreshDashboard} adminName={adminApi.getAdminName()} setScreen={setScreen} selectTicket={(id) => { setFocusedTicketId(id); setScreen("support"); }} />}
       {screen === "users" && <UsersPage />}
-      {screen === "revenue" && <FutureAdminPage section="revenue" />}
-      {screen === "collaborators" && <FutureAdminPage section="collaborators" />}
       {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
       {screen === "health" && <HealthPage health={health} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}
       {screen === "audit" && <AuditPage events={data.audit} onSearch={searchAudit} />}
       {screen === "settings" && <SettingsPage />}
+      </ErrorBoundary>
     </Suspense>}
   </AdminShell>;
 }

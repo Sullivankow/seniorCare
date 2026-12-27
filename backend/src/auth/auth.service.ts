@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   UnauthorizedException,
@@ -29,6 +30,11 @@ export class AuthService {
   ) {}
 
   async register(dto: RegisterDto) {
+    // Défense en profondeur : même si la validation du DTO était contournée,
+    // l'inscription publique ne doit jamais produire un compte administrateur.
+    if (dto.role !== Role.SENIOR && dto.role !== Role.FAMILY) {
+      throw new BadRequestException("Rôle de compte invalide pour l'inscription.");
+    }
     if (await this.users.findByEmail(dto.email)) {
       throw new ConflictException("Un compte existe déjà avec cet e-mail.");
     }
@@ -67,6 +73,8 @@ export class AuthService {
     const expectedKey = this.config.get<string>("ADMIN_REGISTRATION_KEY");
     const providedBytes = Buffer.from(registrationKey ?? "");
     const expectedBytes = Buffer.from(expectedKey ?? "");
+    // Comparaison à temps constant et message unique : impossible de distinguer
+    // une clé absente, une clé erronée ou un serveur non configuré.
     if (!expectedKey || !registrationKey || providedBytes.length !== expectedBytes.length ||
       !timingSafeEqual(providedBytes, expectedBytes)) {
       throw new UnauthorizedException("Clé de création administrateur invalide.");
@@ -100,6 +108,8 @@ export class AuthService {
 
   async logoutMember(userId: string, role: Role) {
     await this.audit.record({ actorId: userId, action: "LOGOUT", category: "Accès", description: `Déconnexion ${role === Role.SENIOR ? "senior" : "famille"}.`, targetType: "user", targetId: userId, details: { role } });
+    // Comme pour l'admin : un jeton volé ne doit plus servir après déconnexion.
+    await this.users.revokeSessions(userId);
     return { loggedOut: true };
   }
 

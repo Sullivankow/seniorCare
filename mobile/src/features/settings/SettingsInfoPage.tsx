@@ -7,10 +7,10 @@ export interface SettingsInfoSection {
     readonly body: string;
 }
 
-export function SettingsInfoPage({ title, sections, reserveTabBarSpace = false }: { readonly title: string; readonly sections: readonly SettingsInfoSection[]; readonly reserveTabBarSpace?: boolean }) {
+export function SettingsInfoPage({ title, sections, reserveTabBarSpace = false, backLabel = 'Retour aux paramètres' }: { readonly title: string; readonly sections: readonly SettingsInfoSection[]; readonly reserveTabBarSpace?: boolean; readonly backLabel?: string }) {
     return (
         <Screen reserveTabBarSpace={reserveTabBarSpace}>
-            <Button label="Retour aux paramètres" variant="ghost" onPress={() => router.back()} />
+            <Button label={backLabel} variant="ghost" onPress={() => router.back()} />
             <AppText variant="huge">{title}</AppText>
             {sections.map((section) => (
                 <Card key={section.title}>

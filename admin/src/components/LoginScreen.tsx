@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight, HeartPulse, ShieldCheck } from "lucide-react";
 
 interface LoginScreenProps {
-  onSubmit: (data: FormData) => void;
+  onSubmit: (data: FormData) => void | Promise<void>;
   loading: boolean;
   error: string;
   retryUntil: number | null;
@@ -11,6 +11,9 @@ interface LoginScreenProps {
 export function LoginScreen({ onSubmit, loading, error, retryUntil }: Readonly<LoginScreenProps>) {
   const [creating, setCreating] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(0);
+  // Account bootstrap stays visible in development only: in production, the first
+  // admin is created with a direct API call so the form is never advertised.
+  const allowBootstrap = !import.meta.env.PROD;
 
   useEffect(() => {
     if (retryUntil === null) {
@@ -48,9 +51,9 @@ export function LoginScreen({ onSubmit, loading, error, retryUntil }: Readonly<L
             {loading ? "Veuillez patienter…" : secondsLeft > 0 ? `Réessayez dans ${countdownLabel}` : creating ? "Créer le compte" : "Se connecter"}<ArrowRight size={16} />
           </button>
         </form>
-        <button type="button" className="mt-4 w-full text-center text-xs font-semibold text-green hover:underline" onClick={() => setCreating((value) => !value)}>
+        {allowBootstrap && <button type="button" className="mt-4 w-full text-center text-xs font-semibold text-green hover:underline" onClick={() => setCreating((value) => !value)}>
           {creating ? "J’ai déjà un compte : me connecter" : "Créer un compte administrateur"}
-        </button>
+        </button>}
 
         {error && <p role="alert" className="mt-4 rounded-lg bg-coral/10 p-3 text-sm text-coral">{error}</p>}
         <div className="mt-6 flex gap-3 rounded-xl bg-green/8 p-4">

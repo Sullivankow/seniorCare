@@ -3,9 +3,10 @@ import {
   Equals,
   IsBoolean,
   IsEmail,
-  IsEnum,
+  IsIn,
   IsString,
   IsOptional,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -23,6 +24,7 @@ export class RegisterDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim() || undefined : value))
   @IsString()
   @MaxLength(30)
+  @Matches(/^(?=(?:.*\d){6,})\+?[\d\s().-]{6,30}$/)
   phone?: string;
 
   @ApiProperty({ example: "jeanne@example.com" })
@@ -32,10 +34,13 @@ export class RegisterDto {
   @ApiProperty({ example: "motdepasse123", minLength: 12 })
   @IsString()
   @MinLength(12)
+  @MaxLength(128)
   password: string;
 
-  @ApiProperty({ enum: Role, example: Role.SENIOR })
-  @IsEnum(Role)
+  @ApiProperty({ enum: [Role.SENIOR, Role.FAMILY], example: Role.SENIOR })
+  // L'inscription publique ne crée jamais d'administrateur : la création admin
+  // passe par /api/admin/auth/register, protégée par ADMIN_REGISTRATION_KEY.
+  @IsIn([Role.SENIOR, Role.FAMILY])
   role: Role;
 
   @ApiProperty({

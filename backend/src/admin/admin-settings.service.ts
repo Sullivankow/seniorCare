@@ -22,6 +22,9 @@ export class AdminSettingsService implements OnModuleInit {
   constructor(private readonly dataSource: DataSource) {}
 
   async onModuleInit() {
+    // En production, le schéma appartient aux scripts versionnés (create-admin-settings.sql) :
+    // le compte applicatif ne doit ni avoir les droits DDL ni gérer le schéma au démarrage.
+    if (process.env.NODE_ENV === "production") return;
     // Keep older installations usable; the SQL migration remains the preferred production setup.
     await this.dataSource.query(`CREATE TABLE IF NOT EXISTS admin_settings (
       key text PRIMARY KEY,

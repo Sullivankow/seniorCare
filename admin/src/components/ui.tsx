@@ -1,5 +1,4 @@
 import type { ReactNode } from "react";
-import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 
 export function PageTitle({ eyebrow, title, description, action }: Readonly<{ eyebrow: string; title: string; description: string; action?: ReactNode }>) {
   return (
@@ -18,15 +17,13 @@ export function StatusBadge({ children, tone = "neutral" }: Readonly<{ children:
   return <span className={`status-badge status-${tone}`}><span className="status-dot" />{children}</span>;
 }
 
-export function MetricCard({ label, value, note, trend, icon, tone }: Readonly<{ label: string; value: string; note: string; trend?: "up" | "down"; icon: ReactNode; tone: string }>) {
-  const Trend = trend === "down" ? ArrowDownRight : ArrowUpRight;
+export function MetricCard({ label, value, note, icon, tone }: Readonly<{ label: string; value: string; note: string; icon: ReactNode; tone: string }>) {
   return (
     <article className="metric-card">
       <div className={`metric-icon ${tone}`}>{icon}</div>
       <p className="mt-4 text-sm font-medium text-muted">{label}</p>
       <div className="mt-1 flex items-baseline justify-between gap-2">
         <strong className="text-[30px] font-semibold tracking-[-0.04em] text-ink">{value}</strong>
-        {trend && <span className="flex items-center text-xs font-semibold text-green"><Trend size={15} /> 12 %</span>}
       </div>
       <p className="mt-1 text-xs text-muted">{note}</p>
     </article>

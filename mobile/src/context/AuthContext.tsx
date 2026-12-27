@@ -4,6 +4,7 @@ import * as SecureStore from 'expo-secure-store';
 import { AuthResponse, User } from '../types';
 import { setAuthToken, setUnauthorizedHandler } from '../api/client';
 import { registerPushToken, unregisterPushToken } from '../services/pushRegistration';
+import { clearAllLocalNotifications } from '../services/notificationBadge';
 import { authApi, userApi } from '../api/endpoints';
 
 const STORAGE_KEY = 'izivey.session';
@@ -17,6 +18,9 @@ interface AuthContextValue {
   token: string | null;
   /** true tant que la session sauvegardée n'a pas été relue au démarrage. */
   loading: boolean;
+  /** Message expliquant une déconnexion subie (session expirée), affiché au login. */
+  sessionNotice: string | null;
+  clearSessionNotice: () => void;
   signIn: (session: AuthResponse) => Promise<void>;
   signOut: () => Promise<void>;
   updateUser: (user: User) => Promise<void>;
@@ -24,11 +28,23 @@ interface AuthContextValue {
 
 const AuthContext = createContext<AuthContextValue | null>(null);
 
+/** Valide la session persistée : un stockage corrompu repart déconnecté. */
+function isStoredSession(value: unknown): value is AuthResponse {
+  return (
+    typeof value === 'object' && value !== null
+    && typeof (value as AuthResponse).accessToken === 'string'
+    && typeof (value as AuthResponse).user?.id === 'string'
+  );
+}
+
 /** Gère la session (token + profil) et la persiste de façon sécurisée sur le téléphone. */
 export function AuthProvider({ children }: { readonly children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionNotice, setSessionNotice] = useState<string | null>(null);
+
+  const clearSessionNotice = useCallback(() => setSessionNotice(null), []);
 
   /** Mémorise le profil rechargé avec son token (droits premium inclus). */
   const storeSessionUser = useCallback(async (accessToken: string, currentUser: User) => {
@@ -41,6 +57,9 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
       setAuthToken(null);
       setToken(null);
       setUser(null);
+      // La 401 peut survenir hors action (restauration, retour au premier plan) :
+      // expliquer la déconnexion au lieu de renvoyer silencieusement au login.
+      setSessionNotice('Votre session a expiré. Reconnectez-vous pour continuer.');
       void SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
       void SecureStore.deleteItemAsync(LEGACY_STORAGE_KEY).catch(() => undefined);
     });
@@ -65,16 +84,20 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
           }
         }
         if (raw) {
-          const session: AuthResponse = JSON.parse(raw);
-          setAuthToken(session.accessToken);
-          setToken(session.accessToken);
-          // Recharger les droits premium au démarrage: une révocation bêta admin
-          // doit être appliquée même si l'application conservait une session locale.
-          try {
-            await storeSessionUser(session.accessToken, await userApi.me());
-          } catch {
-            // Une panne momentanée ne déconnecte pas; l'API reste l'autorité pour les opérations protégées.
-            setUser(session.user);
+          const session: unknown = JSON.parse(raw);
+          if (!isStoredSession(session)) {
+            await SecureStore.deleteItemAsync(STORAGE_KEY).catch(() => undefined);
+          } else {
+            setAuthToken(session.accessToken);
+            setToken(session.accessToken);
+            // Recharger les droits premium au démarrage: une révocation bêta admin
+            // doit être appliquée même si l'application conservait une session locale.
+            try {
+              await storeSessionUser(session.accessToken, await userApi.me());
+            } catch {
+              // Une panne momentanée ne déconnecte pas; l'API reste l'autorité pour les opérations protégées.
+              setUser(session.user);
+            }
           }
         }
       } catch {
@@ -121,6 +144,8 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     if (user) {
       await unregisterPushToken(user.id).catch(() => undefined);
     }
+    // Les rappels planifiés et le badge meurent avec la session (aussi après suppression de compte).
+    await clearAllLocalNotifications().catch(() => undefined);
     setAuthToken(null);
     setToken(null);
     setUser(null);
@@ -138,7 +163,7 @@ export function AuthProvider({ children }: { readonly children: React.ReactNode 
     }
   }, [token]);
 
-  const value = useMemo(() => ({ user, token, loading, signIn, signOut, updateUser }), [user, token, loading, signIn, signOut, updateUser]);
+  const value = useMemo(() => ({ user, token, loading, sessionNotice, clearSessionNotice, signIn, signOut, updateUser }), [user, token, loading, sessionNotice, clearSessionNotice, signIn, signOut, updateUser]);
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

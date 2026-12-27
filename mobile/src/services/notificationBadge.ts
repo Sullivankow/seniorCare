@@ -5,14 +5,7 @@ import { Platform } from "react-native";
 export const CHECKIN_REMINDER_TYPE = "checkin-reminder";
 export const FAMILY_PHOTO_TYPE = "family-photo";
 
-Notifications.setNotificationHandler({
-  handleNotification: async () => ({
-    shouldShowBanner: true,
-    shouldShowList: true,
-    shouldPlaySound: true,
-    shouldSetBadge: true,
-  }),
-});
+// Le gestionnaire global vit dans app/_layout.tsx : un seul endroit, pas d'écrasement à l'import.
 
 function unreadPhotoKey(userId: string) {
   return `izivey.unread-family-photos.${userId}`;
@@ -90,6 +83,21 @@ export async function clearFamilyPhotoUnread(userId: string) {
       ),
   );
   await updateAppBadge(userId);
+}
+
+export async function clearAllLocalNotifications() {
+  if (Platform.OS === "web") return;
+  // Déconnexion ou suppression de compte : rien ne doit sonner après, et le
+  // centre de notifications ne doit pas exposer les alertes du compte précédent.
+  const [scheduled, delivered] = await Promise.all([
+    Notifications.getAllScheduledNotificationsAsync(),
+    Notifications.getPresentedNotificationsAsync(),
+  ]);
+  await Promise.all([
+    ...scheduled.map((item) => Notifications.cancelScheduledNotificationAsync(item.identifier)),
+    ...delivered.map((notification) => Notifications.dismissNotificationAsync(notification.request.identifier)),
+  ]);
+  await Notifications.setBadgeCountAsync(0);
 }
 
 export async function clearCheckInReminderBadge(userId: string) {

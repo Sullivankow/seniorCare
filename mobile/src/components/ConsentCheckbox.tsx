@@ -9,9 +9,12 @@ interface Props {
     label: string;
     checked: boolean;
     onChange: (checked: boolean) => void;
+    /** Lien vers le texte accepté, exigé pour un consentement éclairé. */
+    linkLabel?: string;
+    onLinkPress?: () => void;
 }
 
-export function ConsentCheckbox({ label, checked, onChange }: Readonly<Props>) {
+export function ConsentCheckbox({ label, checked, onChange, linkLabel, onLinkPress }: Readonly<Props>) {
     const { colors } = useAppearance();
 
     return (
@@ -32,7 +35,14 @@ export function ConsentCheckbox({ label, checked, onChange }: Readonly<Props>) {
             >
                 {checked && <Check size={18} color={colors.white} strokeWidth={3} />}
             </View>
-            <AppText style={styles.label}>{label}</AppText>
+            <View style={styles.label}>
+                <AppText>{label}</AppText>
+                {linkLabel && onLinkPress && (
+                    <Pressable accessibilityRole="link" accessibilityLabel={linkLabel} onPress={onLinkPress} hitSlop={8}>
+                        <AppText style={{ color: colors.primary, textDecorationLine: 'underline' }}>{linkLabel}</AppText>
+                    </Pressable>
+                )}
+            </View>
         </Pressable>
     );
 }

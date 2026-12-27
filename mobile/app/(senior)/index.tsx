@@ -97,10 +97,14 @@ export default function SeniorHome() {
     setConfirmation('NOT_GREAT');
   });
   const triggerSos = useAsyncAction(async () => {
-    const coordinates = await getSosCoordinates();
-    const alert = await alertsApi.create("J'ai besoin d'aide", coordinates ?? undefined);
+    // L'alerte part immédiatement ; la position GPS s'y attache ensuite, sans jamais retarder le SOS.
+    const alert = await alertsApi.create("J'ai besoin d'aide");
     setActiveAlert(alert);
     setConfirmation('SOS');
+    // La demande d'autorisation GPS apparaît après l'envoi : l'alerte est déjà partie.
+    void getSosCoordinates()
+      .then((coordinates) => coordinates && alertsApi.updatePosition(alert.id, coordinates))
+      .catch(() => undefined);
   });
   const cancelSos = useAsyncAction(async (id: string) => {
     await alertsApi.resolve(id);

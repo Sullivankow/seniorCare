@@ -85,6 +85,8 @@ export class PushNotificationsService {
   /** L'échec du service push ne doit jamais annuler l'envoi d'une photo. */
   async notifyPhotoReceived(userId: string, senderName: string) {
     try {
+      const user = await this.users.findOneBy({ id: userId });
+      if (user?.isActive === false) return;
       const registrations = await this.repo.find({ where: { userId } });
       await this.sendToRegistrations(
         registrations,
@@ -109,7 +111,7 @@ export class PushNotificationsService {
   async notifyHelpRequest(userId: string, seniorId: string, requestId: string, seniorName: string, title: string) {
     try {
       const user = await this.users.findOneBy({ id: userId });
-      if (user?.familyHelpRequestNotificationsEnabled === false) return;
+      if (user?.familyHelpRequestNotificationsEnabled === false || user?.isActive === false) return;
       const registrations = await this.repo.find({ where: { userId } });
       await this.sendToRegistrations(registrations, (token) => ({
         to: token, title: "Nouvelle demande d'aide", body: `${seniorName} : ${title.toLowerCase()}.`,
@@ -123,6 +125,8 @@ export class PushNotificationsService {
   /** Informe le senior qu'un proche a pris une tâche de l'agenda en charge. */
   async notifyTaskTaken(userId: string, taskTitle: string, companionName: string) {
     try {
+      const user = await this.users.findOneBy({ id: userId });
+      if (user?.isActive === false) return;
       const registrations = await this.repo.find({ where: { userId } });
       await this.sendToRegistrations(registrations, (token) => ({
         to: token,
@@ -143,7 +147,7 @@ export class PushNotificationsService {
     try {
       const enabledUsers = await this.users.find({
         select: { id: true },
-        where: { id: In(familyIds), familyUrgencyNotificationsEnabled: true },
+        where: { id: In(familyIds), familyUrgencyNotificationsEnabled: true, isActive: true },
       });
       if (enabledUsers.length === 0) return;
       const registrations = await this.repo.find({ where: { userId: In(enabledUsers.map(({ id }) => id)) } });

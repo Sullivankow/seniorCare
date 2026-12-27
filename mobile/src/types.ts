@@ -144,7 +144,6 @@ export interface FamilyPhoto {
 export interface Prescription {
   id: string;
   seniorId: string;
-  uploadedByFamilyId: string;
   title: string;
   mimeType: string;
   fileSizeBytes: number;

@@ -1,5 +1,6 @@
-import { Injectable } from "@nestjs/common";
+import { Injectable, Logger } from "@nestjs/common";
 import { DataSource } from "typeorm";
+import { escapeLikeWildcards } from "../common/like-escape";
 
 export interface AuditEntry {
   actorId: string | null;
@@ -14,15 +15,26 @@ export interface AuditEntry {
 /** Centralized, append-only audit writer. Secrets and free-form message bodies must never be passed as details. */
 @Injectable()
 export class AuditService {
+  private readonly logger = new Logger(AuditService.name);
+
   constructor(private readonly dataSource: DataSource) {}
 
   async record(entry: AuditEntry): Promise<void> {
-    await this.dataSource.query(
-      `INSERT INTO audit_events ("actorId", action, category, description, "targetType", "targetId", details)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
-      [entry.actorId, entry.action, entry.category, entry.description, entry.targetType ?? null,
-        entry.targetId ?? null, JSON.stringify(entry.details ?? {})],
-    );
+    // Best-effort : l'audit est appelé sur les chemins critiques (inscription,
+    // connexion) et ne doit jamais les casser si sa table est indisponible.
+    try {
+      await this.dataSource.query(
+        `INSERT INTO audit_events ("actorId", action, category, description, "targetType", "targetId", details)
+         VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
+        [entry.actorId, entry.action, entry.category, entry.description, entry.targetType ?? null,
+          entry.targetId ?? null, JSON.stringify(entry.details ?? {})],
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Écriture d'audit impossible (${entry.action}).`,
+        error instanceof Error ? error.message : undefined,
+      );
+    }
   }
 
   async list(limit = 100) {
@@ -45,11 +57,11 @@ export class AuditService {
     const parameters: unknown[] = [];
     let where = "";
     if (term) {
-      parameters.push(`%${term}%`);
-      where = `WHERE e.action ILIKE $1 OR e.category ILIKE $1 OR e.description ILIKE $1
-        OR actor."fullName" ILIKE $1 OR actor.email ILIKE $1
-        OR target_user."fullName" ILIKE $1 OR target_user.email ILIKE $1
-        OR e."targetId" ILIKE $1`;
+      parameters.push(`%${escapeLikeWildcards(term)}%`);
+      where = `WHERE e.action ILIKE $1 ESCAPE '\\' OR e.category ILIKE $1 ESCAPE '\\' OR e.description ILIKE $1 ESCAPE '\\'
+        OR actor."fullName" ILIKE $1 ESCAPE '\\' OR actor.email ILIKE $1 ESCAPE '\\'
+        OR target_user."fullName" ILIKE $1 ESCAPE '\\' OR target_user.email ILIKE $1 ESCAPE '\\'
+        OR e."targetId" ILIKE $1 ESCAPE '\\'`;
     }
     const joins = `FROM audit_events e
        LEFT JOIN users actor ON actor.id = e."actorId"

@@ -11,6 +11,7 @@ import { CleanupUploadInterceptor } from "../common/upload/cleanup-upload.interc
 import { DOCUMENT_FILE_KINDS, DOCUMENT_MIME_TYPES } from "../common/upload/file-kind";
 import { createUploadOptions } from "../common/upload/upload-options.factory";
 import { assertUploadedFileSignature } from "../common/upload/validate-uploaded-file";
+import { CreatePrescriptionDto } from "./dto/create-prescription.dto";
 import { PrescriptionsService } from "./prescriptions.service";
 
 // Même message pour le filtre MIME et le contrôle de signature : ne pas révéler au client lequel des deux contrôles a rejeté le fichier.
@@ -28,13 +29,13 @@ export class PrescriptionsController {
   @Roles(Role.FAMILY)
   @UseInterceptors(FileInterceptor("document", uploadOptions), CleanupUploadInterceptor)
   @ApiConsumes("multipart/form-data")
-  @ApiBody({ schema: { type: "object", required: ["document"], properties: { document: { type: "string", format: "binary" }, title: { type: "string", maxLength: 180 } } } })
+  @ApiBody({ schema: { type: "object", required: ["document"], properties: { document: { type: "string", format: "binary" }, title: { type: "string", maxLength: 180 }, renewalDate: { type: "string", example: "2026-03-15" } } } })
   @ApiOperation({ summary: "Enregistre une ordonnance pour un senior lié" })
-  async create(@Param("seniorId", ParseUUIDPipe) seniorId: string, @CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @Body("title") title = "Ordonnance", @Body("renewalDate") renewalDate?: string) {
+  async create(@Param("seniorId", ParseUUIDPipe) seniorId: string, @CurrentUser() user: AuthUser, @UploadedFile() file: Express.Multer.File | undefined, @Body() dto: CreatePrescriptionDto) {
     if (!file) throw new BadRequestException("Choisissez une ordonnance à enregistrer.");
     // Le MIME est annoncé par le client : vérifier le contenu réel avant stockage.
     await assertUploadedFileSignature(file, DOCUMENT_FILE_KINDS, REJECTED_DOCUMENT_MESSAGE);
-    return this.prescriptions.create(seniorId, user.id, file, title, renewalDate);
+    return this.prescriptions.create(seniorId, user.id, file, dto.title ?? "Ordonnance", dto.renewalDate);
   }
 
   @Get()

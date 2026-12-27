@@ -75,6 +75,10 @@ export function usePushNotifications(deniedMessage: string) {
         await setPushNotificationsEnabled(userId, true);
         setEnabled(true);
       } else if (nextPermission === 'blocked') {
+        // Deux niveaux volontaires : le souhait applicatif (toggle) est mémorisé
+        // avant d'ouvrir les réglages, pour que le retour dans l'app avec une
+        // permission accordée déclenche l'inscription. L'étiquette affiche
+        // séparément l'état système (« Désactivées dans les réglages »).
         await setPushNotificationsEnabled(userId, true);
         setEnabled(true);
         await Linking.openSettings();

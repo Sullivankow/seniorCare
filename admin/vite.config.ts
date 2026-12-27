@@ -4,5 +4,6 @@ import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { host: "0.0.0.0" },
+  // localhost par défaut : exposer volontairement avec `npm run dev -- --host` pour un test LAN.
+  server: { host: "localhost" },
 });

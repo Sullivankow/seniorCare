@@ -6,8 +6,23 @@
     "scheme": "izivey",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/splash.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#14666B"
+    },
+    "ios": {
+      "bundleIdentifier": "com.sundevagency.izivey",
+      "buildNumber": "1"
+    },
     "android": {
-      "package": "com.sundevagency.izivey"
+      "package": "com.sundevagency.izivey",
+      "googleServicesFile": "./google-services.json",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#14666B"
+      }
     },
     "plugins": [
       "expo-router",

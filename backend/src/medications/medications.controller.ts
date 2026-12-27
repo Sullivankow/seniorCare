@@ -7,6 +7,7 @@ import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
 import { CreateMedicationDto } from "./dto/create-medication.dto";
+import { MarkTakenDto } from "./dto/mark-taken.dto";
 import { MedicationsService } from "./medications.service";
 
 @ApiTags("Soins et traitements")
@@ -59,7 +60,7 @@ export class SeniorMedicationsController {
 
   @Post(":medicationId/taken")
   @ApiOperation({ summary: "Confirme une prise planifiée" })
-  markTaken(@CurrentUser() user: AuthUser, @Param("medicationId", ParseUUIDPipe) medicationId: string, @Body() body: { date: string; time: string }) {
-    return this.medications.markTaken(user.id, medicationId, body.date, body.time);
+  markTaken(@CurrentUser() user: AuthUser, @Param("medicationId", ParseUUIDPipe) medicationId: string, @Body() dto: MarkTakenDto) {
+    return this.medications.markTaken(user.id, medicationId, dto.date, dto.time);
   }
 }

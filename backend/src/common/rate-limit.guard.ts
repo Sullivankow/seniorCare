@@ -57,6 +57,7 @@ export class RateLimitGuard implements CanActivate {
        RETURNING "hits", "windowStartedAt" + make_interval(secs => $2::double precision) AS "resetAt"`,
       [bucketKey, options.windowMs / 1000],
     )) as Array<{ hits: number; resetAt: Date | string }>;
+    // L'upsert porte sur une seule ligne : RETURNING renvoie toujours exactement un compteur.
     const bucket = rows[0];
 
     if (bucket.hits > options.limit) {

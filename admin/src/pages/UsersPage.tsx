@@ -19,6 +19,8 @@ export function UsersPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  // Called from the detail dialog, which is a true modal (showModal): filters
+  // cannot change underneath, so the closure values stay current.
   const load = async (targetPage = page) => {
     setLoading(true); setError("");
     try { setResult(await adminApi.getUsers({ page: targetPage, search: query, role, status })); }

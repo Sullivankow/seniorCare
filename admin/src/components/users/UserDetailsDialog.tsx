@@ -1,9 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { X } from "lucide-react";
 import { AdminApiError, adminApi } from "../../services/admin-api";
 import type { AdminUser, UserRole } from "../../types";
 import { Initials } from "../ui";
+import { formatDateTime } from "../../utils/format";
 
 export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Readonly<{
   user: AdminUser; onClose: () => void; onUpdated: (user: AdminUser) => void; onDeleted: () => void;
@@ -16,6 +17,11 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    // showModal() enables focus trap and Esc handling; `open` alone does neither.
+    dialogRef.current?.showModal();
+  }, []);
 
   // Keep the detail view focused on account administration; health records remain outside the admin console.
   const reload = async () => onUpdated(await adminApi.getUser(user.id));
@@ -73,28 +79,29 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     finally { setBusy(false); }
   };
 
-  return <dialog open className="modal-backdrop" aria-label={`Fiche de ${user.name}`} onCancel={(event) => { event.preventDefault(); onClose(); }}>
+  // preventDefault keeps closing under React control (Esc would otherwise close natively and desync state).
+  return <dialog ref={dialogRef} className="modal-backdrop" aria-label={`Fiche de ${user.name}`} onCancel={(event) => { event.preventDefault(); onClose(); }} onClick={(event) => { if (event.target === dialogRef.current) onClose(); }}>
     <section className="detail-modal max-h-[90vh] overflow-y-auto">
       <div className="flex items-start justify-between gap-4"><div className="flex items-center gap-3"><Initials name={user.name} className="person-avatar large-avatar" /><div><h2 className="text-lg font-semibold">{user.name}</h2><p className="mt-1 text-sm text-muted">{user.role} · {user.email}</p></div></div><button className="icon-button" aria-label="Fermer" onClick={onClose}><X size={17} /></button></div>
       {error && <p role="alert" className="rounded-lg border border-coral/20 bg-coral/5 p-3 text-sm text-coral">{error}</p>}
       {success && <p role="status" className="rounded-lg border border-green/20 bg-green/5 p-3 text-sm text-green">{success}</p>}
       {editing ? <form className="mt-5 space-y-4" onSubmit={(event) => void saveProfile(event)}>
-        <label className="block text-sm font-medium">Nom complet<input className="text-area mt-1" value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} maxLength={100} required /></label>
-        <label className="block text-sm font-medium">E-mail<input className="text-area mt-1" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
-        <label className="block text-sm font-medium">Téléphone<input className="text-area mt-1" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={30} /></label>
+        <label className="block text-sm font-medium">Nom complet<input className="text-input mt-1" value={fullName} onChange={(event) => setFullName(event.target.value)} minLength={2} maxLength={100} required /></label>
+        <label className="block text-sm font-medium">E-mail<input className="text-input mt-1" type="email" value={email} onChange={(event) => setEmail(event.target.value)} maxLength={254} required /></label>
+        <label className="block text-sm font-medium">Téléphone<input className="text-input mt-1" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} maxLength={30} /></label>
         <div className="flex justify-end gap-2"><button className="button-secondary" type="button" onClick={() => { setFullName(user.name); setEmail(user.email); setPhone(user.phone ?? ""); setEditing(false); }}>Annuler</button><button className="button-primary" type="submit" disabled={busy}>{busy ? "Enregistrement…" : "Enregistrer le profil"}</button></div>
       </form> : <>
         <div className="detail-facts mt-5">
           <Fact label="E-mail" value={user.email} /><Fact label="Téléphone" value={user.phone || "Non renseigné"} />
-          <Fact label="Statut du compte" value={user.isActive ? "Actif" : "Désactivé"} /><Fact label="Créé le" value={formatDate(user.createdAt)} />
+          <Fact label="Statut du compte" value={user.isActive ? "Actif" : "Désactivé"} /><Fact label="Créé le" value={formatDateTime(user.createdAt)} />
           <Fact label="Accès bêta" value={user.isBetaTester ? "Activé · accès premium accordé" : "Désactivé"} />
-          {user.betaAccessExpiresAt && <Fact label={user.isBetaTester ? "Fin de la bêta" : "Bêta expirée le"} value={formatDate(user.betaAccessExpiresAt)} />}
+          {user.betaAccessExpiresAt && <Fact label={user.isBetaTester ? "Fin de la bêta" : "Bêta expirée le"} value={formatDateTime(user.betaAccessExpiresAt)} />}
           <Fact label="Abonnement" value={subscriptionLabel(user.subscriptionStatus)} />
-          <Fact label="Dernier pointage" value={user.checkin === "—" ? "Aucun pointage" : formatDate(user.checkin)} />
-          <Fact label="Photo de profil" value={user.profilePhotoUpdatedAt ? `Ajoutée le ${formatDate(user.profilePhotoUpdatedAt)}` : "Aucune photo"} />
-          <Fact label="Conditions acceptées" value={user.termsAcceptedAt ? `${formatDate(user.termsAcceptedAt)} · version ${user.termsVersion ?? "inconnue"}` : "Non renseigné"} />
-          <Fact label="Confidentialité acceptée" value={user.privacyPolicyAcceptedAt ? `${formatDate(user.privacyPolicyAcceptedAt)} · version ${user.privacyPolicyVersion ?? "inconnue"}` : "Non renseigné"} />
-          {user.role === "Senior" && <Fact label="Code d’invitation expire le" value={user.inviteCodeExpiresAt ? formatDate(user.inviteCodeExpiresAt) : "Aucun code actif"} />}
+          <Fact label="Dernier pointage" value={user.checkin === "—" ? "Aucun pointage" : formatDateTime(user.checkin)} />
+          <Fact label="Photo de profil" value={user.profilePhotoUpdatedAt ? `Ajoutée le ${formatDateTime(user.profilePhotoUpdatedAt)}` : "Aucune photo"} />
+          <Fact label="Conditions acceptées" value={user.termsAcceptedAt ? `${formatDateTime(user.termsAcceptedAt)} · version ${user.termsVersion ?? "inconnue"}` : "Non renseigné"} />
+          <Fact label="Confidentialité acceptée" value={user.privacyPolicyAcceptedAt ? `${formatDateTime(user.privacyPolicyAcceptedAt)} · version ${user.privacyPolicyVersion ?? "inconnue"}` : "Non renseigné"} />
+          {user.role === "Senior" && <Fact label="Code d’invitation expire le" value={user.inviteCodeExpiresAt ? formatDateTime(user.inviteCodeExpiresAt) : "Aucun code actif"} />}
           <div className="col-span-2"><small>Comptes liés</small><strong>{user.linkedUsers.join(", ") || "Aucun compte lié"}</strong></div>
         </div>
         <div className="mt-6 border-t border-line pt-5"><label className="block text-sm font-semibold">Rôle du compte<select className="filter-select ml-3" value={nextRole} onChange={(event) => setNextRole(event.target.value as UserRole)} disabled={busy}><option>Senior</option><option>Famille</option></select></label><p className="mt-2 text-xs text-muted">Les changements qui rendraient les données existantes inaccessibles sont refusés par le serveur.</p><button className="button-secondary mt-3" onClick={() => void saveRole()} disabled={busy || nextRole === user.role}>Appliquer le rôle</button></div>
@@ -106,7 +113,6 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
 }
 
 function Fact({ label, value }: Readonly<{ label: string; value: string }>) { return <div><small>{label}</small><strong>{value}</strong></div>; }
-function formatDate(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? "—" : new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(date); }
 function subscriptionLabel(status: AdminUser["subscriptionStatus"]) {
   return ({ NONE: "Aucun", ACTIVE: "Actif", EXPIRED: "Expiré", CANCELED: "Résilié" } as const)[status] ?? "Aucun";
 }

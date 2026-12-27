@@ -103,6 +103,8 @@ export const alertsApi = {
     coordinates?: { latitude: number; longitude: number },
   ) => request<Alert>("POST", "/alerts", { message, ...coordinates }),
   myActive: () => request<Alert | null>("GET", "/alerts/me/active"),
+  updatePosition: (id: string, coordinates: { latitude: number; longitude: number }) =>
+    request<Alert>("PATCH", `/alerts/${id}/position`, coordinates),
   resolve: (id: string) => request<Alert>("POST", `/alerts/${id}/resolve`),
   handle: (id: string) => request<Alert>("POST", `/alerts/${id}/handle`),
 };

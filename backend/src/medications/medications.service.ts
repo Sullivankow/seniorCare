@@ -42,6 +42,8 @@ export class MedicationsService {
     await this.links.assertLinked(familyId, seniorId);
     const result = await this.medications.delete({ id: medicationId, seniorId });
     if (!result.affected) throw new NotFoundException("Médicament introuvable.");
+    // Pas de FK entre les tables : nettoyer les confirmations explicitement.
+    await this.intakes.delete({ medicationId });
     return { deleted: true };
   }
 

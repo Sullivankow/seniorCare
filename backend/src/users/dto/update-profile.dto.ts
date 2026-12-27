@@ -4,6 +4,7 @@ import {
   IsEmail,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from "class-validator";
@@ -28,5 +29,6 @@ export class UpdateProfileDto {
   @Transform(({ value }) => (typeof value === "string" ? value.trim() || null : value))
   @IsString()
   @MaxLength(30)
+  @Matches(/^(?=(?:.*\d){6,})\+?[\d\s().-]{6,30}$/)
   phone?: string | null;
 }

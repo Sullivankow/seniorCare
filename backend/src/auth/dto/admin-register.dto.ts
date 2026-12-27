@@ -1,5 +1,5 @@
 import { ApiProperty } from "@nestjs/swagger";
-import { IsEmail, IsString, MinLength } from "class-validator";
+import { IsEmail, IsString, MaxLength, MinLength } from "class-validator";
 
 /** Aucun champ de rôle n'est accepté : cette route ne crée que des comptes admin. */
 export class AdminRegisterDto {
@@ -15,5 +15,6 @@ export class AdminRegisterDto {
   @ApiProperty({ minLength: 12 })
   @IsString()
   @MinLength(12)
+  @MaxLength(128)
   password: string;
 }

@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "738720724377",
+    "project_id": "izivey",
+    "storage_bucket": "izivey.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:738720724377:android:3a89fbf185624f841e4f08",
+        "android_client_info": {
+          "package_name": "com.sundevagency.izivey"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB6-D9CwnbSb117NP9o735JEsWARADUSls"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

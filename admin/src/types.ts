@@ -1,8 +1,6 @@
 export type Screen =
   | "overview"
   | "users"
-  | "revenue"
-  | "collaborators"
   | "support"
   | "alerts"
   | "health"
@@ -22,10 +20,8 @@ export interface AdminUser {
   email: string;
   role: UserRole;
   status: UserStatus;
-  city: string;
   lastActivity: string;
   checkin: string;
-  appVersion: string;
   linkedUsers: string[];
   isActive: boolean;
   phone: string | null;
@@ -62,7 +58,7 @@ export interface SupportTicket {
   userId: string;
   subject: string;
   category: string;
-  priority: "Prioritaire" | "À traiter" | "Question";
+  priority: "Prioritaire" | "À traiter";
   status: TicketStatus;
   createdAt: string;
   context?: string;

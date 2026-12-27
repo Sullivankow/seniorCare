@@ -46,6 +46,7 @@ describe('UsersService self-service account deletion', () => {
     const voiceStorage = { remove: jest.fn() };
     const prescriptionStorage = { remove: jest.fn() };
     const realtime = { disconnectUser: jest.fn() };
+    const audit = { record: jest.fn() };
     const service = new UsersService(
       repo as never,
       dataSource as never,
@@ -54,9 +55,9 @@ describe('UsersService self-service account deletion', () => {
       voiceStorage as never,
       prescriptionStorage as never,
       realtime as unknown as RealtimeGateway,
-      { record: jest.fn() } as never,
+      audit as never,
     );
-    return { service, calls, dataSource, profileStorage, photoStorage, prescriptionStorage, realtime };
+    return { service, calls, dataSource, profileStorage, photoStorage, prescriptionStorage, realtime, audit };
   };
 
   it('deletes only family-scoped rows for a family account', async () => {
@@ -92,7 +93,15 @@ describe('UsersService self-service account deletion', () => {
     expect(deletes).toContainEqual({ entity: 'FamilyPhoto', op: 'delete', arg: { seniorId: 'user-id' } });
     expect(deletes).toContainEqual({ entity: 'CheckIn', op: 'delete', arg: { seniorId: 'user-id' } });
     expect(deletes).toContainEqual({ entity: 'User', op: 'delete', arg: { id: 'user-id' } });
-    expect(deletes.some((call) => call.entity === 'HelpRequest')).toBe(false);
+    expect(deletes).toContainEqual({ entity: 'SupportTicket', op: 'delete', arg: { creatorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'PushToken', op: 'delete', arg: { userId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'HelpRequest', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'DailyItem', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'Medication', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'MedicationIntake', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'Specialist', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(deletes).toContainEqual({ entity: 'HealthProfile', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(harness.audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'ACCOUNT_DELETED' }));
   });
 
   it('refuses deletion with a wrong password without touching data', async () => {
@@ -112,6 +121,25 @@ describe('UsersService self-service account deletion', () => {
       .resolves.toEqual({ deleted: true });
 
     expect(harness.calls).toContainEqual({ entity: 'HelpRequest', op: 'delete', arg: { familyId: 'user-id' } });
+  });
+
+  it('covers help requests and intakes when the console deletes a senior account', async () => {
+    const harness = await buildHarness('SENIOR');
+
+    await expect(harness.service.deleteAdminManagedAccount('user-id', 'admin-id'))
+      .resolves.toEqual({ deleted: true });
+
+    expect(harness.calls).toContainEqual({ entity: 'HelpRequest', op: 'delete', arg: { seniorId: 'user-id' } });
+    expect(harness.calls).toContainEqual({ entity: 'MedicationIntake', op: 'delete', arg: { seniorId: 'user-id' } });
+  });
+
+  it('refuses self-service deletion for an administrator account', async () => {
+    const harness = await buildHarness('ADMIN');
+
+    await expect(harness.service.deleteOwnAccount('user-id', password))
+      .rejects.toThrow("La suppression d'un compte administrateur passe par la console.");
+
+    expect(harness.dataSource.transaction).not.toHaveBeenCalled();
   });
 });
 
@@ -235,5 +263,61 @@ describe('UsersService beta access', () => {
     expect(user.betaAccessExpiresAt).toBeNull();
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsersService invite codes and profile revocation', () => {
+  it('ignores invite codes of deactivated accounts', async () => {
+    const repo = { findOne: jest.fn().mockResolvedValue(null) };
+    const service = new UsersService(
+      repo as never, {} as never, {} as never, {} as never,
+      {} as never, {} as never, {} as never, {} as never,
+    );
+
+    await service.findByInviteCode('abc123');
+
+    expect(repo.findOne).toHaveBeenCalledWith({
+      where: expect.objectContaining({ inviteCode: 'ABC123', isActive: true }),
+    });
+  });
+
+  const buildProfileService = () => {
+    const user = {
+      id: 'user-id', fullName: 'Test User', email: 'old@example.com', phone: null,
+      role: 'FAMILY', sessionVersion: 1, isBetaTester: false,
+      betaAccessExpiresAt: null, subscriptionStatus: 'NONE',
+      inviteCode: null, inviteCodeExpiresAt: null, profilePhotoUpdatedAt: null,
+    };
+    const repo = {
+      findOne: jest.fn().mockResolvedValue(user),
+      save: jest.fn().mockImplementation(async (value) => value),
+    };
+    const realtime = { disconnectUser: jest.fn() };
+    const audit = { record: jest.fn() };
+    const service = new UsersService(
+      repo as never, {} as never, {} as never, {} as never,
+      {} as never, {} as never,
+      realtime as unknown as RealtimeGateway, audit as never,
+    );
+    return { service, user, realtime, audit };
+  };
+
+  it('revokes sessions when the login email changes', async () => {
+    const { service, user, realtime, audit } = buildProfileService();
+
+    await service.updateProfile('user-id', { email: 'new@example.com' });
+
+    expect(user.sessionVersion).toBe(2);
+    expect(realtime.disconnectUser).toHaveBeenCalledWith('user-id');
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'PROFILE_UPDATED' }));
+  });
+
+  it('keeps sessions when the profile changes without a new email', async () => {
+    const { service, user, realtime } = buildProfileService();
+
+    await service.updateProfile('user-id', { fullName: 'New Name' });
+
+    expect(user.sessionVersion).toBe(1);
+    expect(realtime.disconnectUser).not.toHaveBeenCalled();
   });
 });

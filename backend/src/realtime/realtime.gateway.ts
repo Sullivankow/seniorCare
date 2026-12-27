@@ -16,7 +16,8 @@ import { seniorRoom } from './realtime.events';
  *  - un membre de la FAMILLE rejoint la room de chaque senior qu'il suit
  * Ainsi, un évènement émis vers `senior:<id>` n'atteint que les personnes concernées.
  */
-@WebSocketGateway({ namespace: '/realtime', cors: { origin: '*' } })
+@WebSocketGateway({ namespace: '/realtime' })
+// CORS configurée par RealtimeIoAdapter (alignée sur CORS_ORIGINS, comme l'API HTTP).
 export class RealtimeGateway implements OnGatewayConnection {
   @WebSocketServer() server: Server;
 
@@ -31,7 +32,8 @@ export class RealtimeGateway implements OnGatewayConnection {
       const token = client.handshake.auth?.token as string;
       const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; sessionVersion?: number }>(token);
       const user = await this.users.findOneBy({ id: payload.sub });
-      if (!user || payload.sessionVersion !== user.sessionVersion) throw new Error('Session invalide');
+      // Mêmes contrôles que JwtStrategy : un compte désactivé ne garde pas ses sockets.
+      if (!user || !user.isActive || payload.sessionVersion !== user.sessionVersion) throw new Error('Session invalide');
 
       client.join(`user:${payload.sub}`); // room personnelle (utile pour abonner plus tard)
       if (payload.role === Role.SENIOR) {

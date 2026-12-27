@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Patch, Post, UseGuards } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { AlertsService } from './alerts.service';
 import { CreateAlertDto } from './dto/create-alert.dto';
+import { UpdateAlertPositionDto } from './dto/update-alert-position.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
 import { PremiumAccessGuard } from '../common/premium-access.guard';
 import { RolesGuard } from '../common/roles.guard';
@@ -28,6 +29,13 @@ export class AlertsController {
   @ApiOperation({ summary: "Mon alerte active (null s'il n'y en a pas)" })
   async myActive(@CurrentUser() user: AuthUser) {
     return (await this.alerts.findActiveForSenior(user.id)) ?? null;
+  }
+
+  @Patch(':id/position')
+  @Roles(Role.SENIOR)
+  @ApiOperation({ summary: "Attacher la position GPS à l'alerte active (après l'envoi immédiat du SOS)" })
+  updatePosition(@CurrentUser() user: AuthUser, @Param('id', ParseUUIDPipe) id: string, @Body() dto: UpdateAlertPositionDto) {
+    return this.alerts.updatePosition(id, user.id, dto);
   }
 
   @Post(':id/handle')

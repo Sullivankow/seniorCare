@@ -1,4 +1,4 @@
-import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
 import { randomUUID } from "node:crypto";
 import { In, Repository } from "typeorm";
@@ -7,6 +7,19 @@ import { LinksService } from "../links/links.service";
 import { AuthUser } from "../common/current-user.decorator";
 import { Prescription } from "./prescription.entity";
 import { PrescriptionStorageService } from "./prescription-storage.service";
+
+export type PrescriptionSummary = Pick<
+  Prescription,
+  "id" | "seniorId" | "title" | "mimeType" | "fileSizeBytes" | "renewalDate" | "createdAt"
+>;
+
+/** Extensions déduites d'une liste blanche : le découpage du MIME serait corruptible. */
+const DOCUMENT_EXTENSIONS: Record<string, string> = {
+  "application/pdf": "pdf",
+  "image/jpeg": "jpg",
+  "image/png": "png",
+  "image/webp": "webp",
+};
 
 @Injectable()
 export class PrescriptionsService {
@@ -19,16 +32,19 @@ export class PrescriptionsService {
   async create(seniorId: string, familyId: string, file: Express.Multer.File, title: string, renewalDate?: string | null) {
     await this.links.assertLinked(familyId, seniorId);
     const id = randomUUID();
-    const extension = file.mimetype === "application/pdf" ? "pdf" : file.mimetype.split("/")[1];
+    const extension = DOCUMENT_EXTENSIONS[file.mimetype];
+    // Inatteignable : le contrôleur ne laisse passer que DOCUMENT_MIME_TYPES (filtre + signature).
+    if (!extension) throw new BadRequestException("Format de document non pris en charge.");
     const storageKey = `${seniorId}/${id}.${extension}`;
     await this.storage.store(file.path, storageKey, file.mimetype, file.size);
     try {
-      return await this.repo.save(this.repo.create({
+      const saved = await this.repo.save(this.repo.create({
         id, seniorId, uploadedByFamilyId: familyId,
         title: title.trim().slice(0, 180) || "Ordonnance",
         storageKey, mimeType: file.mimetype, fileSizeBytes: file.size,
         renewalDate: renewalDate && /^\d{4}-\d{2}-\d{2}$/.test(renewalDate) ? renewalDate : null,
       }));
+      return this.toSummary(saved);
     } catch (error) {
       await this.storage.remove(storageKey).catch(() => undefined);
       throw error;
@@ -37,14 +53,16 @@ export class PrescriptionsService {
 
   async list(seniorId: string, user: AuthUser) {
     await this.assertAccess(seniorId, user);
-    return this.repo.find({ where: { seniorId }, order: { createdAt: "DESC" }, take: 100 });
+    const documents = await this.repo.find({ where: { seniorId }, order: { createdAt: "DESC" }, take: 100 });
+    return documents.map((document) => this.toSummary(document));
   }
 
+  /** Lecture du dossier partagé : le senior lit ses ordonnances, la famille liée aussi. */
   async open(id: string, user: AuthUser) {
     const document = await this.repo.findOneBy({ id });
     if (!document) throw new NotFoundException("Ordonnance introuvable.");
     await this.assertAccess(document.seniorId, user);
-    return { document, stream: await this.storage.open(document.storageKey, "Ordonnance introuvable.") };
+    return { document: this.toSummary(document), stream: await this.storage.open(document.storageKey, "Ordonnance introuvable.") };
   }
 
   async delete(seniorId: string, familyId: string, ids: string[]) {
@@ -55,6 +73,16 @@ export class PrescriptionsService {
     await Promise.all(documents.map((document) => this.storage.remove(document.storageKey)));
     await this.repo.delete({ id: In(uniqueIds), seniorId, uploadedByFamilyId: familyId });
     return { deletedIds: uniqueIds };
+  }
+
+  private toSummary(document: Prescription): PrescriptionSummary {
+    // Ne jamais exposer la clé de stockage ni l'identifiant interne de l'expéditeur.
+    const {
+      storageKey: _storageKey,
+      uploadedByFamilyId: _uploadedByFamilyId,
+      ...summary
+    } = document;
+    return summary;
   }
 
   private assertAccess(seniorId: string, user: AuthUser) {

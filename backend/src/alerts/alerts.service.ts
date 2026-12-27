@@ -8,6 +8,7 @@ import { InjectRepository } from "@nestjs/typeorm";
 import { In, Repository } from "typeorm";
 import { Alert, AlertStatus } from "./alert.entity";
 import { CreateAlertDto } from "./dto/create-alert.dto";
+import { UpdateAlertPositionDto } from "./dto/update-alert-position.dto";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { RealtimeEvents } from "../realtime/realtime.events";
 import { UsersService } from "../users/users.service";
@@ -58,6 +59,17 @@ export class AlertsService {
         );
       });
     return alert;
+  }
+
+  /** Attache la position GPS à l'alerte active, envoyée après coup pour ne jamais retarder le SOS. */
+  async updatePosition(alertId: string, seniorId: string, dto: UpdateAlertPositionDto) {
+    const alert = await this.repo.findOne({ where: { id: alertId, seniorId, status: AlertStatus.ACTIVE } });
+    if (!alert) throw new NotFoundException("Alerte active introuvable.");
+    alert.latitude = dto.latitude;
+    alert.longitude = dto.longitude;
+    const saved = await this.repo.save(alert);
+    this.realtime.emitToSenior(seniorId, RealtimeEvents.ALERT_UPDATED, { alert: saved });
+    return saved;
   }
 
   /** Clôture une alerte : autorisé pour le senior concerné ou un proche rattaché. */

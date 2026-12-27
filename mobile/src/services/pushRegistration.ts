@@ -112,9 +112,9 @@ export async function unregisterPushToken(userId: string) {
   await SecureStore.deleteItemAsync(legacyKey).catch(() => undefined);
   if (!token) return;
 
-  try {
-    await pushNotificationsApi.unregisterToken(token);
-  } finally {
-    await SecureStore.deleteItemAsync(key);
-  }
+  // Le local n'est purgé qu'après succès serveur : en cas d'échec (hors-ligne),
+  // le token conservé permet une nouvelle tentative au lieu d'un jeton fantôme
+  // qui continuerait de sonner. Les appelants gèrent l'erreur (catch ou message).
+  await pushNotificationsApi.unregisterToken(token);
+  await SecureStore.deleteItemAsync(key);
 }

@@ -24,6 +24,15 @@ VITE_API_URL=http://localhost:3000/api
 
 L’API exige aussi `ADMIN_REGISTRATION_KEY` dans sa configuration serveur pour autoriser la création de comptes. Générez une clé aléatoire longue, configurez-la uniquement sur le serveur, puis saisissez-la dans l’écran de création admin. Elle n’est jamais enregistrée dans le navigateur. Les comptes utilisent un mot de passe d’au moins 12 caractères. Appliquez d’abord `backend/sql/add-admin-role.sql` à la base existante. Si `DB_SYNCHRONIZE=false`, exécutez aussi `backend/sql/create-support-tickets.sql`, `backend/sql/add-user-active-status.sql` et `backend/sql/create-audit-events.sql`.
 
+L’écran de création est masqué dans les builds de production : créez le premier compte par appel API direct, depuis une machine de confiance.
+
+```bash
+curl -X POST "$API_URL/admin/auth/register" \
+  -H 'Content-Type: application/json' \
+  -H "X-Admin-Registration-Key: $ADMIN_REGISTRATION_KEY" \
+  -d '{"fullName":"Admin","email":"admin@example.com","password":"mot-de-passe-tres-long"}'
+```
+
 ## Gestion des utilisateurs
 
 La liste est paginée côté serveur (20 comptes par page) et peut être filtrée par nom, e-mail, téléphone, rôle et statut. La fiche admin affiche les coordonnées, le téléphone, le rôle, l'état du compte, les rattachements, la date de création, le dernier pointage et l'état des consentements. Les informations médicales ne sont pas exposées dans cette console.
@@ -60,6 +69,19 @@ Les routes documentées dans Swagger (`/docs`) sont :
 La page **Santé du service** mesure l’uptime du processus, la mémoire Node, le temps de réponse PostgreSQL et la taille de la base. Les compteurs de push sont ceux de l’instance en cours (acceptation par Expo, pas confirmation de réception sur le téléphone). `MOBILE_APP_VERSION` indique la version mobile de référence configurée au déploiement; l’API ne collecte pas encore la version installée appareil par appareil. Les logs affichés sont les 100 derniers avertissements et erreurs en mémoire, avec e-mails, numéros et jetons masqués; ils sont perdus au redémarrage. La taille des médias repose sur les métadonnées connues en base; pour S3, l’occupation réelle du bucket doit être mesurée auprès du fournisseur.
 
 Le JWT est conservé dans `sessionStorage` pour survivre aux rechargements de la page dans l'onglet courant. Il est supprimé à la fermeture de l'onglet, à la déconnexion, ou lorsqu'il expire; sa durée de validité est contrôlée par l'API (`JWT_EXPIRES_IN`, 7 jours par défaut). Le mot de passe n'est jamais conservé. Le jeton est envoyé comme `Authorization: Bearer …`; la déconnexion incrémente la version de session et le révoque côté serveur. Les tentatives d’inscription et de connexion sont limitées par IP.
+
+## Déploiement
+
+Le build de production exige `VITE_API_URL` (https vers l’API) : sans cette variable, la console refuse de démarrer au lieu d’appeler `localhost`. Servez `dist/` derrière HTTPS avec les en-têtes suivants (exemple nginx) :
+
+```nginx
+add_header Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' $API_ORIGIN;";
+add_header X-Frame-Options "DENY";
+add_header Referrer-Policy "strict-origin-when-cross-origin";
+add_header X-Content-Type-Options "nosniff";
+```
+
+Remplacez `$API_ORIGIN` par l’origine exacte de l’API. Les polices (DM Sans, Manrope) sont auto-hébergées dans `public/fonts` : aucun appel tiers au chargement.
 
 ## Structure
 

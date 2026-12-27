@@ -4,6 +4,7 @@ import {
   Delete,
   Get,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseGuards,
@@ -54,7 +55,7 @@ export class LinksController {
   })
   updateContact(
     @CurrentUser() user: AuthUser,
-    @Param("id") id: string,
+    @Param("id", ParseUUIDPipe) id: string,
     @Body() dto: UpdateContactDto,
   ) {
     return this.links.updateContact(user.id, id, dto);
@@ -64,7 +65,7 @@ export class LinksController {
   @ApiOperation({
     summary: "Supprime un contact du répertoire du senior connecté",
   })
-  deleteContact(@CurrentUser() user: AuthUser, @Param("id") id: string) {
+  deleteContact(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
     return this.links.deleteContact(user.id, id);
   }
 }

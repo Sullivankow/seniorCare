@@ -15,7 +15,7 @@ const REMEMBERED_LOGIN_KEY = 'izivey.remembered-login';
 const LEGACY_REMEMBERED_LOGIN_KEY = 'seniorcare.remembered-login';
 
 export default function LoginScreen() {
-  const { signIn } = useAuth();
+  const { signIn, sessionNotice, clearSessionNotice } = useAuth();
   const { colors } = useAppearance();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -23,6 +23,9 @@ export default function LoginScreen() {
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [lockoutUntil, setLockoutUntil] = useState<number | null>(null);
   const [lockoutSeconds, setLockoutSeconds] = useState(0);
+
+  // La notice n'est lue qu'une fois : elle disparaît en quittant l'écran.
+  useEffect(() => () => clearSessionNotice(), [clearSessionNotice]);
 
   useEffect(() => {
     if (lockoutUntil === null) return;
@@ -49,7 +52,7 @@ export default function LoginScreen() {
   }, []);
 
   const login = useAsyncAction(async () => {
-    const normalizedEmail = email.trim();
+    const normalizedEmail = email.trim().toLowerCase();
     let session: Awaited<ReturnType<typeof authApi.login>>;
     try {
       session = await authApi.login({ email: normalizedEmail, password });
@@ -71,6 +74,7 @@ export default function LoginScreen() {
     <Screen>
       <AppText variant="huge">Izivey</AppText>
       <AppText>Gardez le lien, simplement.</AppText>
+      {!!sessionNotice && <AppText>{sessionNotice}</AppText>}
 
       <Input label="Adresse e-mail" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" />
       <Input

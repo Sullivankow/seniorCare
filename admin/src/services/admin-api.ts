@@ -1,10 +1,18 @@
 import type { AdminUser, AdminUserPage, DashboardData, SystemHealth, UserRole } from "../types";
 
-const baseUrl = (
-  import.meta.env.VITE_API_URL ?? "http://localhost:3000/api"
-).replace(/\/$/, "");
+const configuredBaseUrl = import.meta.env.VITE_API_URL as string | undefined;
+if (!configuredBaseUrl && import.meta.env.PROD) {
+  throw new Error("Configuration manquante : VITE_API_URL doit pointer vers l'API en production.");
+}
+const baseUrl = (configuredBaseUrl ?? "http://localhost:3000/api").replace(/\/$/, "");
+
+/** Page size shared with the audit table: keep both sides in sync. */
+export const AUDIT_PAGE_LIMIT = 100;
 let accessToken: string | null = null;
 let adminName = "Administrateur";
+let unauthorizedHandler: (() => void) | null = null;
+/** Appelé sur 401/403 d'un appel authentifié : l'App déconnecte et explique. */
+export const setUnauthorizedHandler = (handler: (() => void) | null) => { unauthorizedHandler = handler; };
 const sessionTokenKey = "izivey.admin.access-token";
 const sessionNameKey = "izivey.admin.name";
 // Clés historiques (ancien nom SeniorCare) : relues une fois pour garder la session d'un onglet ouvert.
@@ -37,7 +45,8 @@ function readTokenExpiration(token: string): number | null {
     const payload = token.split(".")[1];
     if (!payload) return null;
     const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const decoded = JSON.parse(window.atob(normalized)) as { exp?: unknown };
+    const padded = normalized + "=".repeat((4 - (normalized.length % 4)) % 4);
+    const decoded = JSON.parse(window.atob(padded)) as { exp?: unknown };
     return typeof decoded.exp === "number" ? decoded.exp * 1000 : null;
   } catch {
     return null;
@@ -61,15 +70,18 @@ interface ApiAdminUser {
   betaAccessExpiresAt?: string | null; premiumAccess?: boolean;
 }
 
+/** Seuil d'inactivité au-delà duquel un senior est signalé « Sans nouvelles ». */
+const NO_NEWS_AFTER_HOURS = 48;
+
 function mapAdminUser(user: ApiAdminUser): AdminUser {
   const role = user.role === "SENIOR" || user.role === "Senior" ? "Senior" : "Famille";
   const last = user.lastCheckinAt ? new Date(user.lastCheckinAt) : null;
-  const noNews = role === "Senior" && (!last || Date.now() - last.getTime() > 48 * 60 * 60 * 1000);
+  const noNews = role === "Senior" && (!last || Date.now() - last.getTime() > NO_NEWS_AFTER_HOURS * 60 * 60 * 1000);
   return {
     id: user.id, name: user.name ?? user.fullName ?? "Compte sans nom", email: user.email, phone: user.phone,
     role, isActive: user.isActive, status: !user.isActive ? "Désactivé" : noNews ? "Sans nouvelles" : "Actif",
-    city: "Non renseignée", lastActivity: user.lastCheckinAt ?? user.createdAt, checkin: user.lastCheckinAt ?? "—",
-    appVersion: "Non renseignée", linkedUsers: user.linkedUsers ?? [], createdAt: user.createdAt,
+    lastActivity: user.lastCheckinAt ?? user.createdAt, checkin: user.lastCheckinAt ?? "—",
+    linkedUsers: user.linkedUsers ?? [], createdAt: user.createdAt,
     profilePhotoUpdatedAt: user.profilePhotoUpdatedAt, termsAcceptedAt: user.termsAcceptedAt,
     termsVersion: user.termsVersion, privacyPolicyAcceptedAt: user.privacyPolicyAcceptedAt,
     privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
@@ -88,6 +100,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     },
   });
   if (!response.ok) {
+    // Login holds no token, so only authenticated calls reach the App-wide logout.
+    if ((response.status === 401 || response.status === 403) && accessToken) unauthorizedHandler?.();
     const body = await response.json().catch(() => null) as { message?: string | string[] } | null;
     const message = Array.isArray(body?.message) ? body.message.join(" ") : body?.message;
     const retryHeader = response.headers.get("Retry-After");
@@ -138,7 +152,7 @@ export const adminApi = {
     return request<DashboardData>("/admin/dashboard");
   },
   async searchAudit(search = "", page = 1): Promise<{ items: DashboardData["audit"]; total: number }> {
-    const query = new URLSearchParams({ search, page: String(page), limit: "100" });
+    const query = new URLSearchParams({ search, page: String(page), limit: String(AUDIT_PAGE_LIMIT) });
     return request(`/admin/audit?${query}`);
   },
   async getUsers(filters: { page: number; search: string; role: string; status: string }): Promise<AdminUserPage> {
@@ -190,11 +204,11 @@ export const adminApi = {
     } as DashboardData["tickets"][number]));
   },
   replyToTicket(id: string, body: string) {
-    return request(`/admin/support/tickets/${id}/replies`, { method: "POST", body: JSON.stringify({ body }) });
+    return request(`/admin/support/tickets/${encodeURIComponent(id)}/replies`, { method: "POST", body: JSON.stringify({ body }) });
   },
   updateTicketStatus(id: string, status: DashboardData["tickets"][number]["status"]) {
     const statusValues = { "Ouvert": "OPEN", "En cours": "IN_PROGRESS", "En attente de l'utilisateur": "WAITING_USER", "Résolu": "RESOLVED" };
-    return request(`/admin/support/tickets/${id}/status`, { method: "PATCH", body: JSON.stringify({ status: statusValues[status] }) });
+    return request(`/admin/support/tickets/${encodeURIComponent(id)}/status`, { method: "PATCH", body: JSON.stringify({ status: statusValues[status] }) });
   },
   async getHealth(): Promise<SystemHealth> {
     return request<SystemHealth>("/admin/health");

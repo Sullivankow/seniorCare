@@ -1,4 +1,4 @@
-import { BadRequestException, Injectable, Logger } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { createHash, randomBytes } from "node:crypto";
 import * as nodemailer from "nodemailer";
@@ -19,6 +19,12 @@ export class PasswordResetService {
    */
   async requestReset(email: string): Promise<{ sent: true }> {
     const normalizedEmail = email.trim().toLowerCase();
+    // Vérifié AVANT toute recherche : la réponse reste identique qu'un compte
+    // existe ou non (pas d'oracle), mais l'utilisateur n'est plus trompé par
+    // un succès mensonger quand aucun e-mail ne peut partir.
+    if (!this.isDeliverable()) {
+      throw new ServiceUnavailableException("L'envoi d'e-mails est momentanément indisponible. Réessayez plus tard.");
+    }
     const user = await this.users.findByEmail(normalizedEmail);
 
     if (user) {
@@ -67,13 +73,8 @@ export class PasswordResetService {
     email: string,
     resetUrl: string,
   ): Promise<void> {
+    // isDeliverable() garantit la configuration ; ne jamais journaliser le lien.
     const host = this.config.get<string>("SMTP_HOST");
-
-    // Hors configuration SMTP, ne jamais écrire le lien de réinitialisation dans les journaux.
-    if (!host) {
-      this.logger.warn("SMTP non configuré. E-mail de réinitialisation non envoyé.");
-      return;
-    }
 
     const transporter = nodemailer.createTransport({
       host,
@@ -100,10 +101,19 @@ export class PasswordResetService {
         html: `<p>Vous avez demandé la réinitialisation de votre mot de passe.</p><p><a href="${resetUrl}">Choisir un nouveau mot de passe</a></p><p>Ce lien expire dans 15 minutes.</p><p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>`,
       });
     } catch (error) {
+      // Échec en cours d'incident : best-effort silencieux pour ne pas créer
+      // d'oracle (seuls les comptes existants déclenchent un envoi). Superviser
+      // ces erreurs côté exploitation : elles signifient des resets perdus.
       this.logger.error(
         "Impossible d’envoyer l’e-mail de réinitialisation.",
         error instanceof Error ? error.stack : undefined,
       );
     }
+  }
+
+  /** SMTP configuré ET expéditeur renseigné : sinon aucun e-mail ne peut partir. */
+  private isDeliverable(): boolean {
+    return Boolean(this.config.get<string>("SMTP_HOST")?.trim())
+      && Boolean(this.config.get<string>("MAIL_FROM")?.trim());
   }
 }
