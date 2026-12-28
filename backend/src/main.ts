@@ -38,7 +38,8 @@ async function bootstrap() {
   // En-têtes de sécurité. Pas de CSP : l'API ne sert aucun HTML aux navigateurs
   // (Swagger excepté en développement, incompatible avec une CSP stricte).
   app.use(helmet({ contentSecurityPolicy: false }));
-  app.useWebSocketAdapter(new RealtimeIoAdapter(app, config));
+  const realtimeAdapter = new RealtimeIoAdapter(app, config);
+  app.useWebSocketAdapter(realtimeAdapter);
   app.enableCors({
     origin: resolveCorsOrigin(process.env.CORS_ORIGINS, process.env.NODE_ENV),
     exposedHeaders: ["Retry-After"], // Le client web peut lire le délai de déblocage.
@@ -68,6 +69,9 @@ async function bootstrap() {
   }
 
   const port = Number(process.env.PORT) || 3000;
+  // Redis doit être joint avant l'écoute quand il est configuré : un Redis
+  // injoignable fait échouer le démarrage ici plutôt qu'en silence.
+  await realtimeAdapter.connect();
   // 0.0.0.0 : indispensable pour que le téléphone (Expo Go) puisse joindre l'API sur le réseau local
   await app.listen(port, "0.0.0.0");
   logger.log(`API prête      : http://localhost:${port}/api`);
