@@ -43,7 +43,7 @@ export class FamilyController {
   @RateLimit({ scope: "invite-code", limit: 5, windowMs: 15 * 60 * 1000 })
   @ApiOperation({ summary: "Suivre un senior grâce à son code d'invitation" })
   link(@CurrentUser() user: AuthUser, @Body() dto: LinkSeniorDto) {
-    return this.family.linkSenior(user.id, dto.inviteCode, resolvePlan(user));
+    return this.family.linkSenior(user.id, dto.inviteCode, user.effectivePlan ?? resolvePlan(user));
   }
 
   @Delete("me/members/:familyId")
@@ -59,7 +59,7 @@ export class FamilyController {
   @Get("seniors")
   @ApiOperation({ summary: "Tableau de bord : état de chacun de mes proches" })
   list(@CurrentUser() user: AuthUser) {
-    return this.family.listSummaries(user.id, resolvePlan(user));
+    return this.family.listSummaries(user.id, user.effectivePlan ?? resolvePlan(user));
   }
 
   @Get("alerts/archive")
@@ -104,7 +104,7 @@ export class FamilyController {
     @Query("offset", new DefaultValuePipe(0), ParseIntPipe) offset: number,
     @Query("limit", new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
-    return this.family.getCheckins(user.id, seniorId, offset, limit, resolvePlan(user));
+    return this.family.getCheckins(user.id, seniorId, offset, limit, user.effectivePlan ?? resolvePlan(user));
   }
 
   @Delete("seniors/:seniorId/checkins")

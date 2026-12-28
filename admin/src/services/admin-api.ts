@@ -25,6 +25,8 @@ export interface AdminSettings {
   maintenanceMode: boolean;
   appVersion: string;
   maintenanceMessage: string;
+  /** Monétisation : éteint = lancement gratuit pour tous, allumé = formules appliquées. */
+  paidModeEnabled: boolean;
 }
 
 /** Session de console suivie côté API : une ligne par jeton admin émis. */

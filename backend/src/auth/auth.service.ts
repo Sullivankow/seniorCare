@@ -10,14 +10,14 @@ import * as bcrypt from "bcryptjs";
 import { ConfigService } from "@nestjs/config";
 import { timingSafeEqual } from "node:crypto";
 import { Role } from "../common/role.enum";
-import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
-import { resolvePlan } from "../common/subscription-plans";
+import { isBetaAccessActive } from "../common/premium-access";
 import { UsersService } from "../users/users.service";
 import { User } from "../users/user.entity";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { AuditService } from "../audit/audit.service";
 import { AdminSessionsService, AdminSessionMetadata } from "./admin-sessions.service";
+import { BillingModeService } from "../billing/billing-mode.service";
 import { resolveAuthDurations } from "./session-duration";
 
 // Incrémenter ces versions lorsque le contenu des documents juridiques change.
@@ -33,6 +33,7 @@ export class AuthService {
     private readonly config: ConfigService,
     private readonly audit: AuditService,
     private readonly adminSessions: AdminSessionsService,
+    private readonly billing: BillingModeService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -163,7 +164,7 @@ export class AuthService {
   }
 
   /** Jeton membre (mobile) : durée longue, révocation globale par `sessionVersion`. */
-  private buildResponse(user: User) {
+  private async buildResponse(user: User) {
     const { memberExpiresIn } = resolveAuthDurations(this.config);
     return this.signResponse(user, { expiresIn: memberExpiresIn });
   }
@@ -181,7 +182,7 @@ export class AuthService {
   }
 
   /** Réponse commune : token + profil public (sans le hash). */
-  private signResponse(user: User, signOptions: { expiresIn: string; jwtid?: string }) {
+  private async signResponse(user: User, signOptions: { expiresIn: string; jwtid?: string }) {
     const betaIsActive = isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt);
     const accessToken = this.jwt.sign({
       sub: user.id,
@@ -209,8 +210,8 @@ export class AuthService {
         betaAccessExpiresAt: user.betaAccessExpiresAt,
         subscriptionStatus: user.subscriptionStatus,
         subscriptionPlan: user.subscriptionPlan,
-        effectivePlan: resolvePlan(user),
-        premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
+        effectivePlan: await this.billing.effectivePlanOf(user),
+        premiumAccess: await this.billing.effectivePremiumAccess(user),
       },
     };
   }

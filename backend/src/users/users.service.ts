@@ -34,8 +34,9 @@ import { SupportTicket } from "../support/support-ticket.entity";
 import { PushToken } from "../push-notifications/push-token.entity";
 import { HelpRequest } from "../help-requests/help-request.entity";
 import { AuditService } from "../audit/audit.service";
-import { hasPremiumAccess, isBetaAccessActive, type SubscriptionStatus } from "../common/premium-access";
-import { resolvePlan, type SubscriptionPlan } from "../common/subscription-plans";
+import { BillingModeService } from "../billing/billing-mode.service";
+import { isBetaAccessActive, type SubscriptionStatus } from "../common/premium-access";
+import { type SubscriptionPlan } from "../common/subscription-plans";
 
 const BETA_ACCESS_DURATION_DAYS = 30;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -53,6 +54,7 @@ export class UsersService {
     private readonly prescriptionStorage: PrescriptionStorageService,
     private readonly realtime: RealtimeGateway,
     private readonly audit: AuditService,
+    private readonly billing: BillingModeService,
   ) {}
 
   findById(id: string) {
@@ -608,7 +610,7 @@ export class UsersService {
     return user;
   }
 
-  private toAdminProfile(user: User) {
+  private async toAdminProfile(user: User) {
     return {
       id: user.id, fullName: user.fullName, email: user.email, phone: user.phone,
       role: user.role, isActive: user.isActive, createdAt: user.createdAt,
@@ -619,12 +621,12 @@ export class UsersService {
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionPlan: user.subscriptionPlan,
-      effectivePlan: resolvePlan(user),
-      premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
+      effectivePlan: await this.billing.effectivePlanOf(user),
+      premiumAccess: await this.billing.effectivePremiumAccess(user),
     };
   }
 
-  private toPublicProfile(user: User) {
+  private async toPublicProfile(user: User) {
     return {
       id: user.id,
       fullName: user.fullName,
@@ -638,8 +640,8 @@ export class UsersService {
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionPlan: user.subscriptionPlan,
-      effectivePlan: resolvePlan(user),
-      premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
+      effectivePlan: await this.billing.effectivePlanOf(user),
+      premiumAccess: await this.billing.effectivePremiumAccess(user),
     };
   }
 

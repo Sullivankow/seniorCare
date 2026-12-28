@@ -69,4 +69,14 @@ describe('RequirePlan', () => {
     expect(legacy.canActivate(contextWithUser(familyUser({ subscriptionStatus: 'ACTIVE', subscriptionPlan: 'FAMILLE' })))).toBe(true);
     expect(rejectionFor(legacy, familyUser())).toMatchObject({ requiredPlan: 'FAMILLE' });
   });
+
+  it('honours the effective plan precomputed by JwtStrategy', () => {
+    expect(plusGuard.canActivate(contextWithUser(familyUser({ effectivePlan: 'FAMILLE_PLUS' })))).toBe(true);
+  });
+
+  it('grants access on the effective plan even when raw fields would not', () => {
+    const launchUser = familyUser({ effectivePlan: 'FAMILLE_PLUS' });
+    expect(launchUser.subscriptionStatus).toBe('NONE');
+    expect(plusGuard.canActivate(contextWithUser(launchUser))).toBe(true);
+  });
 });

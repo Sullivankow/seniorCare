@@ -10,9 +10,10 @@ describe('AdminController storage usage', () => {
     ...overrides,
   });
 
-  const buildController = () => {
+  const buildController = (paidMode = true) => {
     const dataSource = { query: jest.fn() };
     const quota = { usageForMany: jest.fn().mockResolvedValue({}), quotaBytes: QUOTA_BYTES };
+    const billing = { isPaidModeEnabled: jest.fn().mockResolvedValue(paidMode) };
     const controller = new AdminController(
       dataSource as never,
       {} as never,
@@ -20,8 +21,9 @@ describe('AdminController storage usage', () => {
       {} as never,
       {} as never,
       quota as never,
+      billing as never,
     );
-    return { controller, dataSource, quota };
+    return { controller, dataSource, quota, billing };
   };
 
   it('exposes storage usage on a senior account', async () => {
@@ -77,5 +79,52 @@ describe('AdminController storage usage', () => {
       expect.objectContaining({ id: 'family-b', storageUsedBytes: null }),
       expect.objectContaining({ id: 'senior-c', storageUsedBytes: 30 }),
     ]);
+  });
+});
+
+describe('AdminController effective access', () => {
+  const row = () => ({
+    id: 'family-id',
+    name: 'Paul Martin',
+    role: 'FAMILY',
+    subscriptionStatus: 'NONE',
+    subscriptionPlan: 'FAMILLE',
+    effectivePlan: 'ESSENTIEL',
+    premiumAccess: false,
+  });
+
+  const buildController = (paidMode: boolean) => {
+    const dataSource = { query: jest.fn() };
+    const quota = { usageForMany: jest.fn().mockResolvedValue({}), quotaBytes: 1024 };
+    const billing = { isPaidModeEnabled: jest.fn().mockResolvedValue(paidMode) };
+    const controller = new AdminController(
+      dataSource as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      quota as never,
+      billing as never,
+    );
+    return { controller, dataSource };
+  };
+
+  it('shows full access in the console while paid mode is off', async () => {
+    const { controller, dataSource } = buildController(false);
+    dataSource.query.mockResolvedValue([row()]);
+
+    const user = await controller.getUser('family-id');
+
+    expect(user).toMatchObject({ effectivePlan: 'FAMILLE_PLUS', premiumAccess: true });
+    expect(user).toMatchObject({ subscriptionStatus: 'NONE', subscriptionPlan: 'FAMILLE' });
+  });
+
+  it('shows subscribed access once paid mode is on', async () => {
+    const { controller, dataSource } = buildController(true);
+    dataSource.query.mockResolvedValue([row()]);
+
+    const user = await controller.getUser('family-id');
+
+    expect(user).toMatchObject({ effectivePlan: 'ESSENTIEL', premiumAccess: false });
   });
 });

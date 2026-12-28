@@ -16,7 +16,8 @@ export function RequirePlan(minimum: SubscriptionPlan) {
     canActivate(context: ExecutionContext): boolean {
       const actor = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
       if (!actor || actor.role !== Role.FAMILY) return true;
-      if (planAtLeast(resolvePlan(actor), minimum)) return true;
+      // Formule pré-calculée par JwtStrategy (lancement gratuit inclus), repli local sinon.
+      if (planAtLeast(actor.effectivePlan ?? resolvePlan(actor), minimum)) return true;
       throw new ForbiddenException({
         code: "PREMIUM_ACCESS_REQUIRED",
         requiredPlan: minimum,

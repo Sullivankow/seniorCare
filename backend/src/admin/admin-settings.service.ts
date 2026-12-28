@@ -7,6 +7,8 @@ export interface AdminSettings {
   maintenanceMode: boolean;
   appVersion: string;
   maintenanceMessage: string;
+  /** Monétisation : éteint = lancement gratuit pour tous, allumé = formules appliquées. */
+  paidModeEnabled: boolean;
 }
 
 const DEFAULT_SETTINGS: AdminSettings = {
@@ -15,6 +17,7 @@ const DEFAULT_SETTINGS: AdminSettings = {
   maintenanceMode: false,
   appVersion: "1.0.0",
   maintenanceMessage: "",
+  paidModeEnabled: false,
 };
 
 @Injectable()

@@ -6,4 +6,5 @@ export class UpdateAdminSettingsDto {
   @IsBoolean() maintenanceMode!: boolean;
   @IsString() @MaxLength(100) appVersion!: string;
   @IsString() @MaxLength(500) maintenanceMessage!: string;
+  @IsBoolean() paidModeEnabled!: boolean;
 }

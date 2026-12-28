@@ -18,6 +18,7 @@ const PAID_PLANS: readonly SubscriptionPlan[] = ["FAMILLE", "FAMILLE_PLUS"];
 import { SystemHealthService } from "../health/system-health.service";
 import { AdminSettingsService } from "./admin-settings.service";
 import { StorageQuotaService } from "../storage-quota/storage-quota.service";
+import { BillingModeService } from "../billing/billing-mode.service";
 import { UpdateAdminSettingsDto } from "./dto/update-admin-settings.dto";
 
 /** Bêta effective : flag posé et échéance encore future. */
@@ -34,7 +35,8 @@ const EFFECTIVE_PLAN_SQL = `(CASE WHEN ${BETA_ACTIVE_SQL} THEN 'FAMILLE_PLUS' WH
 export class AdminController {
   constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService,
     private readonly audit: AuditService, private readonly systemHealth: SystemHealthService,
-    private readonly adminSettings: AdminSettingsService, private readonly quota: StorageQuotaService) {}
+    private readonly adminSettings: AdminSettingsService, private readonly quota: StorageQuotaService,
+    private readonly billing: BillingModeService) {}
 
   @Get("settings")
   getSettings() {
@@ -88,7 +90,7 @@ export class AdminController {
       ) links ON true
       WHERE ${where} ORDER BY u."createdAt" DESC LIMIT $${parameters.length + 1} OFFSET $${parameters.length + 2}
     `, pageParameters);
-    return { items: await this.withStorageUsage(items), total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { items: await this.withEffectiveAccess(await this.withStorageUsage(items)), total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   @Get("users/:id")
@@ -113,8 +115,14 @@ export class AdminController {
       WHERE u.id = $1 AND u.role IN ('SENIOR', 'FAMILY') LIMIT 1
     `, [id]);
     if (!rows[0]) throw new NotFoundException("Compte utilisateur introuvable.");
-    const [enriched] = await this.withStorageUsage([rows[0]]);
+    const [enriched] = await this.withEffectiveAccess(await this.withStorageUsage([rows[0]]));
     return enriched;
+  }
+
+  /** Accès effectif (lancement gratuit inclus) ; les colonnes d'abonnement brutes restent la vérité de facturation. */
+  private async withEffectiveAccess<T>(items: T[]) {
+    if (await this.billing.isPaidModeEnabled()) return items;
+    return items.map((item) => ({ ...item, effectivePlan: "FAMILLE_PLUS", premiumAccess: true }));
   }
 
   /** Usage disque des espaces seniors d'une page, en une seule requête groupée. */

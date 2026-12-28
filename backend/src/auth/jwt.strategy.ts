@@ -6,6 +6,7 @@ import { AuthUser } from '../common/current-user.decorator';
 import { Role } from '../common/role.enum';
 import { UsersService } from '../users/users.service';
 import { AdminSessionsService } from './admin-sessions.service';
+import { BillingModeService } from '../billing/billing-mode.service';
 
 /** Valide le token et expose l'identité plus les droits premium dans `request.user`. */
 @Injectable()
@@ -14,6 +15,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     config: ConfigService,
     private readonly users: UsersService,
     private readonly adminSessions: AdminSessionsService,
+    private readonly billing: BillingModeService,
   ) {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
@@ -50,6 +52,8 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
       subscriptionPlan: user.subscriptionPlan,
+      // Pré-calculé ici (service injecté) pour que les guards synchrones en profitent sans requête.
+      effectivePlan: await this.billing.effectivePlanOf(user),
     };
   }
 }

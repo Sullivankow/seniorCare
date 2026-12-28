@@ -8,10 +8,12 @@ describe('JwtStrategy', () => {
   const config = { getOrThrow: jest.fn().mockReturnValue('test-secret') };
   const users = { findById: jest.fn() };
   const sessions = { findActive: jest.fn() };
+  const billing = { effectivePlanOf: jest.fn().mockResolvedValue('ESSENTIEL') };
   const strategy = new JwtStrategy(
     config as unknown as ConfigService,
     users as unknown as UsersService,
     sessions as never,
+    billing as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -122,6 +124,31 @@ describe('JwtStrategy', () => {
     })).resolves.toMatchObject({ id: 'admin-id', sessionId: 'active-session-id' });
   });
 
+  it('precomputes the effective plan for guards', async () => {
+    const account = {
+      id: 'user-id',
+      email: 'member@example.com',
+      role: Role.FAMILY,
+      isActive: true,
+      sessionVersion: 2,
+      isBetaTester: false,
+      betaAccessExpiresAt: null,
+      subscriptionStatus: 'NONE',
+      subscriptionPlan: 'FAMILLE',
+    };
+    users.findById.mockResolvedValue(account);
+    billing.effectivePlanOf.mockResolvedValue('FAMILLE_PLUS');
+
+    await expect(strategy.validate({
+      sub: 'user-id',
+      email: 'member@example.com',
+      role: Role.FAMILY,
+      sessionVersion: 2,
+    })).resolves.toMatchObject({ effectivePlan: 'FAMILLE_PLUS' });
+
+    expect(billing.effectivePlanOf).toHaveBeenCalledWith(account);
+  });
+
   it('uses the current account identity after validating a matching session', async () => {
     const betaAccessExpiresAt = new Date(Date.now() + 86_400_000);
     users.findById.mockResolvedValue({
@@ -135,6 +162,7 @@ describe('JwtStrategy', () => {
       subscriptionStatus: 'NONE',
       subscriptionPlan: 'FAMILLE',
     });
+    billing.effectivePlanOf.mockResolvedValue('FAMILLE_PLUS');
 
     await expect(strategy.validate({
       sub: 'user-id',
@@ -150,6 +178,7 @@ describe('JwtStrategy', () => {
       betaAccessExpiresAt,
       subscriptionStatus: 'NONE',
       subscriptionPlan: 'FAMILLE',
+      effectivePlan: 'FAMILLE_PLUS',
     });
   });
 });

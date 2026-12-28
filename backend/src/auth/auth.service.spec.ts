@@ -10,12 +10,17 @@ describe('AuthService', () => {
   const password = 'un-mot-de-passe-de-test';
   let users: { findByEmailWithPassword: jest.Mock };
   let jwt: { sign: jest.Mock };
+  let billing: { effectivePlanOf: jest.Mock; effectivePremiumAccess: jest.Mock };
   let service: AuthService;
 
   beforeEach(async () => {
     users = { findByEmailWithPassword: jest.fn() };
     jwt = { sign: jest.fn().mockReturnValue('signed-session-token') };
-    service = new AuthService(users as unknown as UsersService, jwt as never, { get: jest.fn() } as never, { record: jest.fn() } as never, { create: jest.fn(), revoke: jest.fn(), revokeAll: jest.fn(), listActive: jest.fn() } as never);
+    billing = {
+      effectivePlanOf: jest.fn().mockResolvedValue('ESSENTIEL'),
+      effectivePremiumAccess: jest.fn().mockResolvedValue(false),
+    };
+    service = new AuthService(users as unknown as UsersService, jwt as never, { get: jest.fn() } as never, { record: jest.fn() } as never, { create: jest.fn(), revoke: jest.fn(), revokeAll: jest.fn(), listActive: jest.fn() } as never, billing as never);
   });
 
   it('issues a session containing the current revocation version after valid credentials', async () => {
@@ -40,6 +45,27 @@ describe('AuthService', () => {
     );
     expect(response.accessToken).toBe('signed-session-token');
     expect(response.user).not.toHaveProperty('passwordHash');
+  });
+
+  it('exposes the effective billing plan in the login response', async () => {
+    users.findByEmailWithPassword.mockResolvedValue({
+      id: 'family-id',
+      email: 'family@example.com',
+      fullName: 'Paul Martin',
+      role: Role.FAMILY,
+      isActive: true,
+      inviteCode: null,
+      inviteCodeExpiresAt: null,
+      profilePhotoUpdatedAt: null,
+      sessionVersion: 1,
+      passwordHash: await bcrypt.hash(password, 4),
+    });
+    billing.effectivePlanOf.mockResolvedValue('FAMILLE_PLUS');
+    billing.effectivePremiumAccess.mockResolvedValue(true);
+
+    const response = await service.login({ email: 'family@example.com', password });
+
+    expect(response.user).toMatchObject({ effectivePlan: 'FAMILLE_PLUS', premiumAccess: true });
   });
 
   it('uses the same credential error for an unknown account and a wrong password', async () => {
@@ -88,6 +114,7 @@ describe('AuthService public registration guard', () => {
       { get: jest.fn() } as never,
       audit as never,
       { create: jest.fn(), revoke: jest.fn(), revokeAll: jest.fn(), listActive: jest.fn() } as never,
+      { effectivePlanOf: jest.fn().mockResolvedValue('ESSENTIEL'), effectivePremiumAccess: jest.fn().mockResolvedValue(false) } as never,
     );
     return { service, users, audit };
   };
@@ -167,6 +194,7 @@ describe('AuthService admin sessions', () => {
       config as never,
       audit as never,
       sessions as never,
+      { effectivePlanOf: jest.fn().mockResolvedValue('ESSENTIEL'), effectivePremiumAccess: jest.fn().mockResolvedValue(false) } as never,
     );
     return { service, users, jwt, audit, sessions };
   };

@@ -1,6 +1,16 @@
 import * as bcrypt from 'bcryptjs';
 import { UsersService } from './users.service';
 import { RealtimeGateway } from '../realtime/realtime.gateway';
+import { hasPremiumAccess } from '../common/premium-access';
+import { resolvePlan, type PlanResolutionInput } from '../common/subscription-plans';
+
+/** Mode payant : le mock rejoue la vraie résolution depuis les champs du compte. */
+const paidModeBilling = () => ({
+  effectivePlanOf: jest.fn(async (user: PlanResolutionInput) => resolvePlan(user)),
+  effectivePremiumAccess: jest.fn(async (user: PlanResolutionInput) =>
+    hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
+  ),
+});
 
 interface RecordedCall {
   entity: string;
@@ -56,6 +66,7 @@ describe('UsersService self-service account deletion', () => {
       prescriptionStorage as never,
       realtime as unknown as RealtimeGateway,
       audit as never,
+      paidModeBilling() as never,
     );
     return { service, calls, dataSource, profileStorage, photoStorage, prescriptionStorage, realtime, audit };
   };
@@ -172,6 +183,7 @@ describe('UsersService password revocation', () => {
       {} as never,
       realtime as unknown as RealtimeGateway,
       { record: jest.fn() } as never,
+      paidModeBilling() as never,
     );
 
     await expect(service.resetPasswordByToken('token-hash', 'new-long-password'))
@@ -211,6 +223,7 @@ describe('UsersService beta access', () => {
       {} as never,
       {} as never,
       audit as never,
+      paidModeBilling() as never,
     );
     return { service, repo, audit };
   };
@@ -283,6 +296,7 @@ describe('UsersService subscriptions', () => {
       {} as never,
       {} as never,
       audit as never,
+      paidModeBilling() as never,
     );
     return { service, repo, audit };
   };
@@ -318,6 +332,27 @@ describe('UsersService subscriptions', () => {
 
     expect(profile).toMatchObject({ subscriptionStatus: 'EXPIRED', effectivePlan: 'ESSENTIEL', premiumAccess: false });
   });
+
+  it('exposes full access in profiles while paid mode is off', async () => {
+    const user = account();
+    const repo = {
+      findOne: jest.fn().mockResolvedValue(user),
+      save: jest.fn().mockImplementation(async (value) => value),
+    };
+    const freeBilling = {
+      effectivePlanOf: jest.fn().mockResolvedValue('FAMILLE_PLUS'),
+      effectivePremiumAccess: jest.fn().mockResolvedValue(true),
+    };
+    const service = new UsersService(
+      repo as never, {} as never, {} as never, {} as never, {} as never, {} as never,
+      {} as never, { record: jest.fn() } as never, freeBilling as never,
+    );
+
+    const profile = await service.getCurrentProfile('user-id');
+
+    expect(profile).toMatchObject({ subscriptionStatus: 'NONE', effectivePlan: 'FAMILLE_PLUS', premiumAccess: true });
+    expect(freeBilling.effectivePlanOf).toHaveBeenCalledWith(user);
+  });
 });
 
 describe('UsersService invite codes and profile revocation', () => {
@@ -326,6 +361,7 @@ describe('UsersService invite codes and profile revocation', () => {
     const service = new UsersService(
       repo as never, {} as never, {} as never, {} as never,
       {} as never, {} as never, {} as never, {} as never,
+      paidModeBilling() as never,
     );
 
     await service.findByInviteCode('abc123');
@@ -352,6 +388,7 @@ describe('UsersService invite codes and profile revocation', () => {
       repo as never, {} as never, {} as never, {} as never,
       {} as never, {} as never,
       realtime as unknown as RealtimeGateway, audit as never,
+      paidModeBilling() as never,
     );
     return { service, user, realtime, audit };
   };

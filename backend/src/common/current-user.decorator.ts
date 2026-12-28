@@ -11,6 +11,8 @@ export interface AuthUser {
   sessionVersion: number;
   /** Identifiant de session admin (`jti`) ; absent pour les jetons membres. */
   sessionId?: string;
+  /** Formule effective calculée par JwtStrategy (lancement gratuit inclus). */
+  effectivePlan?: SubscriptionPlan;
   /** Droits premium relus depuis le compte à chaque requête. */
   isBetaTester: boolean;
   betaAccessExpiresAt: Date | null;

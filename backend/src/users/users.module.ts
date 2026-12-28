@@ -8,9 +8,10 @@ import { PhotoStorageService } from "../photos/photo-storage.service";
 import { VoiceStorageService } from "../voice-messages/voice-storage.service";
 import { PrescriptionStorageService } from "../prescriptions/prescription-storage.service";
 import { RealtimeModule } from "../realtime/realtime.module";
+import { BillingModeModule } from "../billing/billing-mode.module";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([User]), RealtimeModule],
+  imports: [TypeOrmModule.forFeature([User]), RealtimeModule, BillingModeModule],
   providers: [
     UsersService,
     ProfileStorageService,

@@ -10,6 +10,7 @@ import { JwtStrategy } from "./jwt.strategy";
 import { PasswordResetService } from "./password-reset.service";
 import { RateLimitModule } from "../common/rate-limit.module";
 import { AdminSessionsModule } from "./admin-sessions.module";
+import { BillingModeModule } from "../billing/billing-mode.module";
 
 /** Configure les jetons partagés par les routes HTTP et la passerelle Socket.IO. */
 @Module({
@@ -17,6 +18,7 @@ import { AdminSessionsModule } from "./admin-sessions.module";
     UsersModule,
     RateLimitModule,
     AdminSessionsModule,
+    BillingModeModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
