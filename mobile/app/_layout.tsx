@@ -9,6 +9,10 @@ import { AppearanceProvider, useAppearance } from '../src/context/AppearanceCont
 import { AccessibilityProvider } from '../src/context/AccessibilityContext';
 import { setPremiumAccessRequiredHandler } from '../src/api/client';
 import { syncMedicationReminders } from '../src/services/medicationReminders';
+import { initErrorTracking, setTrackingUser } from '../src/services/error-tracking';
+
+// Suivi des crashs (inactif sans EXPO_PUBLIC_SENTRY_DSN, silencieux sous Expo Go).
+initErrorTracking();
 
 function AppNavigation() {
   const { mode } = useAppearance();
@@ -63,6 +67,9 @@ function AppNavigation() {
     });
     return () => response.remove();
   }, [user?.role]);
+  useEffect(() => {
+    setTrackingUser(user?.id ?? null);
+  }, [user?.id]);
   useEffect(() => {
     if (user?.role !== 'SENIOR' || !user?.id) return;
     const userId = user.id;

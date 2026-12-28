@@ -1,4 +1,4 @@
-import type { AdminUser, AdminUserPage, DashboardData, SystemHealth, UserRole } from "../types";
+import type { AdminUser, AdminUserPage, DashboardData, MonitoringEvent, SystemHealth, UserRole } from "../types";
 
 const configuredBaseUrl = import.meta.env.VITE_API_URL as string | undefined;
 if (!configuredBaseUrl && import.meta.env.PROD) {
@@ -220,6 +220,10 @@ export const adminApi = {
   },
   async getHealth(): Promise<SystemHealth> {
     return request<SystemHealth>("/admin/health");
+  },
+  async getMonitoringEvents(limit = 50): Promise<MonitoringEvent[]> {
+    const result = await request<{ items: MonitoringEvent[] }>(`/admin/monitoring/events?limit=${limit}`);
+    return result.items;
   },
   getSettings(): Promise<AdminSettings> { return request<AdminSettings>("/admin/settings"); },
   saveSettings(settings: AdminSettings): Promise<AdminSettings> {

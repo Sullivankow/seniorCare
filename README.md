@@ -32,7 +32,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Application mobile** : React Native avec Expo et Expo Router; interfaces distinctes selon le rôle; session conservée dans le stockage sécurisé du téléphone (`SecureStore`). Le choix clair/sombre est centralisé dans `AppearanceContext` et persisté localement (`SecureStore` sur mobile, `localStorage` sur le web).
 - **API** : NestJS avec routes REST sous `/api`, validation des entrées et documentation interactive Swagger sous `/docs`.
-- **Base de données** : PostgreSQL, base `izivey`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit, `backend/sql/create-admin-settings.sql` pour les réglages de la console et `backend/sql/add-beta-and-subscription-access.sql` pour les droits bêta et abonnement, `backend/sql/add-subscription-plan.sql` pour la formule souscrite, et `backend/sql/add-family-push-preferences.sql` pour les préférences de notifications de la famille.
+- **Base de données** : PostgreSQL, base `izivey`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit, `backend/sql/create-admin-settings.sql` pour les réglages de la console et `backend/sql/add-beta-and-subscription-access.sql` pour les droits bêta et abonnement, `backend/sql/add-subscription-plan.sql` pour la formule souscrite, `backend/sql/add-family-push-preferences.sql` pour les préférences de notifications de la famille, et `backend/sql/create-monitoring-events.sql` pour le journal de supervision.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
 - **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
@@ -105,7 +105,7 @@ Depuis `mobile/` ou `backend/`, lancez `npm run typecheck` pour vérifier les ty
 
 ### Tests, lint et intégration continue
 
-Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe, l'enregistrement des ordonnances, la validation des signatures de fichiers envoyés, les suppressions de compte, l'audit best-effort, les tickets de support et la position des alertes. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/`, `mobile/` et `admin/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile et l'admin vérifient aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute le lint des trois applications, les tests backend, les vérifications TypeScript et les builds backend et admin sur chaque push et pull request.
+Depuis `backend/`, `npm test` lance les tests unitaires ciblés sur les autorisations famille-senior, les sessions JWT, l'authentification, la récupération du mot de passe, l'enregistrement des ordonnances, la validation des signatures de fichiers envoyés, les suppressions de compte, l'audit best-effort, les tickets de support, la position des alertes, les sondes de santé et le journal de supervision. `npm run test:coverage` affiche les mesures sans imposer de seuil global. Depuis `backend/`, `mobile/` et `admin/`, `npm run lint` applique ESLint et les règles de base TypeScript; le mobile et l'admin vérifient aussi les règles essentielles des hooks React. Le workflow `.github/workflows/quality.yml` exécute le lint des trois applications, les tests backend, les vérifications TypeScript et les builds backend et admin sur chaque push et pull request.
 
 ### Mot de passe oublié
 
@@ -206,6 +206,14 @@ Pour publier les notifications, associez d'abord l'application au projet EAS ave
 ### Sécurité
 
 Dans **Paramètres → Sécurité → Appareils connectés**, le senior et la famille peuvent consulter les informations disponibles pour leur session sur l’appareil actuel : système, version de l’application et état de connexion. Cette première version reste locale et ne suggère aucun registre d’appareils distant tant que le backend ne gère pas plusieurs sessions révoquées.
+
+### Supervision et alertes
+
+L'API expose deux sondes publiques sans authentification pour les reverse proxies et la supervision externe (Uptime Kuma, etc.) : `GET /health` (vivacité : le processus répond) et `GET /health/ready` (aptitude : répond 200 si PostgreSQL répond, 503 sinon). Aucune donnée sensible n'y figure.
+
+Les erreurs serveur (HTTP 5xx) sont enregistrées dans la table `monitoring_events` (rétention des 1000 plus récentes, messages assainis) et remontées à Sentry si `SENTRY_DSN` est configuré côté API (`backend/.env`, `SENTRY_ENVIRONMENT` pour l'environnement). Sans DSN, Sentry reste inactif et les erreurs restent visibles dans les logs et la console. L'app mobile remonte ses crashs à Sentry via `EXPO_PUBLIC_SENTRY_DSN` (build natif requis, inactif sous Expo Go) ; le compte connecté est associé aux erreurs pour faciliter le diagnostic.
+
+La console admin affiche ces alertes dans **Santé du service → Alertes techniques** : erreurs des 15 dernières minutes et 24 dernières heures, puis la liste des événements persistés. L'état global passe en « Dégradé » à partir de 5 erreurs en 15 minutes. Les notifications e-mail/Slack se configurent dans le projet Sentry (règles d'alerte). Avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d izivey -f backend/sql/create-monitoring-events.sql`.
 
 ### Accessibilité
 

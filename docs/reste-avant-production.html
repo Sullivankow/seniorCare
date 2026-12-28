@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Izivey — Reste à faire avant production</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 14mm 14mm; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: "DejaVu Sans", Arial, sans-serif; font-size: 9.2pt; line-height: 1.42; color: #1c1c1c; }
+  h1 { font-size: 19pt; color: #14666B; margin-bottom: 1mm; }
+  .meta { font-size: 9pt; color: #666; margin-bottom: 4mm; }
+  .intro { background: #eef6f6; border-left: 3px solid #14666B; padding: 2.5mm 3.5mm; margin-bottom: 4mm; font-size: 8.8pt; }
+  .done { background: #f2f8f2; border-left: 3px solid #4a9e4a; padding: 2.5mm 3.5mm; margin-bottom: 4mm; font-size: 8.6pt; }
+  .done b { color: #2f7a2f; }
+  h2 { font-size: 11.5pt; color: #fff; background: #14666B; padding: 1.5mm 3mm; margin: 3.5mm 0 2mm 0; border-radius: 1.5mm; page-break-after: avoid; }
+  h2.p0 { background: #b03a3a; } h2.p1 { background: #b97a1a; } h2.p2 { background: #5a6b7a; } h2.euro { background: #14666B; }
+  ol { margin-left: 5.5mm; }
+  li { margin-bottom: 1.4mm; }
+  li > b { color: #111; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 8pt; background: #f0f0f0; padding: 0 1mm; border-radius: 1mm; }
+  table { border-collapse: collapse; width: 100%; margin: 2mm 0; font-size: 8.8pt; }
+  th { background: #14666B; color: #fff; text-align: left; padding: 1.5mm 2.5mm; }
+  td { border-bottom: 1px solid #ddd; padding: 1.5mm 2.5mm; vertical-align: top; }
+  .steps { margin-left: 5.5mm; }
+  .footer { margin-top: 4mm; font-size: 7.8pt; color: #888; border-top: 1px solid #ccc; padding-top: 2mm; }
+</style>
+</head>
+<body>
+
+<h1>Izivey — Reste à faire avant production</h1>
+<p class="meta">Point priorisé établi à partir du code au 28 décembre 2026 (backend NestJS · app Expo · console admin).</p>
+
+<div class="intro">
+La base est saine&nbsp;: code typé et linté sur les trois apps, tests unitaires backend ciblés,
+validation des signatures de fichiers, enforcement des formules côté serveur, en-têtes de sécurité
+et Swagger désactivé en production. Ce qui reste relève surtout de la mise en production,
+du légal et de la facturation — pas des fonctionnalités.
+</div>
+
+<div class="done">
+<b>Réglé depuis le point du 21 décembre&nbsp;:</b> helmet, Swagger hors production, validation de la
+config au démarrage (<code>main.ts</code>), <code>TRUST_PROXY</code>, lint + build admin en CI, timeout HTTP
+client, clés FCM (<code>google-services.json</code>), catalogue d'abonnements à 3 formules servi par l'API.
+</div>
+
+<h2 class="p0">P0 — Bloquants avant production</h2>
+<ol>
+<li><b>Migrations de base.</b> 24 scripts SQL manuels coexistent avec <code>synchronize</code>.
+Figer <code>DB_SYNCHRONIZE=false</code> en production, documenter l'ordre d'application unique et le tester
+sur base vide puis existante. À moyen terme&nbsp;: migrations TypeORM versionnées.</li>
+<li><b>Hébergement.</b> Aucun Dockerfile ni compose. Choisir l'hébergeur (API + Postgres managé +
+stockage S3-compatible UE), TLS partout, sauvegardes chiffrées avec test de restauration.
+Vu les données de santé stockées, faire valider le choix (dont la question HDS) par un juriste.</li>
+<li><b>Secrets et variables prod.</b> Générer <code>JWT_SECRET</code> et <code>ADMIN_REGISTRATION_KEY</code> forts
+(le démarrage échoue déjà s'ils manquent), renseigner <code>CORS_ORIGINS</code>, <code>MEDIA_S3_*</code>,
+<code>SMTP_*</code> + <code>MAIL_FROM</code>, et <code>TRUST_PROXY=1</code> derrière le reverse proxy.</li>
+<li><b>Pack légal.</b> CGU, CGV et confidentialité provisoires avec mentions «&nbsp;À compléter avant
+publication&nbsp;» dans le code (<code>legalDocuments.ts</code>, page <code>sales.tsx</code>)&nbsp;:
+responsable du traitement, DPO, hébergeur, durées de conservation, exercice des droits.
+Sans CGV ni politique publiée&nbsp;: ni ventes ni fiche Play Store possibles.</li>
+<li><b>Facturation.</b> Le paywall affiche les formules mais les boutons sont en attente
+(<code>subscription.tsx</code>) et aucun webhook Apple/Google n'alimente le statut (attribution manuelle
+admin uniquement). Intégrer Play Billing + App Store avec vérification serveur de chaque achat.</li>
+<li><b>Comptes stores.</b> Créer le compte Play Console tôt&nbsp;: un compte neuf impose 14 jours de test
+fermé avec 20 testeurs minimum. Préparer fiche store, visuels, déclaration Data Safety&nbsp;;
+côté Apple&nbsp;: compte développeur + passage en revue.</li>
+<li><b>Push en conditions réelles.</b> FCM configuré mais aucun envoi réel validé sur build natif EAS
+(APNs iOS à configurer aussi). Prévoir un build de test sur piste interne et un envoi réel avant
+l'ouverture. Manques fonctionnels connus&nbsp;: pas de push pour les vocaux app fermée, pas de rappel
+à la famille si le senior ne pointe pas.</li>
+</ol>
+
+<h2 class="p1">P1 — Fiabilité et robustesse</h2>
+<ol>
+<li><b>Monitoring.</b> Pas d'endpoint <code>/health</code> ni de crash reporting. Ajouter un contrôle de
+disponibilité et Sentry (ou équivalent) sur mobile et backend, avec alertes.</li>
+<li><b>Tests.</b> Backend couvert en unitaire ciblé&nbsp;; mobile et admin à zéro, aucun test e2e.
+Couvrir au minimum les parcours critiques&nbsp;: inscription, pointage, SOS, photo, abonnement.</li>
+<li><b>Message d'erreur réseau.</b> Le client parle encore du «&nbsp;même Wi-Fi&nbsp;»
+(<code>mobile/src/api/client.ts</code>), inadapté en production. Afficher un message distinct selon
+l'environnement.</li>
+<li><b>Anti-abus.</b> Le rate limit ne couvre que l'auth&nbsp;; SOS et pointages sans throttle.
+Ajouter un throttle léger (l'alerte unique active atténue déjà le spam SOS).</li>
+<li><b>Temps réel mono-instance.</b> Socket.IO sans adaptateur Redis&nbsp;: toute montée en charge
+exige des sessions sticky ou Redis.</li>
+<li><b>Sessions admin.</b> Même durée JWT (7 jours) que les membres. Prévoir durée et révocation
+adaptées au niveau d'accès.</li>
+<li><b>Quotas de stockage par compte.</b> Plafonds par fichier OK, mais aucune limite de volume total.</li>
+<li><b>Réglages admin sans effet.</b> <code>notificationsEnabled</code>, <code>securityAlertsEnabled</code>,
+<code>maintenanceMode</code> sont enregistrés mais lus par aucun service. Les brancher ou les présenter
+comme pilotage sans effet opérationnel.</li>
+</ol>
+
+<h2 class="p2">P2 — Polish et maintenabilité</h2>
+<ol>
+<li><b>Photos&nbsp;:</b> 12 Mo max sans redimensionnement — compresser côté client avant envoi.</li>
+<li><b>TypeScript strict backend</b> par étapes, en commençant par les retours SQL implicites.</li>
+<li><b>Alléger <code>UsersService</code></b> (profils, admin, suppressions, invitations) en services dédiés.</li>
+<li><b>Fichiers orphelins&nbsp;:</b> table d'outbox + worker pour réessayer les suppressions média après commit.</li>
+</ol>
+
+<h2 class="euro">Formules d'abonnement (catalogue actuel de l'API)</h2>
+<table>
+<tr><th>Formule</th><th>Prix</th><th>Proches suivis</th><th>Historique</th><th>Contenu</th></tr>
+<tr><td><b>Essentiel</b></td><td>Gratuit</td><td>1</td><td>7 jours</td><td>Pointages temps réel, SOS, tableau de bord</td></tr>
+<tr><td><b>Famille</b></td><td>6,99&nbsp;€/mois · 69,99&nbsp;€/an</td><td>3</td><td>12 mois</td><td>+ agenda, photos, vocaux, demandes d'aide</td></tr>
+<tr><td><b>Famille Plus</b></td><td>9,99&nbsp;€/mois · 99,99&nbsp;€/an</td><td>Illimités</td><td>Illimité</td><td>+ traitements, ordonnances, fiche santé, spécialistes</td></tr>
+</table>
+<p style="font-size:8.6pt;">Senior gratuit. Sécurité (SOS, urgences) indépendante de toute formule. Aujourd'hui&nbsp;:
+un abonnement par compte aidant — le partage au cercle familial reste à concevoir.</p>
+
+<h2>→ Ordre d'exécution suggéré</h2>
+<ol class="steps">
+<li><b>Légal + comptes stores</b> (délais incompressibles).</li>
+<li><b>Hébergement, secrets, S3/SMTP, migrations.</b></li>
+<li><b>Facturation de bout en bout</b> sur piste interne.</li>
+<li><b>Monitoring, throttle, message réseau, réglages admin.</b></li>
+<li><b>Tests des parcours critiques</b>, puis polish P2.</li>
+</ol>
+
+<p class="footer">Izivey — Reste à faire avant production · 28 décembre 2026 · Sources&nbsp;: README.md, docs/audit-technique.md, code source (backend/src, mobile, admin).</p>
+
+</body>
+</html>

@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { DiagnosticLogger } from "../diagnostics/diagnostic-logger";
 import { PushNotificationsService } from "../push-notifications/push-notifications.service";
+import { MonitoringService } from "../monitoring/monitoring.service";
 
 @Injectable()
 export class SystemHealthService {
@@ -14,6 +15,7 @@ export class SystemHealthService {
     private readonly dataSource: DataSource,
     private readonly config: ConfigService,
     private readonly push: PushNotificationsService,
+    private readonly monitoring: MonitoringService,
   ) {}
 
   async snapshot() {
@@ -67,9 +69,11 @@ export class SystemHealthService {
 
     const backendVersion = this.config.get<string>("BACKEND_VERSION") ?? this.readBackendVersion();
     const mobileVersion = this.getMobileVersion();
+    // Compteurs d'erreurs persistés (best-effort : zéros si la table manque).
+    const errors = await this.monitoring.errorSummary();
     const dbStatus = String(database.status);
     const status = dbStatus === "down" ? "down"
-      : dbStatus === "degraded" || push.status === "degraded" ? "degraded" : "operational";
+      : dbStatus === "degraded" || push.status === "degraded" || errors.last15Min >= 5 ? "degraded" : "operational";
     return {
       checkedAt,
       status,
@@ -82,6 +86,7 @@ export class SystemHealthService {
       storage: { driver: storageDriver, databaseBytes: database.sizeBytes, mediaObjects: media?.objects ?? null,
         trackedMediaBytes: media?.metadataBytes ?? null, filesystem },
       logs: { source: "mémoire de cette instance", limit: 100, items: DiagnosticLogger.recent() },
+      errors,
     };
   }
 

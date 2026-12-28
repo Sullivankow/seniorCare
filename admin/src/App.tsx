@@ -4,7 +4,7 @@ import { AdminShell } from "./components/AdminShell";
 import { ErrorBoundary } from "./components/ErrorBoundary";
 import { AdminApiError, adminApi, setUnauthorizedHandler } from "./services/admin-api";
 import { POLL_INTERVAL_MS, openTickets } from "./utils/format";
-import type { DashboardData, Screen, SystemHealth, TicketStatus } from "./types";
+import type { DashboardData, MonitoringEvent, Screen, SystemHealth, TicketStatus } from "./types";
 
 const emptyData: DashboardData = { users: [], tickets: [], alerts: [], audit: [], activity: [], metrics: { seniors: 0, family: 0, totalUsers: 0, signupsToday: 0, checkinsToday: 0, alertsToday: 0, alertsWeek: 0 } };
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -67,6 +67,7 @@ export default function App() {
   const [focusedTicketId, setFocusedTicketId] = useState<string | null>(null);
   const [data, setData] = useState(emptyData);
   const [health, setHealth] = useState<SystemHealth | null>(null);
+  const [monitoringEvents, setMonitoringEvents] = useState<MonitoringEvent[]>([]);
   const [refreshingHealth, setRefreshingHealth] = useState(false);
 
   useEffect(() => {
@@ -156,9 +157,11 @@ export default function App() {
   };
   const refreshHealth = async () => {
     setRefreshingHealth(true);
-    try { setHealth(await adminApi.getHealth()); }
-    catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de vérifier les services."); }
-    finally { setRefreshingHealth(false); }
+    const [healthResult, eventsResult] = await Promise.allSettled([adminApi.getHealth(), adminApi.getMonitoringEvents()]);
+    if (healthResult.status === "fulfilled") setHealth(healthResult.value);
+    else setError(healthResult.reason instanceof Error ? healthResult.reason.message : "Impossible de vérifier les services.");
+    setMonitoringEvents(eventsResult.status === "fulfilled" ? eventsResult.value : []);
+    setRefreshingHealth(false);
   };
   const searchAudit = useCallback(async (search: string, page: number) => {
     const result = await adminApi.searchAudit(search, page);
@@ -177,7 +180,7 @@ export default function App() {
       {screen === "users" && <UsersPage />}
       {screen === "support" && <SupportPage tickets={data.tickets} users={data.users} onRefresh={async () => { const tickets = await adminApi.getSupportTickets(); setData((current) => ({ ...current, tickets })); }} onReply={replyToTicket} onStatusChange={updateTicketStatus} initialTicketId={focusedTicketId} onCloseTicket={() => setFocusedTicketId(null)} />}
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
-      {screen === "health" && <HealthPage health={health} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}
+      {screen === "health" && <HealthPage health={health} events={monitoringEvents} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}
       {screen === "audit" && <AuditPage events={data.audit} onSearch={searchAudit} />}
       {screen === "settings" && <SettingsPage />}
       </ErrorBoundary>

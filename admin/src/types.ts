@@ -106,6 +106,17 @@ export interface SystemHealth {
   push: { status: string; registeredDevices: number; lastRegisteredAt: string | null; attempts: number; delivered: number; failed: number; lastAttemptAt: string | null; lastSuccessAt: string | null; lastFailureAt: string | null; lastError: string | null };
   storage: { driver: string; databaseBytes: number | null; mediaObjects: number | null; trackedMediaBytes: number | null; filesystem: { totalBytes: number; availableBytes: number; usedBytes: number; usedPercent: number } | null };
   logs: { source: string; limit: number; items: Array<{ timestamp: string; level: "warn" | "error"; message: string }> };
+  errors: { last15Min: number; last24h: number; lastAt: string | null; lastMessage: string | null };
+}
+
+export interface MonitoringEvent {
+  id: string;
+  createdAt: string;
+  source: "backend" | "mobile" | "admin";
+  level: "error" | "warning";
+  kind: string;
+  message: string;
+  context: Record<string, unknown> | null;
 }
 
 export interface DashboardData {

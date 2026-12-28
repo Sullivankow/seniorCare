@@ -1,5 +1,6 @@
+import "./monitoring/sentry-instrument";
 import { NestFactory } from "@nestjs/core";
-import { ValidationPipe } from "@nestjs/common";
+import { RequestMethod, ValidationPipe } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
 import { DocumentBuilder, SwaggerModule } from "@nestjs/swagger";
 import helmet from "helmet";
@@ -20,7 +21,14 @@ async function bootstrap() {
   const config = app.get(ConfigService);
   assertProductionConfig(config);
 
-  app.setGlobalPrefix("api");
+  // Les sondes de disponibilité restent hors préfixe et sans auth pour les
+  // reverse proxies et la supervision externe.
+  app.setGlobalPrefix("api", {
+    exclude: [
+      { path: "health", method: RequestMethod.GET },
+      { path: "health/ready", method: RequestMethod.GET },
+    ],
+  });
   // Derrière un reverse proxy (TRUST_PROXY=1), Express lit l'IP réelle dans
   // X-Forwarded-For pour le rate limiting. Sans proxy, rester à false : un
   // client direct pourrait sinon usurper son IP et contourner les quotas.
