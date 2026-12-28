@@ -9,6 +9,7 @@ import { DiagnosticLogger } from "./diagnostics/diagnostic-logger";
 import { resolveCorsOrigin } from "./common/cors-origins";
 import { RealtimeIoAdapter } from "./realtime/realtime-io.adapter";
 import { MAX_ADMIN_JWT_EXPIRES_MS, resolveAuthDurations } from "./auth/session-duration";
+import { resolveStorageQuotaBytes } from "./storage-quota/storage-quota.config";
 
 /**
  * Point d'entrée de l'API.
@@ -89,6 +90,7 @@ function assertProductionConfig(config: ConfigService): void {
   resolveAuthDurations(config, isProduction
     ? { requireExplicitAdmin: true, maxAdminMs: MAX_ADMIN_JWT_EXPIRES_MS }
     : undefined);
+  resolveStorageQuotaBytes(config);
   if (!isProduction) return;
   for (const key of ["DB_HOST", "DB_USERNAME", "DB_PASSWORD", "DB_NAME"]) {
     if (!config.get<string>(key)) throw new Error(`Configuration production incomplète : ${key} est requis.`);

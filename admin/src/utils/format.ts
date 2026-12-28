@@ -14,6 +14,20 @@ export function formatDateTime(value: string | null | undefined, fallback = "—
   }).format(time);
 }
 
+/** French byte rendering for storage usage, never crashing on bad input. */
+export function formatBytes(value: number | null | undefined, fallback = "—"): string {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return fallback;
+  const units: Array<[string, number]> = [["Go", 1024 ** 3], ["Mo", 1024 ** 2], ["ko", 1024]];
+  for (const [unit, size] of units) {
+    if (value >= size) {
+      const amount = value / size;
+      const rounded = Number.isInteger(amount) ? String(amount) : amount.toFixed(1).replace(".", ",");
+      return `${rounded} ${unit}`;
+    }
+  }
+  return `${value} o`;
+}
+
 /** Tickets still awaiting a team action (anything but resolved). */
 export function openTickets<T extends { status: string }>(tickets: readonly T[]): T[] {
   return tickets.filter((ticket) => ticket.status !== "Résolu");

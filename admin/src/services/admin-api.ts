@@ -80,6 +80,7 @@ interface ApiAdminUser {
   subscriptionPlan?: "FAMILLE" | "FAMILLE_PLUS";
   effectivePlan?: "ESSENTIEL" | "FAMILLE" | "FAMILLE_PLUS";
   betaAccessExpiresAt?: string | null; premiumAccess?: boolean;
+  storageUsedBytes?: number | null; storageQuotaBytes?: number;
 }
 
 /** Seuil d'inactivité au-delà duquel un senior est signalé « Sans nouvelles ». */
@@ -100,6 +101,7 @@ function mapAdminUser(user: ApiAdminUser): AdminUser {
     isBetaTester: user.isBetaTester ?? false, betaAccessExpiresAt: user.betaAccessExpiresAt,
     subscriptionStatus: user.subscriptionStatus ?? "NONE", premiumAccess: user.premiumAccess ?? false,
     subscriptionPlan: user.subscriptionPlan ?? "FAMILLE", effectivePlan: user.effectivePlan ?? "ESSENTIEL",
+    storageUsedBytes: user.storageUsedBytes ?? null, storageQuotaBytes: user.storageQuotaBytes ?? 0,
   };
 }
 

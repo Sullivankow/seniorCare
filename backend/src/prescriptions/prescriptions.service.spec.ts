@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, PayloadTooLargeException } from '@nestjs/common';
 import { Role } from '../common/role.enum';
 import { LinksService } from '../links/links.service';
 import { PrescriptionStorageService } from './prescription-storage.service';
@@ -11,16 +11,19 @@ describe('PrescriptionsService.create', () => {
   let storage: { store: jest.Mock; remove: jest.Mock };
   let links: { assertLinked: jest.Mock };
   let repo: { create: jest.Mock; save: jest.Mock };
+  let quota: { assertFits: jest.Mock };
   let service: PrescriptionsService;
 
   beforeEach(() => {
     storage = { store: jest.fn().mockResolvedValue(undefined), remove: jest.fn().mockResolvedValue(undefined) };
     links = { assertLinked: jest.fn().mockResolvedValue(undefined) };
     repo = { create: jest.fn((value) => value), save: jest.fn() };
+    quota = { assertFits: jest.fn().mockResolvedValue(undefined) };
     service = new PrescriptionsService(
       repo as never,
       storage as unknown as PrescriptionStorageService,
       links as unknown as LinksService,
+      quota as never,
     );
   });
 
@@ -56,6 +59,25 @@ describe('PrescriptionsService.create', () => {
       .rejects.toBe(persistenceError);
 
     expect(storage.remove).toHaveBeenCalledWith(expect.stringMatching(/\.pdf$/));
+  });
+
+  it('checks the senior quota before storing a single byte', async () => {
+    repo.save.mockResolvedValue({ id: 'prescription-id', title: 'Ordonnance' });
+
+    await service.create(seniorId, familyId, file, 'Ordonnance');
+
+    expect(quota.assertFits).toHaveBeenCalledWith(seniorId, 128);
+    expect(storage.store).toHaveBeenCalled();
+  });
+
+  it('stores nothing when the senior space is full', async () => {
+    quota.assertFits.mockRejectedValue(new PayloadTooLargeException('Espace saturé.'));
+
+    await expect(service.create(seniorId, familyId, file, 'Ordonnance'))
+      .rejects.toBeInstanceOf(PayloadTooLargeException);
+
+    expect(storage.store).not.toHaveBeenCalled();
+    expect(repo.save).not.toHaveBeenCalled();
   });
 
   it('does not store a file for a family member without an active link', async () => {
@@ -103,6 +125,7 @@ describe('PrescriptionsService.list', () => {
       repoWithFind as never,
       {} as never,
       { assertLinked: jest.fn() } as unknown as LinksService,
+      { assertFits: jest.fn() } as never,
     );
 
     const items = await service.list(seniorId, { id: seniorId, role: Role.SENIOR } as never);

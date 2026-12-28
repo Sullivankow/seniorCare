@@ -4,7 +4,7 @@ import { X } from "lucide-react";
 import { AdminApiError, adminApi } from "../../services/admin-api";
 import type { AdminUser, UserRole } from "../../types";
 import { Initials } from "../ui";
-import { formatDateTime } from "../../utils/format";
+import { formatBytes, formatDateTime } from "../../utils/format";
 
 export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Readonly<{
   user: AdminUser; onClose: () => void; onUpdated: (user: AdminUser) => void; onDeleted: () => void;
@@ -64,7 +64,8 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     setBusy(true); setError(""); setSuccess("");
     try {
       const updated = await adminApi.setSubscription(user.id, nextStatus, nextPlan);
-      onUpdated(updated);
+      // La réponse partielle ne porte pas l'usage disque : recharger la fiche complète.
+      await reload();
       setSuccess(`Abonnement mis à jour : ${subscriptionLabel(updated.subscriptionStatus)} · ${planLabel(updated.effectivePlan)}.`);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier l'abonnement."); }
     finally { setBusy(false); }
@@ -73,7 +74,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     setBusy(true); setError(""); setSuccess("");
     try {
       const updated = await adminApi.setBetaAccess(user.id, !user.isBetaTester);
-      onUpdated(updated);
+      await reload();
       setSuccess(updated.isBetaTester
         ? "Accès bêta activé : les fonctions premium sont accessibles."
         : updated.subscriptionStatus === "ACTIVE" ? "Accès bêta retiré; l'abonnement actif conserve les fonctions premium." : "Accès bêta retiré.");
@@ -115,6 +116,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
           <Fact label="Conditions acceptées" value={user.termsAcceptedAt ? `${formatDateTime(user.termsAcceptedAt)} · version ${user.termsVersion ?? "inconnue"}` : "Non renseigné"} />
           <Fact label="Confidentialité acceptée" value={user.privacyPolicyAcceptedAt ? `${formatDateTime(user.privacyPolicyAcceptedAt)} · version ${user.privacyPolicyVersion ?? "inconnue"}` : "Non renseigné"} />
           {user.role === "Senior" && <Fact label="Code d’invitation expire le" value={user.inviteCodeExpiresAt ? formatDateTime(user.inviteCodeExpiresAt) : "Aucun code actif"} />}
+          {user.role === "Senior" && <Fact label="Stockage de l’espace" value={storageLabel(user)} />}
           <div className="col-span-2"><small>Comptes liés</small><strong>{user.linkedUsers.join(", ") || "Aucun compte lié"}</strong></div>
         </div>
         <div className="mt-6 border-t border-line pt-5"><label className="block text-sm font-semibold">Rôle du compte<select className="filter-select ml-3" value={nextRole} onChange={(event) => setNextRole(event.target.value as UserRole)} disabled={busy}><option>Senior</option><option>Famille</option></select></label><p className="mt-2 text-xs text-muted">Les changements qui rendraient les données existantes inaccessibles sont refusés par le serveur.</p><button className="button-secondary mt-3" onClick={() => void saveRole()} disabled={busy || nextRole === user.role}>Appliquer le rôle</button></div>
@@ -127,6 +129,11 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
 }
 
 function Fact({ label, value }: Readonly<{ label: string; value: string }>) { return <div><small>{label}</small><strong>{value}</strong></div>; }
+function storageLabel(user: AdminUser) {
+  if (user.storageUsedBytes === null || user.storageUsedBytes === undefined) return "—";
+  if (!user.storageQuotaBytes) return formatBytes(user.storageUsedBytes);
+  return `${formatBytes(user.storageUsedBytes)} sur ${formatBytes(user.storageQuotaBytes)}`;
+}
 function subscriptionLabel(status: AdminUser["subscriptionStatus"]) {
   return ({ NONE: "Aucun", ACTIVE: "Actif", EXPIRED: "Expiré", CANCELED: "Résilié" } as const)[status] ?? "Aucun";
 }

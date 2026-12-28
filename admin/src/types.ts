@@ -38,6 +38,9 @@ export interface AdminUser {
   subscriptionPlan: "FAMILLE" | "FAMILLE_PLUS";
   effectivePlan: "ESSENTIEL" | "FAMILLE" | "FAMILLE_PLUS";
   premiumAccess: boolean;
+  /** Octets stockés dans l'espace senior ; null pour les comptes famille. */
+  storageUsedBytes: number | null;
+  storageQuotaBytes: number;
 }
 
 export interface AdminUserPage {

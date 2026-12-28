@@ -7,6 +7,7 @@ import { LinksService } from "../links/links.service";
 import { AuthUser } from "../common/current-user.decorator";
 import { Prescription } from "./prescription.entity";
 import { PrescriptionStorageService } from "./prescription-storage.service";
+import { StorageQuotaService } from "../storage-quota/storage-quota.service";
 
 export type PrescriptionSummary = Pick<
   Prescription,
@@ -27,10 +28,12 @@ export class PrescriptionsService {
     @InjectRepository(Prescription) private readonly repo: Repository<Prescription>,
     private readonly storage: PrescriptionStorageService,
     private readonly links: LinksService,
+    private readonly quota: StorageQuotaService,
   ) {}
 
   async create(seniorId: string, familyId: string, file: Express.Multer.File, title: string, renewalDate?: string | null) {
     await this.links.assertLinked(familyId, seniorId);
+    await this.quota.assertFits(seniorId, file.size);
     const id = randomUUID();
     const extension = DOCUMENT_EXTENSIONS[file.mimetype];
     // Inatteignable : le contrôleur ne laisse passer que DOCUMENT_MIME_TYPES (filtre + signature).

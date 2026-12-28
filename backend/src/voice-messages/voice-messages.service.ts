@@ -14,6 +14,7 @@ import { RealtimeEvents } from "../realtime/realtime.events";
 import { CreateVoiceMessageDto } from "./voice-message.dto";
 import { VoiceMessage } from "./voice-message.entity";
 import { VoiceStorageService } from "./voice-storage.service";
+import { StorageQuotaService } from "../storage-quota/storage-quota.service";
 
 type VoiceMessageSummary = Omit<VoiceMessage, "storageKey">;
 
@@ -25,6 +26,7 @@ export class VoiceMessagesService {
     private readonly storage: VoiceStorageService,
     private readonly links: LinksService,
     private readonly realtime: RealtimeGateway,
+    private readonly quota: StorageQuotaService,
   ) {}
 
   async create(
@@ -32,6 +34,8 @@ export class VoiceMessagesService {
     file: Express.Multer.File,
     dto: CreateVoiceMessageDto,
   ) {
+    // Le senior écrit dans son propre espace : quota vérifié avant le premier octet stocké.
+    await this.quota.assertFits(seniorId, file.size);
     const id = randomUUID();
     const storageKey = `${seniorId}/${id}.m4a`;
     let stored = false;

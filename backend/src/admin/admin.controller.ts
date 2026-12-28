@@ -17,6 +17,7 @@ const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = ["NONE", "ACTIVE", 
 const PAID_PLANS: readonly SubscriptionPlan[] = ["FAMILLE", "FAMILLE_PLUS"];
 import { SystemHealthService } from "../health/system-health.service";
 import { AdminSettingsService } from "./admin-settings.service";
+import { StorageQuotaService } from "../storage-quota/storage-quota.service";
 import { UpdateAdminSettingsDto } from "./dto/update-admin-settings.dto";
 
 /** Bêta effective : flag posé et échéance encore future. */
@@ -33,7 +34,7 @@ const EFFECTIVE_PLAN_SQL = `(CASE WHEN ${BETA_ACTIVE_SQL} THEN 'FAMILLE_PLUS' WH
 export class AdminController {
   constructor(private readonly dataSource: DataSource, private readonly usersService: UsersService,
     private readonly audit: AuditService, private readonly systemHealth: SystemHealthService,
-    private readonly adminSettings: AdminSettingsService) {}
+    private readonly adminSettings: AdminSettingsService, private readonly quota: StorageQuotaService) {}
 
   @Get("settings")
   getSettings() {
@@ -87,7 +88,7 @@ export class AdminController {
       ) links ON true
       WHERE ${where} ORDER BY u."createdAt" DESC LIMIT $${parameters.length + 1} OFFSET $${parameters.length + 2}
     `, pageParameters);
-    return { items, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { items: await this.withStorageUsage(items), total, page, limit, totalPages: Math.ceil(total / limit) };
   }
 
   @Get("users/:id")
@@ -112,7 +113,19 @@ export class AdminController {
       WHERE u.id = $1 AND u.role IN ('SENIOR', 'FAMILY') LIMIT 1
     `, [id]);
     if (!rows[0]) throw new NotFoundException("Compte utilisateur introuvable.");
-    return rows[0];
+    const [enriched] = await this.withStorageUsage([rows[0]]);
+    return enriched;
+  }
+
+  /** Usage disque des espaces seniors d'une page, en une seule requête groupée. */
+  private async withStorageUsage<T extends { id: string; role: string }>(items: T[]) {
+    const seniorIds = items.filter((item) => item.role === Role.SENIOR).map((item) => item.id);
+    const usages: Record<string, number> = seniorIds.length > 0 ? await this.quota.usageForMany(seniorIds) : {};
+    return items.map((item) => ({
+      ...item,
+      storageUsedBytes: item.role === Role.SENIOR ? (usages[item.id] ?? 0) : null,
+      storageQuotaBytes: this.quota.quotaBytes,
+    }));
   }
 
   @Put("users/:id")

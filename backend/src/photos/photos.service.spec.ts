@@ -1,4 +1,4 @@
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ForbiddenException, NotFoundException, PayloadTooLargeException } from '@nestjs/common';
 import { Role } from '../common/role.enum';
 import { RealtimeEvents } from '../realtime/realtime.events';
 import { PhotosService } from './photos.service';
@@ -13,6 +13,7 @@ describe('PhotosService', () => {
   let users: { findById: jest.Mock };
   let realtime: { emitToSenior: jest.Mock };
   let notifications: { notifyPhotoReceived: jest.Mock };
+  let quota: { assertFits: jest.Mock };
   let service: PhotosService;
 
   const storedPhoto = (overrides = {}) => ({
@@ -44,8 +45,9 @@ describe('PhotosService', () => {
     users = { findById: jest.fn().mockResolvedValue({ fullName: 'Paul Dupont' }) };
     realtime = { emitToSenior: jest.fn() };
     notifications = { notifyPhotoReceived: jest.fn() };
+    quota = { assertFits: jest.fn().mockResolvedValue(undefined) };
     service = new PhotosService(
-      repo as never, storage as never, links as never, users as never, realtime as never, notifications as never,
+      repo as never, storage as never, links as never, users as never, realtime as never, notifications as never, quota as never,
     );
   });
 
@@ -72,6 +74,25 @@ describe('PhotosService', () => {
 
     expect(storage.remove).toHaveBeenCalledWith(expect.stringContaining(`${seniorId}/`));
     expect(realtime.emitToSenior).not.toHaveBeenCalled();
+  });
+
+  it('checks the senior quota before storing a single byte', async () => {
+    repo.save.mockResolvedValue(storedPhoto());
+
+    await service.create(seniorId, familyId, file, {});
+
+    expect(quota.assertFits).toHaveBeenCalledWith(seniorId, 456);
+    expect(storage.store).toHaveBeenCalled();
+  });
+
+  it('stores nothing when the senior space is full', async () => {
+    quota.assertFits.mockRejectedValue(new PayloadTooLargeException('Espace saturé.'));
+
+    await expect(service.create(seniorId, familyId, file, {}))
+      .rejects.toBeInstanceOf(PayloadTooLargeException);
+
+    expect(storage.store).not.toHaveBeenCalled();
+    expect(repo.save).not.toHaveBeenCalled();
   });
 
   it('refuses uploads from unknown family accounts', async () => {

@@ -28,6 +28,7 @@ describe('authorization before sensitive senior data access', () => {
       {} as never,
       {} as never,
       {} as never,
+      {} as never,
     );
 
     await expect(service.listForFamily(seniorId, familyId)).rejects.toBeInstanceOf(ForbiddenException);
@@ -37,7 +38,7 @@ describe('authorization before sensitive senior data access', () => {
 
   it('blocks prescription listing before querying the prescription repository', async () => {
     const repo = { find: jest.fn() };
-    const service = new PrescriptionsService(repo as never, {} as never, links);
+    const service = new PrescriptionsService(repo as never, {} as never, links, {} as never);
     const familyUser = { id: familyId, role: Role.FAMILY } as never;
 
     await expect(service.list(seniorId, familyUser)).rejects.toBeInstanceOf(ForbiddenException);
@@ -46,7 +47,7 @@ describe('authorization before sensitive senior data access', () => {
 
   it('blocks voice-message listing before querying the voice repository', async () => {
     const repo = { find: jest.fn() };
-    const service = new VoiceMessagesService(repo as never, {} as never, links, {} as never);
+    const service = new VoiceMessagesService(repo as never, {} as never, links, {} as never, {} as never);
 
     await expect(service.listForFamily(seniorId, familyId)).rejects.toBeInstanceOf(ForbiddenException);
     expect(repo.find).not.toHaveBeenCalled();

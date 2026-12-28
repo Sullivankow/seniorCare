@@ -46,6 +46,8 @@ Le backend désactive `noImplicitAny` et ne partage pas les réglages stricts pr
 
 Les uploads ont des plafonds par type, mais aucune stratégie visible de quota par compte sur le volume total stocké. Ajouter métriques/quota selon les besoins d’exploitation. Si l’API est derrière un reverse proxy, configurer explicitement la confiance proxy pour une IP client fiable avant d’utiliser l’adresse IP dans les limites de débit; ne pas accepter aveuglément `X-Forwarded-For`.
 
+Suivi (quota) : ✅ traité — quota par espace senior (`SENIOR_STORAGE_QUOTA_BYTES`, 1 Gio par défaut, validé au démarrage), usage recalculé depuis les métadonnées (photos + vocaux + ordonnances), contrôle avant toute écriture stockage dans les 3 services d'upload, refus en 413 `STORAGE_QUOTA_EXCEEDED` avec message français et code machine (même convention que `PLAN_LIMIT_REACHED`, déjà lue par le client mobile). Espaces existants au-delà du quota : lecture et suppression conservées, seuls les nouveaux uploads sont bloqués. Photos de profil exclues (bornées par construction : une par compte, plafond par fichier). Métriques d'exploitation : `storageUsedBytes`/`storageQuotaBytes` dans la liste et la fiche compte de la console. Couvert par `storage-quota.config.spec.ts`, `storage-quota.service.spec.ts`, `voice-messages.service.spec.ts`, `photos.service.spec.ts`, `prescriptions.service.spec.ts`, `admin.controller.spec.ts` et `format.test.ts`.
+
 ### P3 — Configuration et outillage
 
 Centraliser la validation des variables d’environnement au démarrage (URL, port, secrets, stockage, CORS) afin d’échouer tôt avec un message clair. Le `JWT_SECRET` est déjà requis; appliquer la même pratique aux paramètres qui doivent être fournis en production.

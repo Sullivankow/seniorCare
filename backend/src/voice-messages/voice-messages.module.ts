@@ -9,12 +9,14 @@ import {
 } from "./voice-messages.controller";
 import { VoiceMessagesService } from "./voice-messages.service";
 import { VoiceStorageService } from "./voice-storage.service";
+import { StorageQuotaModule } from "../storage-quota/storage-quota.module";
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([VoiceMessage]),
     LinksModule,
     RealtimeModule,
+    StorageQuotaModule,
   ],
   controllers: [VoiceMessagesController, FamilyVoiceMessagesController],
   providers: [VoiceMessagesService, VoiceStorageService],

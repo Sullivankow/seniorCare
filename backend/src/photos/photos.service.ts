@@ -16,6 +16,7 @@ import { CreatePhotoDto } from "./photo.dto";
 import { FamilyPhoto } from "./photo.entity";
 import { PhotoStorageService } from "./photo-storage.service";
 import { PushNotificationsService } from "../push-notifications/push-notifications.service";
+import { StorageQuotaService } from "../storage-quota/storage-quota.service";
 
 export type PhotoSummary = Pick<
   FamilyPhoto,
@@ -41,6 +42,7 @@ export class PhotosService {
     private readonly users: UsersService,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: PushNotificationsService,
+    private readonly quota: StorageQuotaService,
   ) {}
 
   async create(
@@ -52,6 +54,8 @@ export class PhotosService {
     await this.links.assertLinked(familyId, seniorId);
     const sender = await this.users.findById(familyId);
     if (!sender) throw new NotFoundException("Compte familial introuvable.");
+    // Quota après les droits : un proche non lié ne doit rien apprendre de l'espace.
+    await this.quota.assertFits(seniorId, file.size);
 
     const id = randomUUID();
     let extension = "jpg";

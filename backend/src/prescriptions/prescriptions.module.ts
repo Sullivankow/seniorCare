@@ -5,9 +5,10 @@ import { Prescription } from "./prescription.entity";
 import { PrescriptionsController } from "./prescriptions.controller";
 import { PrescriptionsService } from "./prescriptions.service";
 import { PrescriptionStorageService } from "./prescription-storage.service";
+import { StorageQuotaModule } from "../storage-quota/storage-quota.module";
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Prescription]), LinksModule],
+  imports: [TypeOrmModule.forFeature([Prescription]), LinksModule, StorageQuotaModule],
   controllers: [PrescriptionsController],
   providers: [PrescriptionsService, PrescriptionStorageService],
 })

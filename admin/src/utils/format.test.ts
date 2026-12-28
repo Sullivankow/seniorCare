@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatDateTime, openTickets, POLL_INTERVAL_MS, POLL_INTERVAL_SECONDS, pushStatusLabel } from "./format";
+import { formatBytes, formatDateTime, openTickets, POLL_INTERVAL_MS, POLL_INTERVAL_SECONDS, pushStatusLabel } from "./format";
 
 describe("formatDateTime", () => {
   it("rend une date lisible en français", () => {
@@ -31,6 +31,22 @@ describe("pushStatusLabel", () => {
     expect(pushStatusLabel("ok")).toBe("En ligne");
     expect(pushStatusLabel("unknown")).toBe("Pas encore testé");
     expect(pushStatusLabel("down")).toBe("Hors ligne");
+  });
+});
+
+describe("formatBytes", () => {
+  it("rend les octets en unités françaises", () => {
+    expect(formatBytes(512)).toBe("512 o");
+    expect(formatBytes(1536)).toBe("1,5 ko");
+    expect(formatBytes(850 * 1024 * 1024)).toBe("850 Mo");
+    expect(formatBytes(1024 * 1024 * 1024)).toBe("1 Go");
+  });
+
+  it("ne plante jamais sur une valeur absente ou invalide", () => {
+    expect(formatBytes(null)).toBe("—");
+    expect(formatBytes(undefined)).toBe("—");
+    expect(formatBytes(Number.NaN)).toBe("—");
+    expect(formatBytes(-12)).toBe("—");
   });
 });
 

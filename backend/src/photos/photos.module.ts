@@ -8,6 +8,7 @@ import { FamilyPhoto } from "./photo.entity";
 import { FamilyPhotosController, PhotosController } from "./photos.controller";
 import { PhotosService } from "./photos.service";
 import { PhotoStorageService } from "./photo-storage.service";
+import { StorageQuotaModule } from "../storage-quota/storage-quota.module";
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { PhotoStorageService } from "./photo-storage.service";
     RealtimeModule,
     UsersModule,
     PushNotificationsModule,
+    StorageQuotaModule,
   ],
   controllers: [FamilyPhotosController, PhotosController],
   providers: [PhotosService, PhotoStorageService],
