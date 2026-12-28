@@ -1,5 +1,6 @@
 import { API_URL } from "../config";
 import { downloadPrivateFile, request, uploadFile } from "./client";
+import type { PlanCatalogEntry } from "../subscription/plans";
 import {
   Alert,
   ArchivedAlert,
@@ -64,6 +65,11 @@ export const supportApi = {
     request<SupportTicket>("POST", "/support/tickets", data),
   getMine: (id: string) => request<SupportTicket>("GET", `/support/tickets/me/${id}`),
   reply: (id: string, body: string) => request<SupportTicket>("POST", `/support/tickets/me/${id}/replies`, { body }),
+};
+
+/** Catalogue public des formules : prix et limites affichés sans duplication. */
+export const subscriptionApi = {
+  listPlans: () => request<PlanCatalogEntry[]>("GET", "/subscription/plans"),
 };
 
 /** Profil privé du compte connecté; l'image reste protégée par le JWT. */

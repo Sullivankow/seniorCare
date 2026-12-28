@@ -3,7 +3,7 @@ import { ApiBearerAuth, ApiBody, ApiConsumes, ApiOperation, ApiTags } from "@nes
 import { FileInterceptor } from "@nestjs/platform-express";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
-import { PremiumAccessGuard } from "../common/premium-access.guard";
+import { RequirePlan } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -20,7 +20,7 @@ const uploadOptions = createUploadOptions({ maxBytes: 20 * 1024 * 1024, allowedM
 
 @ApiTags("Ordonnances")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, RequirePlan("FAMILLE_PLUS"))
 @Controller("family/seniors/:seniorId/prescriptions")
 export class PrescriptionsController {
   constructor(private readonly prescriptions: PrescriptionsService) {}

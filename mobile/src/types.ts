@@ -107,6 +107,10 @@ export interface User {
   isBetaTester?: boolean;
   betaAccessExpiresAt?: string | null;
   subscriptionStatus?: 'NONE' | 'ACTIVE' | 'EXPIRED' | 'CANCELED';
+  /** Formule souscrite (ne s'applique que si l'abonnement est actif). */
+  subscriptionPlan?: 'ESSENTIEL' | 'FAMILLE' | 'FAMILLE_PLUS';
+  /** Formule effective calculée par le serveur : bêta, abonnement ou Essentiel. */
+  effectivePlan?: 'ESSENTIEL' | 'FAMILLE' | 'FAMILLE_PLUS';
   /** Droit serveur calculé: bêta personnelle ou abonnement confirmé. */
   premiumAccess?: boolean;
 }

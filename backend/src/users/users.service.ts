@@ -34,7 +34,8 @@ import { SupportTicket } from "../support/support-ticket.entity";
 import { PushToken } from "../push-notifications/push-token.entity";
 import { HelpRequest } from "../help-requests/help-request.entity";
 import { AuditService } from "../audit/audit.service";
-import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
+import { hasPremiumAccess, isBetaAccessActive, type SubscriptionStatus } from "../common/premium-access";
+import { resolvePlan, type SubscriptionPlan } from "../common/subscription-plans";
 
 const BETA_ACCESS_DURATION_DAYS = 30;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -137,6 +138,29 @@ export class UsersService {
       targetType: "user",
       targetId: id,
       details: { before: previousValue, after: enabled, expiresAt: user.betaAccessExpiresAt },
+    });
+    return this.toAdminProfile(user);
+  }
+
+  /**
+   * Attribution manuelle d'un abonnement depuis la console (avant l'intégration
+   * des achats Apple/Google, puis en recours). La formule Essentiel ne se
+   * souscrit pas : le retour au gratuit passe par la résiliation du statut.
+   */
+  async setSubscription(id: string, actorId: string, status: SubscriptionStatus, plan: SubscriptionPlan) {
+    const user = await this.requireManagedAccount(id);
+    const before = { status: user.subscriptionStatus, plan: user.subscriptionPlan };
+    user.subscriptionStatus = status;
+    user.subscriptionPlan = plan;
+    await this.repo.save(user);
+    await this.audit.record({
+      actorId,
+      action: "SUBSCRIPTION_UPDATED",
+      category: "Comptes",
+      description: `Abonnement de ${user.fullName} : ${status} (${plan}).`,
+      targetType: "user",
+      targetId: id,
+      details: { before, after: { status, plan } },
     });
     return this.toAdminProfile(user);
   }
@@ -589,6 +613,8 @@ export class UsersService {
       isBetaTester: isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt),
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
+      subscriptionPlan: user.subscriptionPlan,
+      effectivePlan: resolvePlan(user),
       premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
     };
   }
@@ -606,6 +632,8 @@ export class UsersService {
       isBetaTester: isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt),
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
+      subscriptionPlan: user.subscriptionPlan,
+      effectivePlan: resolvePlan(user),
       premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
     };
   }

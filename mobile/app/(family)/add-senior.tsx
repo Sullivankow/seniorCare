@@ -94,6 +94,13 @@ export default function AddSeniorScreen() {
                     {code.length}/6 caractères. Le code expire au bout de 7 jours, votre proche peut le renouveler.
                 </AppText>
                 <ErrorText message={link.error} />
+                {link.errorCode === 'PLAN_LIMIT_REACHED' && (
+                    <Button
+                        label="Voir les formules"
+                        variant="ghost"
+                        onPress={() => router.push('/(family)/subscription')}
+                    />
+                )}
                 <Button
                     label="Suivre ce proche"
                     onPress={() => link.run()}

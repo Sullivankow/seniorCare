@@ -14,6 +14,8 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
   const [email, setEmail] = useState(user.email);
   const [phone, setPhone] = useState(user.phone ?? "");
   const [nextRole, setNextRole] = useState<UserRole>(user.role);
+  const [nextStatus, setNextStatus] = useState<AdminUser["subscriptionStatus"]>(user.subscriptionStatus);
+  const [nextPlan, setNextPlan] = useState<AdminUser["subscriptionPlan"]>(user.subscriptionPlan);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
@@ -57,6 +59,16 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
     catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier le statut du compte."); }
     finally { setBusy(false); }
   };
+  const saveSubscription = async () => {
+    if (nextStatus === user.subscriptionStatus && nextPlan === user.subscriptionPlan) return;
+    setBusy(true); setError(""); setSuccess("");
+    try {
+      const updated = await adminApi.setSubscription(user.id, nextStatus, nextPlan);
+      onUpdated(updated);
+      setSuccess(`Abonnement mis à jour : ${subscriptionLabel(updated.subscriptionStatus)} · ${planLabel(updated.effectivePlan)}.`);
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "Impossible de modifier l'abonnement."); }
+    finally { setBusy(false); }
+  };
   const toggleBetaAccess = async () => {
     setBusy(true); setError(""); setSuccess("");
     try {
@@ -96,7 +108,8 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
           <Fact label="Statut du compte" value={user.isActive ? "Actif" : "Désactivé"} /><Fact label="Créé le" value={formatDateTime(user.createdAt)} />
           <Fact label="Accès bêta" value={user.isBetaTester ? "Activé · accès premium accordé" : "Désactivé"} />
           {user.betaAccessExpiresAt && <Fact label={user.isBetaTester ? "Fin de la bêta" : "Bêta expirée le"} value={formatDateTime(user.betaAccessExpiresAt)} />}
-          <Fact label="Abonnement" value={subscriptionLabel(user.subscriptionStatus)} />
+          <Fact label="Abonnement" value={`${subscriptionLabel(user.subscriptionStatus)} · ${planLabel(user.subscriptionPlan)}`} />
+          <Fact label="Formule effective" value={planLabel(user.effectivePlan)} />
           <Fact label="Dernier pointage" value={user.checkin === "—" ? "Aucun pointage" : formatDateTime(user.checkin)} />
           <Fact label="Photo de profil" value={user.profilePhotoUpdatedAt ? `Ajoutée le ${formatDateTime(user.profilePhotoUpdatedAt)}` : "Aucune photo"} />
           <Fact label="Conditions acceptées" value={user.termsAcceptedAt ? `${formatDateTime(user.termsAcceptedAt)} · version ${user.termsVersion ?? "inconnue"}` : "Non renseigné"} />
@@ -106,6 +119,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
         </div>
         <div className="mt-6 border-t border-line pt-5"><label className="block text-sm font-semibold">Rôle du compte<select className="filter-select ml-3" value={nextRole} onChange={(event) => setNextRole(event.target.value as UserRole)} disabled={busy}><option>Senior</option><option>Famille</option></select></label><p className="mt-2 text-xs text-muted">Les changements qui rendraient les données existantes inaccessibles sont refusés par le serveur.</p><button className="button-secondary mt-3" onClick={() => void saveRole()} disabled={busy || nextRole === user.role}>Appliquer le rôle</button></div>
         <div className="mt-5 border-t border-line pt-5"><div className="flex items-center justify-between gap-4"><div><h3 className="text-sm font-semibold">Accès bêta</h3><p className="mt-1 text-xs text-muted">Accorde à ce compte les fonctions premium sans abonnement. Les comptes liés ne sont pas modifiés.</p></div><button className={user.isBetaTester ? "button-secondary" : "button-primary"} onClick={() => void toggleBetaAccess()} disabled={busy}>{user.isBetaTester ? "Désactiver la bêta" : "Activer la bêta"}</button></div></div>
+        {user.role === "Famille" && <div className="mt-5 border-t border-line pt-5"><h3 className="text-sm font-semibold">Abonnement</h3><p className="mt-1 text-xs text-muted">Attribution manuelle en attendant les achats Apple/Google. Seul un statut actif ouvre la formule choisie.</p><div className="mt-3 flex flex-wrap items-center gap-3"><label className="text-sm font-medium">Statut <select className="filter-select ml-1" value={nextStatus} onChange={(event) => setNextStatus(event.target.value as AdminUser["subscriptionStatus"])} disabled={busy}><option value="NONE">Aucun</option><option value="ACTIVE">Actif</option><option value="EXPIRED">Expiré</option><option value="CANCELED">Résilié</option></select></label><label className="text-sm font-medium">Formule <select className="filter-select ml-1" value={nextPlan} onChange={(event) => setNextPlan(event.target.value as AdminUser["subscriptionPlan"])} disabled={busy}><option value="FAMILLE">Famille</option><option value="FAMILLE_PLUS">Famille Plus</option></select></label><button className="button-primary" onClick={() => void saveSubscription()} disabled={busy || (nextStatus === user.subscriptionStatus && nextPlan === user.subscriptionPlan)}>Appliquer</button></div></div>}
         <div className="mt-5 flex flex-wrap justify-between gap-2"><button className="button-secondary" onClick={() => setEditing(true)} disabled={busy}>Modifier le profil</button><div className="flex flex-wrap gap-2"><button className={user.isActive ? "button-secondary" : "button-primary"} onClick={() => void toggleActive()} disabled={busy}>{user.isActive ? "Désactiver" : "Réactiver"}</button><button className="button-danger" onClick={() => void deleteAccount()} disabled={busy}>Supprimer</button></div></div>
       </>}
     </section>
@@ -115,4 +129,7 @@ export function UserDetailsDialog({ user, onClose, onUpdated, onDeleted }: Reado
 function Fact({ label, value }: Readonly<{ label: string; value: string }>) { return <div><small>{label}</small><strong>{value}</strong></div>; }
 function subscriptionLabel(status: AdminUser["subscriptionStatus"]) {
   return ({ NONE: "Aucun", ACTIVE: "Actif", EXPIRED: "Expiré", CANCELED: "Résilié" } as const)[status] ?? "Aucun";
+}
+function planLabel(plan: AdminUser["effectivePlan"] | AdminUser["subscriptionPlan"]) {
+  return ({ ESSENTIEL: "Essentiel", FAMILLE: "Famille", FAMILLE_PLUS: "Famille Plus" } as const)[plan] ?? plan;
 }

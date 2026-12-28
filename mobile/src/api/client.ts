@@ -57,6 +57,8 @@ export class ApiError extends Error {
     public status: number,
     /** Délai serveur avant nouvel essai, en secondes (Retry-After). */
     public retryAfterSeconds?: number,
+    /** Code machine du serveur (ex. PLAN_LIMIT_REACHED), pour les réactions ciblées. */
+    public code?: string,
   ) {
     super(message);
   }
@@ -93,7 +95,8 @@ async function parseResponse<T>(response: Response): Promise<T> {
     const retryAfterSeconds = retryAfter
       ? parseRetryAfter(retryAfter)
       : undefined;
-    throw new ApiError(message ?? "Une erreur est survenue.", response.status, retryAfterSeconds);
+    const code = typeof body?.code === 'string' ? body.code : undefined;
+    throw new ApiError(message ?? "Une erreur est survenue.", response.status, retryAfterSeconds, code);
   }
   return data as T;
 }

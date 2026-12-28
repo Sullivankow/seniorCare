@@ -16,19 +16,23 @@ import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { FamilyService } from "./family.service";
 import { LinkSeniorDto } from "./dto/link-senior.dto";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
-import { PremiumAccessGuard } from "../common/premium-access.guard";
 import { RolesGuard } from "../common/roles.guard";
 import { Roles } from "../common/roles.decorator";
 import { Role } from "../common/role.enum";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
+import { resolvePlan } from "../common/subscription-plans";
 import { RateLimit } from "../common/rate-limit.decorator";
 import { RateLimitGuard } from "../common/rate-limit.guard";
 import { DeleteCheckInsDto } from "./dto/delete-checkins.dto";
 
-/** Routes utilisées par l'app FAMILLE. */
+/**
+ * Routes utilisées par l'app FAMILLE.
+ * Socle gratuit (formule Essentiel) : les plafonds de la formule
+ * (proches suivis, historique, agenda) sont appliqués dans le service.
+ */
 @ApiTags("Famille")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Roles(Role.FAMILY)
 @Controller("family")
 export class FamilyController {
@@ -39,7 +43,7 @@ export class FamilyController {
   @RateLimit({ scope: "invite-code", limit: 5, windowMs: 15 * 60 * 1000 })
   @ApiOperation({ summary: "Suivre un senior grâce à son code d'invitation" })
   link(@CurrentUser() user: AuthUser, @Body() dto: LinkSeniorDto) {
-    return this.family.linkSenior(user.id, dto.inviteCode);
+    return this.family.linkSenior(user.id, dto.inviteCode, resolvePlan(user));
   }
 
   @Delete("me/members/:familyId")
@@ -55,7 +59,7 @@ export class FamilyController {
   @Get("seniors")
   @ApiOperation({ summary: "Tableau de bord : état de chacun de mes proches" })
   list(@CurrentUser() user: AuthUser) {
-    return this.family.listSummaries(user.id);
+    return this.family.listSummaries(user.id, resolvePlan(user));
   }
 
   @Get("alerts/archive")
@@ -100,7 +104,7 @@ export class FamilyController {
     @Query("offset", new DefaultValuePipe(0), ParseIntPipe) offset: number,
     @Query("limit", new DefaultValuePipe(50), ParseIntPipe) limit: number,
   ) {
-    return this.family.getCheckins(user.id, seniorId, offset, limit);
+    return this.family.getCheckins(user.id, seniorId, offset, limit, resolvePlan(user));
   }
 
   @Delete("seniors/:seniorId/checkins")

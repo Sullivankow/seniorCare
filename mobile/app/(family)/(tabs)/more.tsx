@@ -17,17 +17,19 @@ import { StatusPill } from '../../../src/features/family/FamilyUi';
 import { firstName } from '../../../src/features/family/familyStatus';
 import { radius, spacing } from '../../../src/theme';
 import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
+import { PlanLockBadge } from '../../../src/components/PlanLockBadge';
+import { effectivePlanOf, planAtLeast, planDisplayName } from '../../../src/subscription/plans';
 
 /** Plus : alertes, urgences passées, santé, compte. Tout reste accessible sans encombrer les onglets. */
 export default function FamilyMoreTab() {
     const { colors } = useAppearance();
     const { user, signOut } = useAuth();
     const [seniors, setSeniors] = useState<SeniorSummary[]>([]);
+    const canDaily = planAtLeast(user, 'FAMILLE');
 
     const load = useCallback(async () => {
-        if (!user?.premiumAccess) { setSeniors([]); return; }
         try { setSeniors(await familyApi.listSeniors()); } catch { /* repère seulement */ }
-    }, [user?.premiumAccess]);
+    }, []);
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     useRealtime({
         [RealtimeEvents.ALERT_CREATED]: () => { void load(); },
@@ -47,7 +49,7 @@ export default function FamilyMoreTab() {
                 </AppText>
             </View>
 
-            {!user?.premiumAccess && <PremiumAccessCard />}
+            {effectivePlanOf(user) === 'ESSENTIEL' && <PremiumAccessCard />}
 
             {urgent.map((summary) => (
                 <Pressable
@@ -73,7 +75,7 @@ export default function FamilyMoreTab() {
                     icon={<Crown size={20} color={colors.accentAmber} />}
                     iconBg={colors.accentAmberSoft}
                     title="Abonnement et formules"
-                    detail={user?.premiumAccess ? 'Accès premium actif' : 'Découvrir les formules Izivey'}
+                    detail={effectivePlanOf(user) === 'ESSENTIEL' ? 'Découvrir les formules Izivey' : `Formule ${planDisplayName(effectivePlanOf(user))} active`}
                     onPress={() => router.push('/(family)/subscription')}
                 />
                 <MenuRow
@@ -128,6 +130,7 @@ export default function FamilyMoreTab() {
                                     icon={<Images size={17} color={colors.accentTeal} />}
                                     label="Album photo"
                                     onPress={() => router.push({ pathname: '/senior/[id]/photos', params: { id: summary.senior.id, name: summary.senior.fullName } })}
+                                    locked={!canDaily}
                                 />
                             </View>
                         </Card>
@@ -217,21 +220,23 @@ function MenuRow({ icon, iconBg, title, detail, badge, onPress, last = false }: 
     );
 }
 
-function SeniorLink({ icon, label, onPress }: {
+function SeniorLink({ icon, label, onPress, locked = false }: {
     readonly icon: React.ReactNode;
     readonly label: string;
     readonly onPress: () => void;
+    readonly locked?: boolean;
 }) {
     const { colors } = useAppearance();
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={label}
+            accessibilityLabel={locked ? `${label}, réservé aux formules payantes` : label}
             onPress={onPress}
             style={({ pressed }) => [styles.seniorLink, { borderColor: colors.line, backgroundColor: colors.bg, opacity: pressed ? 0.72 : 1 }]}
         >
             {icon}
             <AppText variant="small" style={styles.seniorLinkText}>{label}</AppText>
+            {locked && <PlanLockBadge requiredPlan="FAMILLE" />}
         </Pressable>
     );
 }

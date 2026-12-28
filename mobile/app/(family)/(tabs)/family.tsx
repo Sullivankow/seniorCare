@@ -6,6 +6,10 @@ import { AppText, Button, Card, ErrorText, Screen } from '../../../src/component
 import { familyApi, familyPhotosApi, voiceMessagesApi } from '../../../src/api/endpoints';
 import { CircleMember, FamilyPhoto, SeniorSummary, VoiceMessage } from '../../../src/types';
 import { useAppearance } from '../../../src/context/AppearanceContext';
+import { useAuth } from '../../../src/context/AuthContext';
+import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
+import { PlanLockBadge } from '../../../src/components/PlanLockBadge';
+import { planAtLeast } from '../../../src/subscription/plans';
 import { useRealtime } from '../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../src/api/events';
 import { EmptyCard, ErrorCard, FormSheet, LoadingCard, SeniorChips } from '../../../src/features/family/FamilyUi';
@@ -22,6 +26,9 @@ import { Linking } from 'react-native';
 /** Famille : mur de souvenirs, messages vocaux et cercle autour du proche. */
 export default function FamilyTab() {
     const { colors } = useAppearance();
+    const { user } = useAuth();
+    // Photos et vocaux exigent une formule payante ; le cercle reste gratuit.
+    const canDaily = planAtLeast(user, 'FAMILLE');
     const [seniors, setSeniors] = useState<SeniorSummary[] | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
     const [photos, setPhotos] = useState<FamilyPhoto[]>([]);
@@ -55,8 +62,8 @@ export default function FamilyTab() {
     const loadDetails = useCallback(async (seniorId: string) => {
         try {
             const [loadedPhotos, loadedVoices, loadedMembers] = await Promise.all([
-                familyPhotosApi.listForFamily(seniorId),
-                voiceMessagesApi.listForFamily(seniorId),
+                canDaily ? familyPhotosApi.listForFamily(seniorId) : Promise.resolve([] as FamilyPhoto[]),
+                canDaily ? voiceMessagesApi.listForFamily(seniorId) : Promise.resolve([] as VoiceMessage[]),
                 familyApi.circleMembers(seniorId),
             ]);
             setPhotos(loadedPhotos);
@@ -65,7 +72,7 @@ export default function FamilyTab() {
         } catch (loadError: unknown) {
             setError(getErrorMessage(loadError));
         }
-    }, []);
+    }, [canDaily]);
 
     useFocusEffect(useCallback(() => { void loadSeniors(); }, [loadSeniors]));
     React.useEffect(() => {
@@ -138,6 +145,7 @@ export default function FamilyTab() {
 
             {seniors === null && !error && <LoadingCard label="Je récupère vos proches…" />}
             {error && <ErrorCard message={error} onRetry={() => { void loadSeniors(); }} />}
+            {!canDaily && <PremiumAccessCard />}
             {seniors?.length === 0 && (
                 <EmptyCard
                     title="Aucun proche suivi"
@@ -160,16 +168,23 @@ export default function FamilyTab() {
                         </Card>
                     )}
 
-                    <Button
-                        label={`Envoyer une photo à ${firstName(selected.senior.fullName)}`}
-                        onPress={() => setComposerOpen(true)}
-                    />
+                    {canDaily && (
+                        <Button
+                            label={`Envoyer une photo à ${firstName(selected.senior.fullName)}`}
+                            onPress={() => setComposerOpen(true)}
+                        />
+                    )}
 
-                    <AppText variant="title" style={styles.sectionTitle}>Souvenirs récents</AppText>
+                    <View style={styles.lockedHeader}>
+                        <AppText variant="title">Souvenirs récents</AppText>
+                        {!canDaily && <PlanLockBadge requiredPlan="FAMILLE" />}
+                    </View>
                     {photos.length === 0 ? (
                         <EmptyCard
                             title="Pas encore de souvenir"
-                            detail={`Envoyez la première photo à ${firstName(selected.senior.fullName)}, elle apparaîtra sur son écran.`}
+                            detail={canDaily
+                                ? `Envoyez la première photo à ${firstName(selected.senior.fullName)}, elle apparaîtra sur son écran.`
+                                : `Passez à une formule Famille pour envoyer des photos à ${firstName(selected.senior.fullName)}.`}
                         />
                     ) : photos.slice(0, 5).map((photo) => (
                         <Card key={photo.id} style={styles.photoCard}>
@@ -193,11 +208,16 @@ export default function FamilyTab() {
                         />
                     )}
 
-                    <AppText variant="title" style={styles.sectionTitle}>Ses messages vocaux</AppText>
+                    <View style={styles.lockedHeader}>
+                        <AppText variant="title">Ses messages vocaux</AppText>
+                        {!canDaily && <PlanLockBadge requiredPlan="FAMILLE" />}
+                    </View>
                     <Card>
                         {voices.length === 0 ? (
                             <AppText variant="small" color={colors.inkSoft}>
-                                Aucun message vocal pour le moment. Ils apparaîtront ici dès que {firstName(selected.senior.fullName)} en enverra un.
+                                {canDaily
+                                    ? `Aucun message vocal pour le moment. Ils apparaîtront ici dès que ${firstName(selected.senior.fullName)} en enverra un.`
+                                    : `Passez à une formule Famille pour écouter les messages vocaux de ${firstName(selected.senior.fullName)}.`}
                             </AppText>
                         ) : (
                             <VoiceMessageList
@@ -284,6 +304,7 @@ export default function FamilyTab() {
 const styles = StyleSheet.create({
     heading: { gap: 4 },
     sectionTitle: { marginTop: spacing.sm },
+    lockedHeader: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: spacing.sm },
     reminder: { flexDirection: 'row', alignItems: 'center', gap: 10 },
     reminderText: { flex: 1 },
     photoCard: { padding: 0, overflow: 'hidden', gap: 0 },

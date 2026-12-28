@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { ForbiddenException, Injectable } from "@nestjs/common";
 import { LinksService } from "../links/links.service";
 import { UsersService } from "../users/users.service";
 import { CheckinsService } from "../checkins/checkins.service";
@@ -6,6 +6,7 @@ import { AlertsService } from "../alerts/alerts.service";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
 import { DailyPlannerService } from "../daily-planner/daily-planner.service";
 import { DailyItemType } from "../daily-planner/daily-item.entity";
+import { canLinkSenior, historySince, planAtLeast, planLimits, type SubscriptionPlan } from "../common/subscription-plans";
 
 /** Logique « tableau de bord » de l'app FAMILLE : agrège utilisateurs, pointages et alertes. */
 @Injectable()
@@ -19,8 +20,20 @@ export class FamilyService {
     private readonly dailyPlanner: DailyPlannerService,
   ) {}
 
-  /** Rattache le proche à un senior et l'abonne au flux temps réel de ce senior. */
-  async linkSenior(familyId: string, inviteCode: string) {
+  /**
+   * Rattache le proche à un senior et l'abonne au flux temps réel de ce senior.
+   * Le nombre de proches suivis est plafonné par la formule (voir PLAN_CATALOG).
+   */
+  async linkSenior(familyId: string, inviteCode: string, plan: SubscriptionPlan) {
+    await this.links.assertNotLinkedByInviteCode(familyId, inviteCode);
+    const currentCount = (await this.links.getSeniorIdsForFamily(familyId)).length;
+    if (!canLinkSenior(plan, currentCount)) {
+      const max = planLimits(plan).maxSeniors;
+      throw new ForbiddenException({
+        code: "PLAN_LIMIT_REACHED",
+        message: `Votre formule permet de suivre ${max} proche${max && max > 1 ? "s" : ""}. Passez à une formule supérieure pour en suivre davantage.`,
+      });
+    }
     const senior = await this.links.linkByInviteCode(familyId, inviteCode);
     this.realtime.subscribeFamilyToSenior(familyId, senior.id);
     return { id: senior.id, fullName: senior.fullName };
@@ -32,8 +45,12 @@ export class FamilyService {
     return result;
   }
 
-  /** Une carte par senior suivi : dernier pointage, alerte active, a-t-il pointé aujourd'hui ? */
-  async listSummaries(familyId: string) {
+  /**
+   * Une carte par senior suivi : dernier pointage, alerte active, a-t-il pointé aujourd'hui ?
+   * L'agenda reste réservé aux formules Famille et Famille Plus : les comptes
+   * Essentiel reçoivent des listes vides, sans requête agenda inutile.
+   */
+  async listSummaries(familyId: string, plan: SubscriptionPlan) {
     const seniorIds = await this.links.getSeniorIdsForFamily(familyId);
     const now = new Date();
     const startOfDay = new Date(now);
@@ -42,6 +59,7 @@ export class FamilyService {
     endOfDay.setDate(endOfDay.getDate() + 1);
     const appointmentLimit = new Date(startOfDay);
     appointmentLimit.setDate(appointmentLimit.getDate() + 30);
+    const withAgenda = planAtLeast(plan, "FAMILLE");
 
     const [rawActiveAlerts, seniors, lastCheckIns, todayCheckIns, dailyItems] = await Promise.all(
       [
@@ -49,13 +67,9 @@ export class FamilyService {
         this.users.findByIds(seniorIds),
         this.checkins.findLastForSeniors(seniorIds),
         this.checkins.findForSeniorsBetween(seniorIds, startOfDay, endOfDay),
-        this.dailyPlanner.getSummaries(
-          seniorIds,
-          startOfDay,
-          endOfDay,
-          now,
-          appointmentLimit,
-        ),
+        withAgenda
+          ? this.dailyPlanner.getSummaries(seniorIds, startOfDay, endOfDay, now, appointmentLimit)
+          : Promise.resolve([]),
       ],
     );
     const activeAlerts = await this.alerts.withHandlerNames(rawActiveAlerts);
@@ -100,12 +114,17 @@ export class FamilyService {
     });
   }
 
-  async getCheckins(familyId: string, seniorId: string, offset = 0, limit = 50) {
+  /**
+   * Historique borné par la formule : 7 jours, 12 mois, ou sans limite.
+   * Le défaut est restrictif : sans formule connue, on sert le gratuit.
+   */
+  async getCheckins(familyId: string, seniorId: string, offset = 0, limit = 50, plan: SubscriptionPlan = "ESSENTIEL") {
     await this.links.assertLinked(familyId, seniorId);
     return this.checkins.findHistory(
       seniorId,
       Math.min(Math.max(limit, 1), 100),
       Math.max(offset, 0),
+      historySince(plan) ?? undefined,
     );
   }
 

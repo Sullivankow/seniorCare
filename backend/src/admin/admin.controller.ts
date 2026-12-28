@@ -10,12 +10,19 @@ import { UsersService } from "../users/users.service";
 import { UpdateAdminUserDto, UpdateAdminUserRoleDto, UpdateAdminUserStatusDto } from "./dto/update-admin-user.dto";
 import { AuditService } from "../audit/audit.service";
 import { escapeLikeWildcards } from "../common/like-escape";
+import type { SubscriptionStatus } from "../common/premium-access";
+import { isSubscriptionPlan, type SubscriptionPlan } from "../common/subscription-plans";
+
+const SUBSCRIPTION_STATUSES: readonly SubscriptionStatus[] = ["NONE", "ACTIVE", "EXPIRED", "CANCELED"];
+const PAID_PLANS: readonly SubscriptionPlan[] = ["FAMILLE", "FAMILLE_PLUS"];
 import { SystemHealthService } from "../health/system-health.service";
 import { AdminSettingsService } from "./admin-settings.service";
 import { UpdateAdminSettingsDto } from "./dto/update-admin-settings.dto";
 
 /** Bêta effective : flag posé et échéance encore future. */
 const BETA_ACTIVE_SQL = 'COALESCE(u."isBetaTester" AND u."betaAccessExpiresAt" > now(), false)';
+/** Formule effective : bêta → Famille Plus, abonnement → formule souscrite, sinon Essentiel. */
+const EFFECTIVE_PLAN_SQL = `(CASE WHEN ${BETA_ACTIVE_SQL} THEN 'FAMILLE_PLUS' WHEN u."subscriptionStatus" = 'ACTIVE' THEN (CASE WHEN u."subscriptionPlan" IN ('FAMILLE', 'FAMILLE_PLUS') THEN u."subscriptionPlan" ELSE 'FAMILLE' END) ELSE 'ESSENTIEL' END)`;
 
 /** Endpoints de la console, isolés derrière le rôle ADMIN. */
 @ApiTags("Administration")
@@ -67,7 +74,8 @@ export class AdminController {
       SELECT u.id, u."fullName" AS name, u.email, u.phone, u.role, u."isActive", u."createdAt",
         u."profilePhotoUpdatedAt", last_checkin.created_at AS "lastCheckinAt",
         ${BETA_ACTIVE_SQL} AS "isBetaTester",
-        u."betaAccessExpiresAt", u."subscriptionStatus", (${BETA_ACTIVE_SQL} OR u."subscriptionStatus" = 'ACTIVE') AS "premiumAccess",
+        u."betaAccessExpiresAt", u."subscriptionStatus", u."subscriptionPlan", ${EFFECTIVE_PLAN_SQL} AS "effectivePlan",
+        (${BETA_ACTIVE_SQL} OR u."subscriptionStatus" = 'ACTIVE') AS "premiumAccess",
         COALESCE(links.names, ARRAY[]::text[]) AS "linkedUsers"
       FROM users u
       LEFT JOIN LATERAL (SELECT c."createdAt" AS created_at FROM checkins c WHERE c."seniorId" = u.id ORDER BY c."createdAt" DESC LIMIT 1) last_checkin ON true
@@ -90,7 +98,8 @@ export class AdminController {
         u."profilePhotoUpdatedAt", u."termsAcceptedAt", u."termsVersion", u."privacyPolicyAcceptedAt", u."privacyPolicyVersion",
         u."inviteCodeExpiresAt", last_checkin.created_at AS "lastCheckinAt",
         ${BETA_ACTIVE_SQL} AS "isBetaTester",
-        u."betaAccessExpiresAt", u."subscriptionStatus", (${BETA_ACTIVE_SQL} OR u."subscriptionStatus" = 'ACTIVE') AS "premiumAccess",
+        u."betaAccessExpiresAt", u."subscriptionStatus", u."subscriptionPlan", ${EFFECTIVE_PLAN_SQL} AS "effectivePlan",
+        (${BETA_ACTIVE_SQL} OR u."subscriptionStatus" = 'ACTIVE') AS "premiumAccess",
         COALESCE(links.names, ARRAY[]::text[]) AS "linkedUsers"
       FROM users u
       LEFT JOIN LATERAL (SELECT c."createdAt" AS created_at FROM checkins c WHERE c."seniorId" = u.id ORDER BY c."createdAt" DESC LIMIT 1) last_checkin ON true
@@ -126,6 +135,22 @@ export class AdminController {
   updateBetaAccess(@Param("id", ParseUUIDPipe) id: string, @Body() dto: { enabled?: unknown } | undefined, @CurrentUser() actor: AuthUser) {
     if (typeof dto?.enabled !== "boolean") throw new BadRequestException("L'état de l'accès bêta est invalide.");
     return this.usersService.setBetaAccess(id, actor.id, dto.enabled);
+  }
+
+  @Patch("users/:id/subscription")
+  @ApiOperation({ summary: "Attribuer un abonnement (statut + formule) à un compte" })
+  updateSubscription(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Body() dto: { status?: unknown; plan?: unknown } | undefined,
+    @CurrentUser() actor: AuthUser,
+  ) {
+    if (!dto || !(SUBSCRIPTION_STATUSES as readonly unknown[]).includes(dto.status)) {
+      throw new BadRequestException("Le statut d'abonnement est invalide.");
+    }
+    if (!isSubscriptionPlan(dto.plan) || !PAID_PLANS.includes(dto.plan)) {
+      throw new BadRequestException("La formule d'abonnement est invalide (FAMILLE ou FAMILLE_PLUS).");
+    }
+    return this.usersService.setSubscription(id, actor.id, dto.status as SubscriptionStatus, dto.plan);
   }
 
   @Delete("users/:id")

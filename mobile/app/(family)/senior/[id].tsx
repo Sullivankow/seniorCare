@@ -29,6 +29,9 @@ import {
 } from '../../../src/features/family/FamilyUi';
 import { firstName, seniorStatus } from '../../../src/features/family/familyStatus';
 import { PhotoImage } from '../../../src/features/photos/PhotoImage';
+import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
+import { PlanLockBadge } from '../../../src/components/PlanLockBadge';
+import { planAtLeast, planDisplayName } from '../../../src/subscription/plans';
 import { radius, spacing } from '../../../src/theme';
 
 type Entry =
@@ -54,6 +57,10 @@ export default function SeniorFicheScreen() {
     const [loaded, setLoaded] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [deletingCheckInId, setDeletingCheckInId] = useState<string | null>(null);
+    // Les appels payants ne partent que si la formule les ouvre : la fiche reste
+    // utilisable en Essentiel (pointages, alertes) au lieu de renvoyer aux formules.
+    const canDaily = planAtLeast(user, 'FAMILLE');
+    const canHealth = planAtLeast(user, 'FAMILLE_PLUS');
 
     const load = useCallback(async () => {
         try {
@@ -61,11 +68,11 @@ export default function SeniorFicheScreen() {
                 familyApi.listSeniors(),
                 familyApi.checkins(id),
                 familyApi.alerts(id),
-                voiceMessagesApi.listForFamily(id),
-                familyPhotosApi.listForFamily(id),
-                medicationsApi.list(id).catch(() => [] as Medication[]),
-                prescriptionsApi.list(id).catch(() => [] as Prescription[]),
-                specialistsApi.list(id).catch(() => [] as Specialist[]),
+                canDaily ? voiceMessagesApi.listForFamily(id) : Promise.resolve([] as VoiceMessage[]),
+                canDaily ? familyPhotosApi.listForFamily(id) : Promise.resolve([] as FamilyPhoto[]),
+                canHealth ? medicationsApi.list(id).catch(() => [] as Medication[]) : Promise.resolve([] as Medication[]),
+                canHealth ? prescriptionsApi.list(id).catch(() => [] as Prescription[]) : Promise.resolve([] as Prescription[]),
+                canHealth ? specialistsApi.list(id).catch(() => [] as Specialist[]) : Promise.resolve([] as Specialist[]),
             ]);
             setSummary(summaries.find((s) => s.senior.id === id) ?? null);
             const merged: Entry[] = [
@@ -85,7 +92,7 @@ export default function SeniorFicheScreen() {
             setError(getErrorMessage(loadError));
             setLoaded(true);
         }
-    }, [id]);
+    }, [id, canDaily, canHealth]);
 
     useFocusEffect(useCallback(() => { void load(); }, [load]));
     useRealtime({
@@ -186,6 +193,7 @@ export default function SeniorFicheScreen() {
                         >
                             <Camera size={17} color={colors.primary} />
                             <AppText variant="small" color={colors.primary} style={styles.headerActionText}>Photo</AppText>
+                            {!canDaily && <PlanLockBadge requiredPlan="FAMILLE" size="sm" />}
                         </Pressable>
                     </View>
                 </Card>
@@ -194,6 +202,8 @@ export default function SeniorFicheScreen() {
             {summary?.activeAlert && (
                 <EmergencyPanel summary={summary} currentUserId={user?.id} onChanged={() => { void load(); }} />
             )}
+
+            {!canDaily && <PremiumAccessCard />}
 
             {loaded && (
                 <>
@@ -270,6 +280,8 @@ export default function SeniorFicheScreen() {
                                 ? `${nextAppointment.title} · ${new Date(nextAppointment.scheduledAt).toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short' })}`
                                 : 'Aucun rendez-vous à venir'}
                             onPress={() => go('/senior/[id]/day-plan')}
+                            locked={!canDaily}
+                            requiredPlan="FAMILLE"
                         />
                         <DossierTile
                             icon={<ClipboardList size={20} color={colors.accentGreen} />}
@@ -277,6 +289,8 @@ export default function SeniorFicheScreen() {
                             title="Traitements"
                             detail={nextDose ?? (medications.length ? `${medications.length} traitement(s)` : 'Aucun traitement noté')}
                             onPress={() => go('/senior/[id]/medications')}
+                            locked={!canHealth}
+                            requiredPlan="FAMILLE_PLUS"
                         />
                         <DossierTile
                             icon={<FileText size={20} color={colors.accentTeal} />}
@@ -286,6 +300,8 @@ export default function SeniorFicheScreen() {
                                 ? `Renouvellement le ${formatRenewal(nextRenewal.renewalDate)}`
                                 : prescriptions.length ? `${prescriptions.length} document(s) au coffre` : 'Coffre vide pour l’instant'}
                             onPress={() => go('/senior/[id]/prescriptions')}
+                            locked={!canHealth}
+                            requiredPlan="FAMILLE_PLUS"
                         />
                         <DossierTile
                             icon={<Stethoscope size={20} color={colors.accentRose} />}
@@ -293,6 +309,8 @@ export default function SeniorFicheScreen() {
                             title="Médecins"
                             detail={mainDoctor ? `${mainDoctor.fullName} · ${mainDoctor.specialty}` : 'Aucun médecin noté'}
                             onPress={() => go('/senior/[id]/specialists')}
+                            locked={!canHealth}
+                            requiredPlan="FAMILLE_PLUS"
                         />
                         <DossierTile
                             icon={<HeartPulse size={20} color={colors.accentRose} />}
@@ -300,6 +318,8 @@ export default function SeniorFicheScreen() {
                             title="Fiche santé"
                             detail="Allergies, consignes, contact d’urgence"
                             onPress={() => go('/senior/[id]/health-profile')}
+                            locked={!canHealth}
+                            requiredPlan="FAMILLE_PLUS"
                         />
                         <DossierTile
                             icon={<Camera size={20} color={colors.accentTeal} />}
@@ -307,6 +327,8 @@ export default function SeniorFicheScreen() {
                             title="Album photo"
                             detail={photos.length ? `${photos.length} souvenir(s) partagé(s)` : 'Envoyer le premier souvenir'}
                             onPress={() => go('/senior/[id]/photos')}
+                            locked={!canDaily}
+                            requiredPlan="FAMILLE"
                         />
                     </View>
                 </>
@@ -435,25 +457,30 @@ function TimelineEntry({ entry, highlighted, seniorName, deleting, onDeleteCheck
     );
 }
 
-function DossierTile({ icon, bg, title, detail, onPress }: {
+function DossierTile({ icon, bg, title, detail, onPress, locked = false, requiredPlan = 'FAMILLE' }: {
     readonly icon: React.ReactNode;
     readonly bg: string;
     readonly title: string;
     readonly detail: string;
     readonly onPress: () => void;
+    readonly locked?: boolean;
+    readonly requiredPlan?: 'FAMILLE' | 'FAMILLE_PLUS';
 }) {
     const { colors } = useAppearance();
     return (
         <Pressable
             accessibilityRole="button"
-            accessibilityLabel={`${title}, ${detail}`}
+            accessibilityLabel={locked ? `${title}, réservé à la formule ${planDisplayName(requiredPlan)}` : `${title}, ${detail}`}
             onPress={onPress}
             style={({ pressed }) => [
                 styles.tile,
                 { backgroundColor: colors.surface, borderColor: colors.line, opacity: pressed ? 0.72 : 1 },
             ]}
         >
-            <View style={[styles.tileIcon, { backgroundColor: bg }]}>{icon}</View>
+            <View style={[styles.tileIcon, { backgroundColor: bg }]}>
+                {icon}
+                {locked && <View style={styles.tileLock}><PlanLockBadge requiredPlan={requiredPlan} /></View>}
+            </View>
             <AppText style={styles.tileTitle}>{title}</AppText>
             <AppText variant="small" color={colors.inkSoft} numberOfLines={2}>{detail}</AppText>
             <ChevronRight size={16} color={colors.inkSoft} style={styles.tileChevron} />
@@ -494,6 +521,7 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderRadius: radius.card, position: 'relative',
     },
     tileIcon: { width: 44, height: 44, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
+    tileLock: { position: 'absolute', top: -8, right: -8 },
     tileTitle: { fontSize: 15.5, fontWeight: '600' },
     tileChevron: { position: 'absolute', top: 16, right: 12 },
 });

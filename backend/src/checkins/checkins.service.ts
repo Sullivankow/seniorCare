@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
 import { InjectRepository } from "@nestjs/typeorm";
-import { Between, In, Repository } from "typeorm";
+import { Between, In, MoreThanOrEqual, Repository } from "typeorm";
 import { CheckIn } from "./checkin.entity";
 import { CreateCheckInDto } from "./dto/create-checkin.dto";
 import { RealtimeGateway } from "../realtime/realtime.gateway";
@@ -61,9 +61,10 @@ export class CheckinsService {
     });
   }
 
-  findHistory(seniorId: string, limit = 50, offset = 0) {
+  /** Historique paginé, borné à `since` pour les formules limitées. */
+  findHistory(seniorId: string, limit = 50, offset = 0, since?: Date) {
     return this.repo.find({
-      where: { seniorId },
+      where: { seniorId, ...(since ? { createdAt: MoreThanOrEqual(since) } : {}) },
       order: { createdAt: "DESC" },
       take: limit,
       skip: offset,

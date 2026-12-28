@@ -57,6 +57,7 @@ describe('JwtStrategy', () => {
       isBetaTester: true,
       betaAccessExpiresAt,
       subscriptionStatus: 'NONE',
+      subscriptionPlan: 'FAMILLE',
     });
 
     await expect(strategy.validate({
@@ -72,6 +73,7 @@ describe('JwtStrategy', () => {
       isBetaTester: true,
       betaAccessExpiresAt,
       subscriptionStatus: 'NONE',
+      subscriptionPlan: 'FAMILLE',
     });
   });
 });

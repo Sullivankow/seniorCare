@@ -17,6 +17,8 @@ import { radius, spacing } from '../../../src/theme';
 import { getErrorMessage } from '../../../src/utils/errorMessage';
 import { toTelUrl } from '../../../src/utils/phone';
 import { PremiumAccessCard } from '../../../src/components/PremiumAccessCard';
+import { PlanLockBadge } from '../../../src/components/PlanLockBadge';
+import { effectivePlanOf, planAtLeast } from '../../../src/subscription/plans';
 import { BetaBadge } from '../../../src/components/BetaBadge';
 
 /** Aujourd'hui : répondre en 3 secondes à « est-ce que tout va bien ? ». */
@@ -29,11 +31,7 @@ export default function FamilyToday() {
     const [refreshing, setRefreshing] = useState(false);
 
     const load = useCallback(async () => {
-        if (!user?.premiumAccess) {
-            setItems([]);
-            setError(null);
-            return;
-        }
+        // Le tableau de bord reste gratuit (Essentiel) ; le serveur applique les plafonds.
         try {
             const summaries = await familyApi.listSeniors();
             setItems(summaries);
@@ -46,7 +44,7 @@ export default function FamilyToday() {
         } catch (loadError: unknown) {
             setError(getErrorMessage(loadError));
         }
-    }, [user?.premiumAccess]);
+    }, []);
 
     // Recharger les droits à chaque retour sur l'accueil après un changement admin.
     useFocusEffect(useCallback(() => {
@@ -106,7 +104,7 @@ export default function FamilyToday() {
             {error && items === null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
             {error && items !== null && <ErrorCard message={error} onRetry={() => { void load(); }} />}
 
-            {!user?.premiumAccess && <PremiumAccessCard />}
+            {effectivePlanOf(user) === 'ESSENTIEL' && <PremiumAccessCard />}
 
             {items?.length === 0 && (
                 <EmptyCard
@@ -195,11 +193,23 @@ function StatusCard({ summary, onOpen }: { readonly summary: SeniorSummary; read
 
 function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
     const { colors } = useAppearance();
+    const { user } = useAuth();
     const { width } = useWindowDimensions();
     const name = firstName(summary.senior.fullName);
+    // Vocal, photo et agenda exigent une formule payante : verrouillés et
+    // désactivés en Essentiel, actifs dès la formule Famille.
+    const canDaily = planAtLeast(user, 'FAMILLE');
     // Preserve the former four-card width; the fifth action is reached by swiping.
     const tileWidth = (width - spacing.page * 2 - spacing.sm * 3) / 4;
-    const actions = [
+    const actions: {
+        label: string;
+        icon: React.ReactNode;
+        bg: string;
+        disabled?: boolean;
+        locked?: boolean;
+        hint: string;
+        onPress: () => void;
+    }[] = [
         {
             label: 'Appeler',
             icon: <Phone size={20} color={colors.accentTeal} />,
@@ -215,6 +225,7 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             label: 'Vocal',
             icon: <Mic size={20} color={colors.accentGreen} />,
             bg: colors.accentGreenSoft,
+            locked: !canDaily,
             hint: `Écouter les messages vocaux de ${name}`,
             onPress: () => router.push({ pathname: '/senior/[id]/voice-messages', params: { id: summary.senior.id, name: summary.senior.fullName } }),
         },
@@ -222,6 +233,7 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             label: 'Photo',
             icon: <Camera size={20} color={colors.accentRose} />,
             bg: colors.accentRoseSoft,
+            locked: !canDaily,
             hint: `Envoyer une photo à ${name}`,
             onPress: () => router.push({ pathname: '/senior/[id]/photos', params: { id: summary.senior.id, name: summary.senior.fullName } }),
         },
@@ -229,6 +241,7 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             label: 'Agenda',
             icon: <CalendarDays size={20} color={colors.accentAmber} />,
             bg: colors.accentAmberSoft,
+            locked: !canDaily,
             hint: `Voir l'agenda de ${name}`,
             onPress: () => router.push({ pathname: '/senior/[id]/day-plan', params: { id: summary.senior.id, name: summary.senior.fullName } }),
         },
@@ -247,23 +260,29 @@ function QuickActions({ summary }: { readonly summary: SeniorSummary }) {
             contentContainerStyle={styles.actions}
             accessibilityLabel="Actions rapides pour ce proche"
         >
-            {actions.map((action) => (
-                <Pressable
-                    key={action.label}
-                    accessibilityRole="button"
-                    accessibilityLabel={action.hint}
-                    accessibilityState={{ disabled: Boolean(action.disabled) }}
-                    disabled={action.disabled}
-                    onPress={action.onPress}
-                    style={({ pressed }) => [
-                        styles.actionTile,
-                        { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.line, opacity: action.disabled ? 0.45 : pressed ? 0.72 : 1 },
-                    ]}
-                >
-                    <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>{action.icon}</View>
-                    <AppText variant="small" style={styles.actionLabel}>{action.label}</AppText>
-                </Pressable>
-            ))}
+            {actions.map((action) => {
+                const inactive = Boolean(action.disabled) || Boolean(action.locked);
+                return (
+                    <Pressable
+                        key={action.label}
+                        accessibilityRole="button"
+                        accessibilityLabel={action.locked ? `${action.label}, réservé à la formule Famille` : action.hint}
+                        accessibilityState={{ disabled: inactive }}
+                        disabled={inactive}
+                        onPress={action.onPress}
+                        style={({ pressed }) => [
+                            styles.actionTile,
+                            { width: tileWidth, backgroundColor: colors.surface, borderColor: colors.line, opacity: inactive ? 0.45 : pressed ? 0.72 : 1 },
+                        ]}
+                    >
+                        <View style={[styles.actionIcon, { backgroundColor: action.bg }]}>
+                            {action.icon}
+                            {action.locked && <View style={styles.actionLock}><PlanLockBadge requiredPlan="FAMILLE" size="sm" /></View>}
+                        </View>
+                        <AppText variant="small" style={styles.actionLabel}>{action.label}</AppText>
+                    </Pressable>
+                );
+            })}
         </ScrollView>
     );
 }
@@ -337,6 +356,7 @@ const styles = StyleSheet.create({
         borderWidth: 1, borderRadius: radius.card, paddingVertical: 12,
     },
     actionIcon: { width: 44, height: 44, borderRadius: radius.icon, alignItems: 'center', justifyContent: 'center' },
+    actionLock: { position: 'absolute', top: -7, right: -7 },
     actionLabel: { fontSize: 13.5, fontWeight: '600' },
     timelineCard: { gap: spacing.sm },
     timelineHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },

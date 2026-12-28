@@ -23,7 +23,7 @@ function AccessStatus({ user }: Readonly<{ user: AdminUser }>) {
   if (user.premiumAccess) {
     return <div className="flex min-w-[125px] flex-wrap gap-1.5">
       {user.isBetaTester && <StatusBadge tone="rose">Bêta active</StatusBadge>}
-      {user.subscriptionStatus === "ACTIVE" && <StatusBadge tone="good">Abonné</StatusBadge>}
+      {user.subscriptionStatus === "ACTIVE" && <StatusBadge tone="good">{planLabel(user.effectivePlan)}</StatusBadge>}
     </div>;
   }
   if (user.betaAccessExpiresAt && new Date(user.betaAccessExpiresAt).getTime() <= Date.now()) {
@@ -32,6 +32,10 @@ function AccessStatus({ user }: Readonly<{ user: AdminUser }>) {
   if (user.subscriptionStatus === "EXPIRED") return <StatusBadge tone="warning">Abonnement expiré</StatusBadge>;
   if (user.subscriptionStatus === "CANCELED") return <StatusBadge tone="neutral">Abonnement résilié</StatusBadge>;
   return <StatusBadge tone="neutral">Gratuit</StatusBadge>;
+}
+
+function planLabel(plan: AdminUser["effectivePlan"]) {
+  return ({ ESSENTIEL: "Essentiel", FAMILLE: "Famille", FAMILLE_PLUS: "Famille Plus" } as const)[plan] ?? plan;
 }
 
 function formatDate(value: string, withTime = true) {

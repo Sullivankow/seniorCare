@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Param, ParseUUIDPipe, Patch, Post, Query
 import { ApiBearerAuth, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthUser, CurrentUser } from "../common/current-user.decorator";
 import { JwtAuthGuard } from "../common/jwt-auth.guard";
-import { PremiumAccessGuard } from "../common/premium-access.guard";
+import { RequirePlan } from "../common/premium-access.guard";
 import { Role } from "../common/role.enum";
 import { Roles } from "../common/roles.decorator";
 import { RolesGuard } from "../common/roles.guard";
@@ -12,7 +12,7 @@ import { MedicationsService } from "./medications.service";
 
 @ApiTags("Soins et traitements")
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
+@UseGuards(JwtAuthGuard, RolesGuard, RequirePlan("FAMILLE_PLUS"))
 @Roles(Role.FAMILY)
 @Controller("family/seniors/:seniorId/medications")
 export class MedicationsController {

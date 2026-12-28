@@ -35,6 +35,8 @@ export interface AdminUser {
   isBetaTester: boolean;
   betaAccessExpiresAt?: string | null;
   subscriptionStatus: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+  subscriptionPlan: "FAMILLE" | "FAMILLE_PLUS";
+  effectivePlan: "ESSENTIEL" | "FAMILLE" | "FAMILLE_PLUS";
   premiumAccess: boolean;
 }
 

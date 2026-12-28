@@ -67,6 +67,8 @@ interface ApiAdminUser {
   privacyPolicyAcceptedAt?: string | null; privacyPolicyVersion?: string | null; inviteCodeExpiresAt?: string | null;
   lastCheckinAt?: string | null; linkedUsers: string[];
   isBetaTester?: boolean; subscriptionStatus?: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+  subscriptionPlan?: "FAMILLE" | "FAMILLE_PLUS";
+  effectivePlan?: "ESSENTIEL" | "FAMILLE" | "FAMILLE_PLUS";
   betaAccessExpiresAt?: string | null; premiumAccess?: boolean;
 }
 
@@ -87,6 +89,7 @@ function mapAdminUser(user: ApiAdminUser): AdminUser {
     privacyPolicyVersion: user.privacyPolicyVersion, inviteCodeExpiresAt: user.inviteCodeExpiresAt,
     isBetaTester: user.isBetaTester ?? false, betaAccessExpiresAt: user.betaAccessExpiresAt,
     subscriptionStatus: user.subscriptionStatus ?? "NONE", premiumAccess: user.premiumAccess ?? false,
+    subscriptionPlan: user.subscriptionPlan ?? "FAMILLE", effectivePlan: user.effectivePlan ?? "ESSENTIEL",
   };
 }
 
@@ -178,6 +181,11 @@ export const adminApi = {
   setBetaAccess(id: string, enabled: boolean) {
     return request<ApiAdminUser>(`/admin/users/${encodeURIComponent(id)}/beta-access`, {
       method: "PATCH", body: JSON.stringify({ enabled }),
+    }).then(mapAdminUser);
+  },
+  setSubscription(id: string, status: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED", plan: "FAMILLE" | "FAMILLE_PLUS") {
+    return request<ApiAdminUser>(`/admin/users/${encodeURIComponent(id)}/subscription`, {
+      method: "PATCH", body: JSON.stringify({ status, plan }),
     }).then(mapAdminUser);
   },
   deleteUser(id: string) {

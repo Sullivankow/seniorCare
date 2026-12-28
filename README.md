@@ -32,7 +32,7 @@ Application de veille bienveillante entre des seniors et leur famille.
 
 - **Application mobile** : React Native avec Expo et Expo Router; interfaces distinctes selon le rôle; session conservée dans le stockage sécurisé du téléphone (`SecureStore`). Le choix clair/sombre est centralisé dans `AppearanceContext` et persisté localement (`SecureStore` sur mobile, `localStorage` sur le web).
 - **API** : NestJS avec routes REST sous `/api`, validation des entrées et documentation interactive Swagger sous `/docs`.
-- **Base de données** : PostgreSQL, base `izivey`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit, `backend/sql/create-admin-settings.sql` pour les réglages de la console et `backend/sql/add-beta-and-subscription-access.sql` pour les droits bêta et abonnement, et `backend/sql/add-family-push-preferences.sql` pour les préférences de notifications de la famille.
+- **Base de données** : PostgreSQL, base `izivey`, accès via TypeORM. Les tables sont synchronisées au démarrage selon la configuration `DB_SYNCHRONIZE`. Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez `backend/sql/create-support-tickets.sql` afin d'activer le support, `backend/sql/add-user-active-status.sql` pour la gestion de l'état des comptes, `backend/sql/create-audit-events.sql` pour le journal d'audit, `backend/sql/create-admin-settings.sql` pour les réglages de la console et `backend/sql/add-beta-and-subscription-access.sql` pour les droits bêta et abonnement, `backend/sql/add-subscription-plan.sql` pour la formule souscrite, et `backend/sql/add-family-push-preferences.sql` pour les préférences de notifications de la famille.
 - **Communication instantanée** : Socket.IO, namespace `/realtime`, authentifié avec le JWT. Cela nécessite que l'app soit connectée; ce ne sont pas des notifications lorsque l'app est fermée.
 - **Développement local** : démarrage de l'API et de l'app Expo documenté ci-dessous; testable avec deux comptes et deux appareils ou émulateurs.
 - **CORS** : en développement, les origines sont ouvertes par défaut pour Expo Go. En production, renseignez `CORS_ORIGINS` avec les origines web exactes, séparées par des virgules; sans valeur, les requêtes web cross-origin sont bloquées. Les clients mobiles natifs ne dépendent pas de CORS.
@@ -117,7 +117,23 @@ Avec `DB_SYNCHRONIZE=false`, exécutez une fois `backend/sql/create-password-res
 
 ### Accès bêta et abonnements
 
-Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d izivey -f backend/sql/add-beta-and-subscription-access.sql` avant de redémarrer l'API. Cette migration ajoute l'activation bêta individuelle, sa date d'expiration après 30 jours et le statut d'abonnement utilisé par les droits premium.
+Pour une base existante avec `DB_SYNCHRONIZE=false`, exécutez une fois `psql -U postgres -d izivey -f backend/sql/add-beta-and-subscription-access.sql` puis `psql -U postgres -d izivey -f backend/sql/add-subscription-plan.sql` avant de redémarrer l'API. Ces migrations ajoutent l'activation bêta individuelle (30 jours), le statut d'abonnement et la formule souscrite utilisés par les droits premium.
+
+### Formules de l'espace Famille
+
+Le senior reste gratuit. Chaque compte famille dispose d'une formule effective, calculée par l'API : bêta active → Famille Plus, abonnement actif → formule souscrite, sinon Essentiel. La sécurité (SOS, urgences) ne dépend d'aucune formule.
+
+| Formule | Prix mensuel | Prix annuel | Proches suivis | Historique | Contenu |
+| ------- | ------------ | ----------- | -------------- | ---------- | ------- |
+| Essentiel | Gratuit | Gratuit | 1 | 7 jours | Pointages temps réel, SOS, tableau de bord |
+| Famille | 6,99 € | 69,99 € | 3 | 12 mois | + agenda partagé, photos, vocaux, demandes d'aide |
+| Famille Plus | 9,99 € | 99,99 € | Illimités | Illimité | + traitements, ordonnances, fiche santé PDF, spécialistes |
+
+- **Source unique** : `backend/src/common/subscription-plans.ts` définit prix, plafonds et résolution (`PLAN_CATALOG`, `resolvePlan`). L'app mobile affiche ce catalogue via `GET /api/subscription/plans` (public) au lieu de dupliquer les prix.
+- **Enforcement serveur** : `RequirePlan("FAMILLE" | "FAMILLE_PLUS")` protège les contrôleurs payants (l'alias `PremiumAccessGuard` vaut le niveau Famille) ; le service famille plafonne les rattachements (`PLAN_LIMIT_REACHED`), borne l'historique et réserve l'agenda du tableau de bord aux formules payantes. La formule ride sur la session JWT existante, sans requête supplémentaire.
+- **Écran mobile** : `mobile/app/(family)/subscription.tsx` affiche les trois formules avec bascule mensuel/annuel et formule actuelle ; les boutons de souscription affichent un message d'attente tant que les achats ne sont pas configurés.
+- **Console admin** : la fiche compte affiche le statut, la formule souscrite et la formule effective, avec attribution manuelle (`PATCH /api/admin/users/:id/subscription`, audité) en attendant les notifications serveur Apple/Google.
+- **Reste à faire** : intégration des achats (Apple App Store / Google Play, webhooks serveur), conditions de vente, puis partage d'un abonnement à tout le cercle familial (aujourd'hui : un abonnement par compte aidant).
 
 ### Connexion et session
 

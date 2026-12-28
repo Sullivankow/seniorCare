@@ -14,6 +14,8 @@ import { FamilyPhotoComposer } from '../../../../src/features/photos/FamilyPhoto
 import { useRealtime } from '../../../../src/hooks/useRealtime';
 import { RealtimeEvents } from '../../../../src/api/events';
 import { useAppearance } from '../../../../src/context/AppearanceContext';
+import { useAuth } from '../../../../src/context/AuthContext';
+import { planAtLeast } from '../../../../src/subscription/plans';
 import { getErrorMessage } from '../../../../src/utils/errorMessage';
 import { confirmDestructiveAction } from '../../../../src/utils/confirmDestructiveAction';
 
@@ -26,6 +28,9 @@ function getGridColumns(width: number): number {
 export default function FamilyPhotosScreen() {
   const { id, name } = useLocalSearchParams<{ id: string; name?: string }>();
   const { colors } = useAppearance();
+  const { user } = useAuth();
+  // L'envoi photo exige une formule payante ; le serveur le refuse déjà, le bouton ne s'affiche pas.
+  const canDaily = planAtLeast(user, 'FAMILLE');
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const [photos, setPhotos] = useState<FamilyPhoto[]>([]);
@@ -138,7 +143,7 @@ export default function FamilyPhotosScreen() {
             </View>
             {error && <ErrorCard message={error} onRetry={() => { void load(); }} />}
             {!loaded && <LoadingCard label="Je récupère l'album…" />}
-            <Button label="Envoyer une photo" onPress={() => setComposerOpen(true)} />
+            {canDaily && <Button label="Envoyer une photo" onPress={() => setComposerOpen(true)} />}
             <FormSheet visible={composerOpen} title="Envoyer un souvenir" onClose={() => setComposerOpen(false)}>
               <FamilyPhotoComposer seniorId={id} onUploaded={async () => { setComposerOpen(false); await load(); }} />
             </FormSheet>

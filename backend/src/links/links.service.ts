@@ -12,6 +12,8 @@ import { SeniorContact } from "./senior-contact.entity";
 import { SeniorLink } from "./senior-link.entity";
 import { UsersService } from "../users/users.service";
 
+const ALREADY_LINKED_MESSAGE = "Vous suivez déjà cette personne.";
+
 @Injectable()
 export class LinksService {
   constructor(
@@ -26,10 +28,21 @@ export class LinksService {
     const senior = await this.users.findByInviteCode(inviteCode.trim());
     if (!senior) throw new NotFoundException("Code d'invitation introuvable.");
     if (await this.repo.exist({ where: { familyId, seniorId: senior.id } })) {
-      throw new ConflictException("Vous suivez déjà cette personne.");
+      throw new ConflictException(ALREADY_LINKED_MESSAGE);
     }
     await this.repo.save(this.repo.create({ familyId, seniorId: senior.id }));
     return senior;
+  }
+
+  /**
+   * Vérifie qu'un rattachement n'existe pas déjà, avant tout contrôle de
+   * plafond : un proche déjà suivi reçoit son message habituel, même au maximum.
+   */
+  async assertNotLinkedByInviteCode(familyId: string, inviteCode: string) {
+    const senior = await this.users.findByInviteCode(inviteCode.trim());
+    if (senior && await this.repo.exist({ where: { familyId, seniorId: senior.id } })) {
+      throw new ConflictException(ALREADY_LINKED_MESSAGE);
+    }
   }
 
   async unlinkFamilyMember(seniorId: string, familyId: string) {

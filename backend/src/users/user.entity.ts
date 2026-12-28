@@ -5,6 +5,7 @@ import {
   PrimaryGeneratedColumn,
 } from "typeorm";
 import { Role } from "../common/role.enum";
+import type { SubscriptionPlan } from "../common/subscription-plans";
 
 @Entity("users")
 export class User {
@@ -64,6 +65,10 @@ export class User {
   /** État alimenté par les notifications serveur Apple/Google lors de l'intégration des achats. */
   @Column({ type: "varchar", length: 20, default: "NONE" })
   subscriptionStatus: "NONE" | "ACTIVE" | "EXPIRED" | "CANCELED";
+
+  /** Formule souscrite (ne s'applique que si le statut est ACTIVE). */
+  @Column({ type: "varchar", length: 20, default: "FAMILLE" })
+  subscriptionPlan: SubscriptionPlan;
 
   @Column({ type: "varchar", length: 255, nullable: true, select: false })
   profilePhotoKey: string | null;

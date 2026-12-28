@@ -29,6 +29,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       isBetaTester: user.isBetaTester,
       betaAccessExpiresAt: user.betaAccessExpiresAt,
       subscriptionStatus: user.subscriptionStatus,
+      subscriptionPlan: user.subscriptionPlan,
     };
   }
 }

@@ -4,15 +4,18 @@ import { AlertsService } from './alerts.service';
 import { CreateAlertDto } from './dto/create-alert.dto';
 import { UpdateAlertPositionDto } from './dto/update-alert-position.dto';
 import { JwtAuthGuard } from '../common/jwt-auth.guard';
-import { PremiumAccessGuard } from '../common/premium-access.guard';
 import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { Role } from '../common/role.enum';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
 
+/**
+ * Alertes : la sécurité ne dépend d'aucune formule, gratuite pour tous les rôles.
+ * Seuls le JWT, le rôle et le lien famille-senior (dans le service) protègent ces routes.
+ */
 @ApiTags('Alertes')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard, RolesGuard, PremiumAccessGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('alerts')
 export class AlertsController {
   constructor(private readonly alerts: AlertsService) {}

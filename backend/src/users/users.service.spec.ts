@@ -193,6 +193,7 @@ describe('UsersService beta access', () => {
     isBetaTester: false,
     betaAccessExpiresAt: null as Date | null,
     subscriptionStatus: 'NONE',
+    subscriptionPlan: 'FAMILLE',
   });
 
   const buildService = (user: Record<string, unknown>) => {
@@ -226,7 +227,7 @@ describe('UsersService beta access', () => {
       .toBeGreaterThanOrEqual(before + 30 * 24 * 60 * 60 * 1000);
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'BETA_ACCESS_ENABLED' }));
-    expect(profile).toMatchObject({ isBetaTester: true, premiumAccess: true });
+    expect(profile).toMatchObject({ isBetaTester: true, premiumAccess: true, effectivePlan: 'FAMILLE_PLUS' });
   });
 
   it('does not extend an already active beta', async () => {
@@ -250,7 +251,7 @@ describe('UsersService beta access', () => {
     expect(user.isBetaTester).toBe(false);
     expect(user.betaAccessExpiresAt).toBeNull();
     expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'BETA_ACCESS_DISABLED' }));
-    expect(profile).toMatchObject({ isBetaTester: false, premiumAccess: false });
+    expect(profile).toMatchObject({ isBetaTester: false, premiumAccess: false, effectivePlan: 'ESSENTIEL' });
   });
 
   it('cleans the stale flag when disabling an expired beta without auditing', async () => {
@@ -263,6 +264,59 @@ describe('UsersService beta access', () => {
     expect(user.betaAccessExpiresAt).toBeNull();
     expect(repo.save).toHaveBeenCalledTimes(1);
     expect(audit.record).not.toHaveBeenCalled();
+  });
+});
+
+describe('UsersService subscriptions', () => {
+  const buildService = (user: Record<string, unknown>) => {
+    const repo = {
+      findOne: jest.fn().mockResolvedValue(user),
+      save: jest.fn().mockImplementation(async (value) => value),
+    };
+    const audit = { record: jest.fn() };
+    const service = new UsersService(
+      repo as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      {} as never,
+      audit as never,
+    );
+    return { service, repo, audit };
+  };
+  const account = () => ({
+    id: 'user-id',
+    fullName: 'Test User',
+    email: 'test@example.com',
+    role: 'FAMILY',
+    isBetaTester: false,
+    betaAccessExpiresAt: null,
+    subscriptionStatus: 'NONE',
+    subscriptionPlan: 'FAMILLE',
+  });
+
+  it('assigns a paid plan and resolves it in the returned profile', async () => {
+    const user = account();
+    const { service, repo, audit } = buildService(user);
+
+    const profile = await service.setSubscription('user-id', 'admin-id', 'ACTIVE', 'FAMILLE_PLUS');
+
+    expect(user.subscriptionStatus).toBe('ACTIVE');
+    expect(user.subscriptionPlan).toBe('FAMILLE_PLUS');
+    expect(repo.save).toHaveBeenCalledTimes(1);
+    expect(audit.record).toHaveBeenCalledWith(expect.objectContaining({ action: 'SUBSCRIPTION_UPDATED' }));
+    expect(profile).toMatchObject({ subscriptionStatus: 'ACTIVE', subscriptionPlan: 'FAMILLE_PLUS', effectivePlan: 'FAMILLE_PLUS', premiumAccess: true });
+  });
+
+  it('returns to the free plan when the subscription lapses', async () => {
+    const user = { ...account(), subscriptionStatus: 'ACTIVE', subscriptionPlan: 'FAMILLE_PLUS' };
+    const { service } = buildService(user);
+
+    const profile = await service.setSubscription('user-id', 'admin-id', 'EXPIRED', 'FAMILLE_PLUS');
+
+    expect(profile).toMatchObject({ subscriptionStatus: 'EXPIRED', effectivePlan: 'ESSENTIEL', premiumAccess: false });
   });
 });
 
@@ -285,7 +339,7 @@ describe('UsersService invite codes and profile revocation', () => {
     const user = {
       id: 'user-id', fullName: 'Test User', email: 'old@example.com', phone: null,
       role: 'FAMILY', sessionVersion: 1, isBetaTester: false,
-      betaAccessExpiresAt: null, subscriptionStatus: 'NONE',
+      betaAccessExpiresAt: null, subscriptionStatus: 'NONE', subscriptionPlan: 'FAMILLE',
       inviteCode: null, inviteCodeExpiresAt: null, profilePhotoUpdatedAt: null,
     };
     const repo = {

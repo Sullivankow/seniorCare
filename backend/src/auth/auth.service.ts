@@ -10,6 +10,7 @@ import { ConfigService } from "@nestjs/config";
 import { timingSafeEqual } from "node:crypto";
 import { Role } from "../common/role.enum";
 import { hasPremiumAccess, isBetaAccessActive } from "../common/premium-access";
+import { resolvePlan } from "../common/subscription-plans";
 import { UsersService } from "../users/users.service";
 import { User } from "../users/user.entity";
 import { RegisterDto } from "./dto/register.dto";
@@ -136,6 +137,8 @@ export class AuthService {
         isBetaTester: betaIsActive,
         betaAccessExpiresAt: user.betaAccessExpiresAt,
         subscriptionStatus: user.subscriptionStatus,
+        subscriptionPlan: user.subscriptionPlan,
+        effectivePlan: resolvePlan(user),
         premiumAccess: hasPremiumAccess(user.isBetaTester, user.betaAccessExpiresAt, user.subscriptionStatus),
       },
     };
