@@ -8,15 +8,13 @@ import { AuthController } from "./auth.controller";
 import { AdminAuthController } from "./admin-auth.controller";
 import { JwtStrategy } from "./jwt.strategy";
 import { PasswordResetService } from "./password-reset.service";
-import { RateLimitGuard } from "../common/rate-limit.guard";
-import { RateLimitBucket } from "../common/rate-limit.entity";
-import { TypeOrmModule } from "@nestjs/typeorm";
+import { RateLimitModule } from "../common/rate-limit.module";
 
 /** Configure les jetons partagés par les routes HTTP et la passerelle Socket.IO. */
 @Module({
   imports: [
     UsersModule,
-    TypeOrmModule.forFeature([RateLimitBucket]),
+    RateLimitModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
@@ -30,7 +28,7 @@ import { TypeOrmModule } from "@nestjs/typeorm";
       }),
     }),
   ],
-  providers: [AuthService, JwtStrategy, PasswordResetService, RateLimitGuard],
+  providers: [AuthService, JwtStrategy, PasswordResetService],
   controllers: [AuthController, AdminAuthController],
   exports: [JwtModule], // réutilisé par la passerelle temps réel pour vérifier les tokens
 })

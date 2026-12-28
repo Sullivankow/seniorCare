@@ -8,6 +8,8 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { Role } from '../common/role.enum';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
+import { RateLimitGuard } from '../common/rate-limit.guard';
+import { RateLimit } from '../common/rate-limit.decorator';
 
 /**
  * Alertes : la sécurité ne dépend d'aucune formule, gratuite pour tous les rôles.
@@ -22,6 +24,10 @@ export class AlertsController {
 
   @Post()
   @Roles(Role.SENIOR)
+  @UseGuards(RateLimitGuard)
+  // Seuil volontairement large : un SOS légitime ne doit jamais être bloqué.
+  // L'alerte active unique absorbe déjà les déclenchements répétés.
+  @RateLimit({ scope: 'alert-create', limit: 10, windowMs: 60 * 60 * 1000 })
   @ApiOperation({ summary: "Déclencher une urgence (bouton SOS) – la famille est prévenue en temps réel" })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateAlertDto) {
     return this.alerts.create(user.id, dto);

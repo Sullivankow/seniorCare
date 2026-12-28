@@ -7,6 +7,8 @@ import { RolesGuard } from '../common/roles.guard';
 import { Roles } from '../common/roles.decorator';
 import { Role } from '../common/role.enum';
 import { AuthUser, CurrentUser } from '../common/current-user.decorator';
+import { RateLimitGuard } from '../common/rate-limit.guard';
+import { RateLimit } from '../common/rate-limit.decorator';
 
 /** Routes utilisées par l'app SENIOR. */
 @ApiTags('Pointages (senior)')
@@ -18,6 +20,8 @@ export class CheckinsController {
   constructor(private readonly checkins: CheckinsService) {}
 
   @Post()
+  @UseGuards(RateLimitGuard)
+  @RateLimit({ scope: 'checkin-create', limit: 20, windowMs: 60 * 60 * 1000 })
   @ApiOperation({ summary: 'Pointer : « Je vais bien » (la famille est prévenue en temps réel)' })
   create(@CurrentUser() user: AuthUser, @Body() dto: CreateCheckInDto) {
     return this.checkins.create(user.id, dto);
