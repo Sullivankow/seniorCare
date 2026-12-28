@@ -38,6 +38,8 @@ jobs:
         working-directory: mobile
       - run: npm run lint
         working-directory: mobile
+      - run: npm test
+        working-directory: mobile
       - run: npm run typecheck
         working-directory: mobile
 
@@ -53,6 +55,8 @@ jobs:
       - run: npm ci
         working-directory: admin
       - run: npm run lint
+        working-directory: admin
+      - run: npm test
         working-directory: admin
       - run: npm run build
         working-directory: admin
