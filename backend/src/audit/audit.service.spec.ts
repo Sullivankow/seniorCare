@@ -21,6 +21,18 @@ describe('AuditService', () => {
     );
   });
 
+  it('purges entries older than the 12-month retention on each write', async () => {
+    const query = jest.fn().mockResolvedValue([]);
+    const service = new AuditService({ query } as never);
+
+    await service.record(entry());
+
+    expect(query).toHaveBeenCalledWith(
+      expect.stringContaining('DELETE FROM audit_events'),
+      [12],
+    );
+  });
+
   it('stays best-effort when the audit table is unavailable', async () => {
     const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
     const query = jest.fn().mockRejectedValue(new Error('relation "audit_events" does not exist'));

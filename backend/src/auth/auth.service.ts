@@ -21,8 +21,9 @@ import { AdminSessionsService, AdminSessionMetadata } from "./admin-sessions.ser
 import { resolveAuthDurations } from "./session-duration";
 
 // Incrémenter ces versions lorsque le contenu des documents juridiques change.
-const TERMS_VERSION = "1.0";
-const PRIVACY_POLICY_VERSION = "1.0";
+// 2.0 : premier pack légal complet (CGU, mentions, confidentialité) remplaçant les stubs 1.0.
+const TERMS_VERSION = "2.0";
+const PRIVACY_POLICY_VERSION = "2.0";
 
 @Injectable()
 export class AuthService {

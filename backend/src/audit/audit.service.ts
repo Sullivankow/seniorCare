@@ -15,6 +15,8 @@ export interface AuditEntry {
 /** Centralized, append-only audit writer. Secrets and free-form message bodies must never be passed as details. */
 @Injectable()
 export class AuditService {
+  /** Rétention glissante annoncée dans la politique de confidentialité. */
+  private static readonly RETENTION_MONTHS = 12;
   private readonly logger = new Logger(AuditService.name);
 
   constructor(private readonly dataSource: DataSource) {}
@@ -28,6 +30,12 @@ export class AuditService {
          VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)`,
         [entry.actorId, entry.action, entry.category, entry.description, entry.targetType ?? null,
           entry.targetId ?? null, JSON.stringify(entry.details ?? {})],
+      );
+      // Le journal contient des identifiants (acteurs, comptes visés) : purge
+      // glissante à chaque écriture, volume d'audit faible oblige.
+      await this.dataSource.query(
+        `DELETE FROM audit_events WHERE "createdAt" < NOW() - make_interval(months => $1)`,
+        [AuditService.RETENTION_MONTHS],
       );
     } catch (error) {
       this.logger.warn(
