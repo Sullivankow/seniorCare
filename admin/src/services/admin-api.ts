@@ -27,6 +27,16 @@ export interface AdminSettings {
   maintenanceMessage: string;
 }
 
+/** Session de console suivie côté API : une ligne par jeton admin émis. */
+export interface AdminSession {
+  id: string;
+  createdAt: string;
+  expiresAt: string;
+  ip: string | null;
+  userAgent: string | null;
+  current: boolean;
+}
+
 function saveSession(token: string, name: string) {
   accessToken = token;
   adminName = name;
@@ -247,6 +257,22 @@ export const adminApi = {
       return true;
     } catch {
       // Always clear the browser session even if the API is temporarily unreachable.
+      return false;
+    } finally {
+      this.logout();
+    }
+  },
+  listSessions(): Promise<AdminSession[]> {
+    return request<AdminSession[]>("/admin/auth/sessions");
+  },
+  revokeSession(id: string): Promise<{ revoked: boolean }> {
+    return request<{ revoked: boolean }>(`/admin/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+  },
+  async signOutAll(): Promise<boolean> {
+    try {
+      if (accessToken) await request<{ loggedOut: boolean }>("/admin/auth/logout-all", { method: "POST" });
+      return true;
+    } catch {
       return false;
     } finally {
       this.logout();

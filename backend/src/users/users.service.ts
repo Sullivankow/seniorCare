@@ -73,6 +73,11 @@ export class UsersService {
     this.realtime.disconnectUser(id);
   }
 
+  /** Coupe les sockets d'une seule session (logout admin ciblé, autres sessions intactes). */
+  async disconnectUserSession(id: string, sessionId: string) {
+    await this.realtime.disconnectUserSession(id, sessionId);
+  }
+
   /** Modifications de compte réservées à la console admin; toute identité modifiée révoque ses sessions. */
   async updateAdminProfile(id: string, dto: UpdateProfileDto, actorId: string) {
     const user = await this.requireManagedAccount(id);

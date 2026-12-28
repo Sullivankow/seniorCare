@@ -68,6 +68,47 @@ describe("adminApi", () => {
     expect(onUnauthorized).toHaveBeenCalledOnce();
   });
 
+  it("liste les sessions puis révoque une session ciblée", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ accessToken: "token-abc", user: { fullName: "Admin" } }))
+      .mockResolvedValueOnce(jsonResponse([{ id: "session-1", current: true }, { id: "session-2", current: false }]))
+      .mockResolvedValueOnce(jsonResponse({ revoked: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await adminApi.login("admin@izivey.fr", "mot-de-passe-tres-long");
+    const sessions = await adminApi.listSessions();
+    await adminApi.revokeSession("session-2");
+
+    expect(sessions).toHaveLength(2);
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "http://localhost:3000/api/admin/auth/sessions",
+      expect.objectContaining({ headers: expect.objectContaining({ Authorization: expect.stringMatching(/^Bearer \S+$/) }) }),
+    );
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      3,
+      "http://localhost:3000/api/admin/auth/sessions/session-2",
+      expect.objectContaining({ method: "DELETE" }),
+    );
+  });
+
+  it("révoque toutes les sessions puis efface la session locale", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(jsonResponse({ accessToken: "token-abc", user: { fullName: "Admin" } }))
+      .mockResolvedValueOnce(jsonResponse({ loggedOut: true }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await adminApi.login("admin@izivey.fr", "mot-de-passe-tres-long");
+    await expect(adminApi.signOutAll()).resolves.toBe(true);
+
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      2,
+      "http://localhost:3000/api/admin/auth/logout-all",
+      expect.objectContaining({ method: "POST" }),
+    );
+    expect(window.sessionStorage.getItem("izivey.admin.access-token")).toBeNull();
+  });
+
   it("lit le délai Retry-After des erreurs limitées", async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({ message: "Trop de tentatives." }, 429, { "Retry-After": "120" }),

@@ -6,6 +6,7 @@ import { Repository } from 'typeorm';
 import { SeniorLink } from '../links/senior-link.entity';
 import { User } from '../users/user.entity';
 import { Role } from '../common/role.enum';
+import { AdminSessionsService } from '../auth/admin-sessions.service';
 import { seniorRoom } from './realtime.events';
 
 /**
@@ -25,15 +26,23 @@ export class RealtimeGateway implements OnGatewayConnection {
     private readonly jwt: JwtService,
     @InjectRepository(SeniorLink) private readonly links: Repository<SeniorLink>,
     @InjectRepository(User) private readonly users: Repository<User>,
+    private readonly adminSessions: AdminSessionsService,
   ) {}
 
   async handleConnection(client: Socket) {
     try {
       const token = client.handshake.auth?.token as string;
-      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; sessionVersion?: number }>(token);
+      const payload = await this.jwt.verifyAsync<{ sub: string; role: Role; sessionVersion?: number; jti?: string }>(token);
       const user = await this.users.findOneBy({ id: payload.sub });
       // Mêmes contrôles que JwtStrategy : un compte désactivé ne garde pas ses sockets.
       if (!user || !user.isActive || payload.sessionVersion !== user.sessionVersion) throw new Error('Session invalide');
+      if (user.role === Role.ADMIN) {
+        // Parité avec JwtStrategy : un jeton admin révoqué n'ouvre pas de socket.
+        if (!payload.jti) throw new Error('Session admin invalide');
+        const session = await this.adminSessions.findActive(user.id, payload.jti);
+        if (!session) throw new Error('Session admin révoquée');
+        client.data.sessionId = session.id;
+      }
 
       client.join(`user:${payload.sub}`); // room personnelle (utile pour abonner plus tard)
       if (payload.role === Role.SENIOR) {
@@ -65,5 +74,13 @@ export class RealtimeGateway implements OnGatewayConnection {
   /** Coupe immédiatement les sockets de toutes les sessions d'un compte révoqué. */
   disconnectUser(userId: string) {
     this.server.in(`user:${userId}`).disconnectSockets(true);
+  }
+
+  /** Coupe uniquement les sockets ouverts avec la session révoquée. */
+  async disconnectUserSession(userId: string, sessionId: string) {
+    const sockets = await this.server.in(`user:${userId}`).fetchSockets();
+    for (const socket of sockets) {
+      if (socket.data?.sessionId === sessionId) socket.disconnect(true);
+    }
   }
 }

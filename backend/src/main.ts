@@ -8,6 +8,7 @@ import { AppModule } from "./app.module";
 import { DiagnosticLogger } from "./diagnostics/diagnostic-logger";
 import { resolveCorsOrigin } from "./common/cors-origins";
 import { RealtimeIoAdapter } from "./realtime/realtime-io.adapter";
+import { MAX_ADMIN_JWT_EXPIRES_MS, resolveAuthDurations } from "./auth/session-duration";
 
 /**
  * Point d'entrée de l'API.
@@ -82,7 +83,13 @@ async function bootstrap() {
 
 /** Échoue au démarrage plutôt qu'avec des réglages de développement silencieux. */
 function assertProductionConfig(config: ConfigService): void {
-  if (process.env.NODE_ENV !== "production") return;
+  // Durées JWT validées dans tous les environnements : une valeur malformée
+  // doit casser le démarrage, pas signer des jetons avec un repli silencieux.
+  const isProduction = process.env.NODE_ENV === "production";
+  resolveAuthDurations(config, isProduction
+    ? { requireExplicitAdmin: true, maxAdminMs: MAX_ADMIN_JWT_EXPIRES_MS }
+    : undefined);
+  if (!isProduction) return;
   for (const key of ["DB_HOST", "DB_USERNAME", "DB_PASSWORD", "DB_NAME"]) {
     if (!config.get<string>(key)) throw new Error(`Configuration production incomplète : ${key} est requis.`);
   }

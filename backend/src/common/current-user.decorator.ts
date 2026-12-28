@@ -9,6 +9,8 @@ export interface AuthUser {
   email: string;
   role: Role;
   sessionVersion: number;
+  /** Identifiant de session admin (`jti`) ; absent pour les jetons membres. */
+  sessionId?: string;
   /** Droits premium relus depuis le compte à chaque requête. */
   isBetaTester: boolean;
   betaAccessExpiresAt: Date | null;

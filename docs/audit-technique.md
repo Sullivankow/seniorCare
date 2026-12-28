@@ -20,6 +20,8 @@ Le dépôt contient de nombreuses migrations SQL, tandis que TypeORM `synchroniz
 
 `JWT_EXPIRES_IN` vaut `7d` par défaut et la même configuration sert aux membres et aux administrateurs. Les sessions admin devraient avoir une durée et une révocation adaptées à leur niveau d’accès, avec une valeur de production explicite. Garder la validation de `sessionVersion` à chaque requête lors de cette séparation.
 
+Suivi : ✅ traité — les jetons admin ont leur durée (`ADMIN_JWT_EXPIRES_IN`, 30 min par défaut, exigée explicitement et plafonnée à 8 h en production avec échec au démarrage) et leurs sessions sont persistées (`admin_sessions`, `jti`) : logout ciblé, révocation unitaire, « tout déconnecter », liste des sessions dans Réglages, traçabilité IP/navigateur et audit (`LOGOUT`, `LOGOUT_ALL`, `SESSION_REVOKED`). La validation `sessionVersion` est conservée à chaque requête HTTP et connexion Socket.IO, et les jetons admin sans `jti` (émis avant le déploiement) sont rejetés. Membres inchangés (`7d`, révocation globale). Couvert par `session-duration.spec.ts`, `admin-sessions.service.spec.ts`, `auth.service.spec.ts`, `jwt.strategy.spec.ts` et `admin-api.test.ts`.
+
 ### P1 — Validation du contenu réel des fichiers ✅ traité
 
 Les contrôleurs photo, audio et ordonnance filtrent les types MIME annoncés par le client et imposent des limites de taille. Le MIME est falsifiable. Ajouter une vérification des signatures de fichiers (et un contrôle PDF adapté) avant le stockage, puis tester le refus de fichiers mal formés. Conserver les limites actuelles et les fichiers temporaires hors du répertoire public.

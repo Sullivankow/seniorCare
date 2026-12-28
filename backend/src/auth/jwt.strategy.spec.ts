@@ -7,9 +7,11 @@ import { Role } from '../common/role.enum';
 describe('JwtStrategy', () => {
   const config = { getOrThrow: jest.fn().mockReturnValue('test-secret') };
   const users = { findById: jest.fn() };
+  const sessions = { findActive: jest.fn() };
   const strategy = new JwtStrategy(
     config as unknown as ConfigService,
     users as unknown as UsersService,
+    sessions as never,
   );
 
   beforeEach(() => jest.clearAllMocks());
@@ -44,6 +46,80 @@ describe('JwtStrategy', () => {
       role: Role.FAMILY,
       sessionVersion: 0,
     })).rejects.toBeInstanceOf(UnauthorizedException);
+  });
+
+  it('leaves member tokens on the global session version without a session lookup', async () => {
+    users.findById.mockResolvedValue({
+      id: 'user-id',
+      email: 'member@example.com',
+      role: Role.FAMILY,
+      isActive: true,
+      sessionVersion: 2,
+      isBetaTester: false,
+      betaAccessExpiresAt: null,
+      subscriptionStatus: 'NONE',
+      subscriptionPlan: 'FAMILLE',
+    });
+
+    await expect(strategy.validate({
+      sub: 'user-id',
+      email: 'member@example.com',
+      role: Role.FAMILY,
+      sessionVersion: 2,
+    })).resolves.toMatchObject({ id: 'user-id', role: Role.FAMILY });
+
+    expect(sessions.findActive).not.toHaveBeenCalled();
+  });
+
+  it('rejects admin tokens issued before per-session tracking', async () => {
+    users.findById.mockResolvedValue({ id: 'admin-id', role: Role.ADMIN, isActive: true, sessionVersion: 2 });
+
+    await expect(strategy.validate({
+      sub: 'admin-id',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+      sessionVersion: 2,
+    })).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(sessions.findActive).not.toHaveBeenCalled();
+  });
+
+  it('rejects admin tokens whose session is revoked or expired', async () => {
+    users.findById.mockResolvedValue({ id: 'admin-id', role: Role.ADMIN, isActive: true, sessionVersion: 2 });
+    sessions.findActive.mockResolvedValue(null);
+
+    await expect(strategy.validate({
+      sub: 'admin-id',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+      sessionVersion: 2,
+      jti: 'revoked-session-id',
+    })).rejects.toBeInstanceOf(UnauthorizedException);
+
+    expect(sessions.findActive).toHaveBeenCalledWith('admin-id', 'revoked-session-id');
+  });
+
+  it('exposes the admin session identifier after validating an active session', async () => {
+    users.findById.mockResolvedValue({
+      id: 'admin-id',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+      isActive: true,
+      sessionVersion: 2,
+      isBetaTester: false,
+      betaAccessExpiresAt: null,
+      subscriptionStatus: 'NONE',
+      subscriptionPlan: 'FAMILLE',
+    });
+    sessions.findActive.mockResolvedValue({ id: 'active-session-id' });
+
+    await expect(strategy.validate({
+      sub: 'admin-id',
+      email: 'admin@example.com',
+      role: Role.ADMIN,
+      sessionVersion: 2,
+      jti: 'active-session-id',
+    })).resolves.toMatchObject({ id: 'admin-id', sessionId: 'active-session-id' });
   });
 
   it('uses the current account identity after validating a matching session', async () => {

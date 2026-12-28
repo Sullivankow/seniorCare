@@ -9,12 +9,14 @@ import { AdminAuthController } from "./admin-auth.controller";
 import { JwtStrategy } from "./jwt.strategy";
 import { PasswordResetService } from "./password-reset.service";
 import { RateLimitModule } from "../common/rate-limit.module";
+import { AdminSessionsModule } from "./admin-sessions.module";
 
 /** Configure les jetons partagés par les routes HTTP et la passerelle Socket.IO. */
 @Module({
   imports: [
     UsersModule,
     RateLimitModule,
+    AdminSessionsModule,
     PassportModule,
     JwtModule.registerAsync({
       inject: [ConfigService],

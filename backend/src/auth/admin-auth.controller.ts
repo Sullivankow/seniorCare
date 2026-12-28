@@ -1,4 +1,4 @@
-import { Body, Controller, Headers, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Headers, Ip, Param, ParseUUIDPipe, Post, UseGuards } from "@nestjs/common";
 import { ApiBearerAuth, ApiBody, ApiOperation, ApiTags } from "@nestjs/swagger";
 import { AuthService } from "./auth.service";
 import { AdminRegisterDto } from "./dto/admin-register.dto";
@@ -21,8 +21,13 @@ export class AdminAuthController {
   @UseGuards(RateLimitGuard)
   @RateLimit({ scope: "admin-register", limit: 3, windowMs: 60 * 60 * 1000 })
   @ApiOperation({ summary: "Créer un compte administrateur avec la clé de bootstrap" })
-  register(@Body() dto: AdminRegisterDto, @Headers("x-admin-registration-key") key?: string) {
-    return this.auth.registerAdmin(dto, key);
+  register(
+    @Body() dto: AdminRegisterDto,
+    @Headers("x-admin-registration-key") key?: string,
+    @Ip() ip?: string,
+    @Headers("user-agent") userAgent?: string,
+  ) {
+    return this.auth.registerAdmin(dto, key, { ip, userAgent });
   }
 
   @Post("login")
@@ -30,16 +35,49 @@ export class AdminAuthController {
   @RateLimit({ scope: "admin-login", limit: 5, windowMs: 15 * 60 * 1000 })
   @ApiOperation({ summary: "Connexion d'un administrateur" })
   @ApiBody({ type: LoginDto })
-  login(@Body() dto: LoginDto) {
-    return this.auth.loginAdmin(dto);
+  login(
+    @Body() dto: LoginDto,
+    @Ip() ip?: string,
+    @Headers("user-agent") userAgent?: string,
+  ) {
+    return this.auth.loginAdmin(dto, { ip, userAgent });
   }
 
   @Post("logout")
   @UseGuards(JwtAuthGuard, RolesGuard)
   @Roles(Role.ADMIN)
   @ApiBearerAuth()
-  @ApiOperation({ summary: "Déconnexion et révocation du jeton administrateur" })
+  @ApiOperation({ summary: "Déconnexion et révocation de la session administrateur courante" })
   logout(@CurrentUser() user: AuthUser) {
-    return this.auth.logoutAdmin(user.id);
+    return this.auth.logoutAdmin(user.id, user.sessionId);
+  }
+
+  @Post("logout-all")
+  @UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
+  @Roles(Role.ADMIN)
+  @RateLimit({ scope: "admin-logout-all", limit: 5, windowMs: 15 * 60 * 1000 })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Déconnexion et révocation de toutes les sessions du compte" })
+  logoutAll(@CurrentUser() user: AuthUser) {
+    return this.auth.logoutAdminAll(user.id);
+  }
+
+  @Get("sessions")
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(Role.ADMIN)
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Lister les sessions administrateur actives du compte" })
+  listSessions(@CurrentUser() user: AuthUser) {
+    return this.auth.listAdminSessions(user.id, user.sessionId);
+  }
+
+  @Delete("sessions/:id")
+  @UseGuards(JwtAuthGuard, RolesGuard, RateLimitGuard)
+  @Roles(Role.ADMIN)
+  @RateLimit({ scope: "admin-session-revoke", limit: 20, windowMs: 15 * 60 * 1000 })
+  @ApiBearerAuth()
+  @ApiOperation({ summary: "Révoquer une session administrateur ciblée" })
+  revokeSession(@CurrentUser() user: AuthUser, @Param("id", ParseUUIDPipe) id: string) {
+    return this.auth.revokeAdminSession(user.id, id);
   }
 }

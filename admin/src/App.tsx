@@ -138,6 +138,10 @@ export default function App() {
     if (!serverRevoked) setNotice("Session effacée sur cet appareil. La révocation serveur sera à vérifier à la prochaine connexion.");
     setAuthenticated(false); setData(emptyData); setScreen("overview");
   };
+  const handleSessionsSignedOut = (message: string) => {
+    setError(message);
+    setAuthenticated(false); setData(emptyData); setScreen("overview");
+  };
   const replyToTicket = async (id: string, message: string) => {
     await adminApi.replyToTicket(id, message);
     const tickets = await adminApi.getSupportTickets();
@@ -182,7 +186,7 @@ export default function App() {
       {screen === "alerts" && <AlertsPage alerts={data.alerts} />}
       {screen === "health" && <HealthPage health={health} events={monitoringEvents} onRefresh={() => { void refreshHealth(); }} refreshing={refreshingHealth} />}
       {screen === "audit" && <AuditPage events={data.audit} onSearch={searchAudit} />}
-      {screen === "settings" && <SettingsPage />}
+      {screen === "settings" && <SettingsPage onSignedOut={handleSessionsSignedOut} />}
       </ErrorBoundary>
     </Suspense>}
   </AdminShell>;

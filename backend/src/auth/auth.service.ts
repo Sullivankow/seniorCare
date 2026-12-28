@@ -2,9 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  NotFoundException,
   UnauthorizedException,
 } from "@nestjs/common";
-import { JwtService } from "@nestjs/jwt";
+import { JwtService, JwtSignOptions } from "@nestjs/jwt";
 import * as bcrypt from "bcryptjs";
 import { ConfigService } from "@nestjs/config";
 import { timingSafeEqual } from "node:crypto";
@@ -16,6 +17,8 @@ import { User } from "../users/user.entity";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 import { AuditService } from "../audit/audit.service";
+import { AdminSessionsService, AdminSessionMetadata } from "./admin-sessions.service";
+import { resolveAuthDurations } from "./session-duration";
 
 // Incrémenter ces versions lorsque le contenu des documents juridiques change.
 const TERMS_VERSION = "1.0";
@@ -28,6 +31,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly adminSessions: AdminSessionsService,
   ) {}
 
   async register(dto: RegisterDto) {
@@ -57,11 +61,7 @@ export class AuthService {
   }
 
   async login(dto: LoginDto) {
-    const user = await this.users.findByEmailWithPassword(dto.email);
-    // Message volontairement identique dans les 2 cas (ne pas révéler si l'e-mail existe)
-    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash)) || !user.isActive) {
-      throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
-    }
+    const user = await this.validateCredentials(dto);
     if (user.role !== Role.ADMIN) {
       const roleLabel = user.role === Role.SENIOR ? "senior" : "famille";
       await this.audit.record({ actorId: user.id, action: "LOGIN", category: "Accès", description: `Connexion ${roleLabel} réussie.`, targetType: "user", targetId: user.id, details: { role: user.role } });
@@ -69,8 +69,18 @@ export class AuthService {
     return this.buildResponse(user);
   }
 
+  /** Vérification partagée : message unique, quel que soit le motif (compte, mot de passe, activation). */
+  private async validateCredentials(dto: LoginDto): Promise<User> {
+    const user = await this.users.findByEmailWithPassword(dto.email);
+    // Message volontairement identique dans tous les cas (ne pas révéler si l'e-mail existe)
+    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash)) || !user.isActive) {
+      throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
+    }
+    return user;
+  }
+
   /** La création admin est fermée sans secret serveur dédié et distinct du mot de passe. */
-  async registerAdmin(dto: { fullName: string; email: string; password: string }, registrationKey?: string) {
+  async registerAdmin(dto: { fullName: string; email: string; password: string }, registrationKey?: string, meta: AdminSessionMetadata = {}) {
     const expectedKey = this.config.get<string>("ADMIN_REGISTRATION_KEY");
     const providedBytes = Buffer.from(registrationKey ?? "");
     const expectedBytes = Buffer.from(expectedKey ?? "");
@@ -91,20 +101,57 @@ export class AuthService {
       privacyPolicyAcceptedAt: acceptedAt, privacyPolicyVersion: PRIVACY_POLICY_VERSION,
     });
     await this.audit.record({ actorId: user.id, action: "ACCOUNT_REGISTERED", category: "Comptes", description: "Création d’un compte administrateur.", targetType: "user", targetId: user.id, details: { role: Role.ADMIN } });
-    return this.buildResponse(user);
+    return this.buildAdminResponse(user, meta);
   }
 
-  async loginAdmin(dto: LoginDto) {
-    const result = await this.login(dto);
-    if (result.user.role !== Role.ADMIN) throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
-    await this.audit.record({ actorId: result.user.id, action: "LOGIN", category: "Accès", description: "Connexion administrateur réussie.", targetType: "user", targetId: result.user.id, details: { role: Role.ADMIN } });
+  async loginAdmin(dto: LoginDto, meta: AdminSessionMetadata = {}) {
+    const user = await this.validateCredentials(dto);
+    // Même message qu'un mauvais mot de passe : la route admin ne révèle pas les comptes membres.
+    if (user.role !== Role.ADMIN) throw new UnauthorizedException("E-mail ou mot de passe incorrect.");
+    const result = await this.buildAdminResponse(user, meta);
+    await this.audit.record({ actorId: user.id, action: "LOGIN", category: "Accès", description: "Connexion administrateur réussie.", targetType: "user", targetId: user.id, details: { role: Role.ADMIN } });
     return result;
   }
 
-  async logoutAdmin(userId: string) {
+  /** Déconnexion ciblée : seule la session courante est révoquée, les autres survivent. */
+  async logoutAdmin(userId: string, sessionId?: string) {
+    if (sessionId) {
+      await this.adminSessions.revoke(userId, sessionId);
+      await this.users.disconnectUserSession(userId, sessionId);
+    } else {
+      // Jeton émis avant le suivi par session : révocation globale par prudence.
+      await this.users.revokeSessions(userId);
+    }
     await this.audit.record({ actorId: userId, action: "LOGOUT", category: "Accès", description: "Déconnexion administrateur.", targetType: "user", targetId: userId, details: { role: Role.ADMIN } });
-    await this.users.revokeSessions(userId);
     return { loggedOut: true };
+  }
+
+  /** Déconnexion totale : toutes les sessions du compte (vol ou partage suspecté). */
+  async logoutAdminAll(userId: string) {
+    await this.adminSessions.revokeAll(userId);
+    await this.users.revokeSessions(userId);
+    await this.audit.record({ actorId: userId, action: "LOGOUT_ALL", category: "Accès", description: "Déconnexion administrateur (toutes les sessions).", targetType: "user", targetId: userId, details: { role: Role.ADMIN, scope: "all" } });
+    return { loggedOut: true };
+  }
+
+  async listAdminSessions(userId: string, currentSessionId?: string) {
+    const sessions = await this.adminSessions.listActive(userId);
+    return sessions.map((session) => ({
+      id: session.id,
+      createdAt: session.createdAt,
+      expiresAt: session.expiresAt,
+      ip: session.ip,
+      userAgent: session.userAgent,
+      current: session.id === currentSessionId,
+    }));
+  }
+
+  async revokeAdminSession(userId: string, sessionId: string) {
+    const revoked = await this.adminSessions.revoke(userId, sessionId);
+    if (!revoked) throw new NotFoundException("Session administrateur introuvable.");
+    await this.users.disconnectUserSession(userId, sessionId);
+    await this.audit.record({ actorId: userId, action: "SESSION_REVOKED", category: "Accès", description: "Révocation d'une session administrateur.", targetType: "admin-session", targetId: sessionId, details: { role: Role.ADMIN } });
+    return { revoked: true };
   }
 
   async logoutMember(userId: string, role: Role) {
@@ -114,14 +161,37 @@ export class AuthService {
     return { loggedOut: true };
   }
 
-  /** Réponse commune : token + profil public (sans le hash). */
+  /** Jeton membre (mobile) : durée longue, révocation globale par `sessionVersion`. */
   private buildResponse(user: User) {
+    const { memberExpiresIn } = resolveAuthDurations(this.config);
+    return this.signResponse(user, { expiresIn: memberExpiresIn });
+  }
+
+  /** Jeton console : durée courte et session suivie (`jti`) pour une révocation ciblée. */
+  private async buildAdminResponse(user: User, meta: AdminSessionMetadata = {}) {
+    const { adminExpiresIn, adminMs } = resolveAuthDurations(this.config);
+    const session = await this.adminSessions.create({
+      adminId: user.id,
+      expiresAt: new Date(Date.now() + adminMs),
+      ip: meta.ip,
+      userAgent: meta.userAgent,
+    });
+    return this.signResponse(user, { expiresIn: adminExpiresIn, jwtid: session.id });
+  }
+
+  /** Réponse commune : token + profil public (sans le hash). */
+  private signResponse(user: User, signOptions: { expiresIn: string; jwtid?: string }) {
     const betaIsActive = isBetaAccessActive(user.isBetaTester, user.betaAccessExpiresAt);
     const accessToken = this.jwt.sign({
       sub: user.id,
       email: user.email,
       role: user.role,
       sessionVersion: user.sessionVersion,
+    }, {
+      // Durée déjà validée par resolveAuthDurations ; même cast que JwtModule.
+      expiresIn: signOptions.expiresIn as JwtSignOptions["expiresIn"],
+      // jsonwebtoken rejette un `jwtid: undefined` explicite : ne l'envoyer que pour l'admin.
+      ...(signOptions.jwtid ? { jwtid: signOptions.jwtid } : {}),
     });
     return {
       accessToken,
